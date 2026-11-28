@@ -467,6 +467,32 @@ FISH
         'literal leading dashes and uppercase filenames keep smart case after the option separator' );
 }
 
+sub cd_preserves_options_and_literal_paths {
+    my ($self) = @_;
+    make_path( "$self->{root}/-", "$self->{root}/files" );
+    write_file( "$self->{root}/--help",           '' );
+    write_file( "$self->{root}/files/report.txt", '' );
+    my $result = fish( $self, $startup . <<'FISH' );
+function _cd
+    printf '%s\n' "$(string join -- ' ' $argv)"
+end
+cd --
+cd -
+cd -- -
+cd -h
+cd --help
+cd -- --help
+cd files/report.txt
+cd -- files/report.txt extra
+cd files/report.txt extra
+FISH
+    is(
+        $result->{stdout},
+        "--\n-\n-- -\n-h\n--help\n-- .\n-- files\n-- files/report.txt extra\nfiles/report.txt extra\n",
+        'cd handles a single file operand and forwards native arguments unchanged'
+    );
+}
+
 sub mcd_rejects_multiple_arguments_before_creating_anything {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
@@ -814,6 +840,7 @@ run_cases(
         alias_values_defined_later_keep_the_export_attribute =>
           \&alias_values_defined_later_keep_the_export_attribute,
         initialized_alias_exports_are_not_rewritten => \&initialized_alias_exports_are_not_rewritten,
+        cd_preserves_options_and_literal_paths      => \&cd_preserves_options_and_literal_paths,
         mcd_rejects_multiple_arguments_before_creating_anything =>
           \&mcd_rejects_multiple_arguments_before_creating_anything,
         occasional_helpers_load_lazily                      => \&occasional_helpers_load_lazily,
