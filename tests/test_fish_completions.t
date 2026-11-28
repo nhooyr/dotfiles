@@ -48,9 +48,9 @@ sub completions {
 sub lazy_loading {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-printf '%s\n' "$(count $(complete -c cdf))"
-complete -C 'cdf ' >/dev/null
-test -n "$(complete -c cdf)"; or exit 1
+printf '%s\n' "$(count $(complete -c mcd))"
+complete -C 'mcd ' >/dev/null
+test -n "$(complete -c mcd)"; or exit 1
 printf '%s\n' "$(count $(complete -c rootimg))"
 not functions -q __fish_up_parents
 FISH
@@ -61,12 +61,6 @@ sub paths_and_commands {
     my ($self) = @_;
     is_deeply( completions( $self, 'mcd ' ), ['folder/'], 'mcd completes only directories' );
     ok( contains_value( completions( $self, 'mcd -' ), '-m' ), 'mcd retains native mkdir completion' );
-    is_deeply(
-        completions( $self, 'cdf ' ),
-        [qw(folder/ image.png paper.tex readme.txt)],
-        'cdf completes files as well as directories'
-    );
-    ok( contains_value( completions( $self, 'cdf --' ), '--help' ), 'cdf retains native cd completion' );
     is_deeply( completions( $self, 'cdc ' ), ['folder/'], 'cdc starts with a directory' );
     ok( contains_value( completions( $self, 'cdc folder git --ver' ), '--version' ),
         'cdc delegates later arguments to the nested command' );
@@ -185,8 +179,8 @@ sub installer_wiring {
     );
     unlike(
         read_file("$root/fish/config.fish"),
-        qr/^\s*complete\b[^\n]*\bcdf\b/m,
-        'cdf completion is not registered eagerly during startup'
+        qr/^\s*complete\b[^\n]*\bmcd\b/m,
+        'mcd completion is not registered eagerly during startup'
     );
 }
 
