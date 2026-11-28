@@ -100,7 +100,7 @@ sub installs_plugins_and_app_quietly {
     is_deeply(
         calls($self),
         [
-            [ 'nvim', '--headless', '-u', 'NONE', '-n', '-i', 'NONE', '-l', './lua/plugins.lua', 'install' ],
+            [ 'nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-l', './lua/plugins.lua', 'install' ],
             [ 'app',  $self->{directory}, '--set-defaults' ],
         ],
         'the installer handles plugins and app defaults from its own directory'
