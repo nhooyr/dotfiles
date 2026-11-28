@@ -146,21 +146,14 @@ impl<'a> LocalPaths<'a> {
         Ok(matches)
     }
 
-    pub(super) fn emit_changes(
-        &mut self,
-        mut changes: Changes<'_>,
-    ) -> io::Result<HashSet<PathBuf>> {
-        let mut status = Vec::new();
-        changes.stdout.read_to_end(&mut status)?;
-        drop(changes.stdout);
+    pub(super) fn emit_changes(&mut self, changes: Changes<'_>) -> io::Result<HashSet<PathBuf>> {
         let mut shown = HashSet::new();
         let levels = if self.scanner.files_only {
             1
         } else {
             usize::MAX
         };
-        for path in status.split(|&byte| byte == 0).filter_map(status_path) {
-            let changed = changes.root.join(path);
+        changes.visit_paths(|changed| {
             for path in changed.ancestors().take(levels) {
                 self.scanner.check_cancelled()?;
                 let Ok(relative) = path.strip_prefix(self.root) else {
@@ -175,18 +168,82 @@ impl<'a> LocalPaths<'a> {
                     self.scanner.send(candidate)?;
                     shown.insert(path.to_path_buf());
                     if shown.len() == PRIORITY_LIMIT {
-                        return Ok(shown);
+                        return Ok(false);
                     }
                 }
             }
-        }
+            Ok(true)
+        })?;
         Ok(shown)
     }
 }
 
 pub(super) struct Changes<'a> {
     root: &'a Path,
-    stdout: GitOutput,
+    tracked: GitOutput,
+    untracked: GitOutput,
+}
+
+impl<'a> Changes<'a> {
+    fn start(scanner: &Scanner, directory: &Path, root: &'a Path) -> io::Result<Self> {
+        let tracked = scanner.spawn_git(
+            directory,
+            [
+                "--no-optional-locks",
+                "status",
+                "--porcelain=v1",
+                "-z",
+                "--no-renames",
+                "--ignore-submodules=all",
+                "--untracked-files=no",
+                "--",
+                ".",
+            ],
+        )?;
+        let untracked = scanner.spawn_git(
+            directory,
+            [
+                "ls-files",
+                "--others",
+                "--exclude-standard",
+                "--full-name",
+                "-z",
+                "--",
+                ".",
+            ],
+        )?;
+        Ok(Self {
+            root,
+            tracked,
+            untracked,
+        })
+    }
+
+    fn visit_paths(self, mut visit: impl FnMut(&Path) -> io::Result<bool>) -> io::Result<()> {
+        let mut row = Vec::new();
+        let mut full = false;
+        // Both queries run concurrently. Give tracked changes the first priority slots.
+        for (source, has_status) in [(self.tracked, true), (self.untracked, false)] {
+            let mut input = BufReader::new(source);
+            while !full && input.read_until(0, &mut row)? != 0 {
+                let bytes = row.strip_suffix(&[0]).unwrap_or(&row);
+                let path = if has_status {
+                    status_path(bytes)
+                } else {
+                    Some(Path::new(OsStr::from_bytes(bytes)))
+                };
+                if let Some(path) = path {
+                    full = !visit(&self.root.join(path))?;
+                }
+                row.clear();
+            }
+            if full {
+                // Drain the pipes so Git can exit normally after filling the local prefix.
+                io::copy(&mut input, &mut io::sink())?;
+            }
+        }
+        Ok(())
+    }
 }
 
 pub(super) fn start_changes<'a>(
@@ -196,10 +253,7 @@ pub(super) fn start_changes<'a>(
     let Some(root) = worktree_root(directory) else {
         return Ok(None);
     };
-    Ok(Some(Changes {
-        root,
-        stdout: git_status(scanner, directory)?,
-    }))
+    Ok(Some(Changes::start(scanner, directory, root)?))
 }
 
 fn worktree_root(directory: &Path) -> Option<&Path> {
@@ -207,23 +261,6 @@ fn worktree_root(directory: &Path) -> Option<&Path> {
         let git = ancestor.join(".git");
         git.is_file() || git.join("HEAD").is_file()
     })
-}
-
-fn git_status(scanner: &Scanner, directory: &Path) -> io::Result<GitOutput> {
-    scanner.spawn_git(
-        directory,
-        [
-            "--no-optional-locks",
-            "status",
-            "--porcelain=v1",
-            "-z",
-            "--no-renames",
-            "--ignore-submodules=all",
-            "--untracked-files=all",
-            "--",
-            ".",
-        ],
-    )
 }
 
 fn status_path(row: &[u8]) -> Option<&Path> {
@@ -244,21 +281,16 @@ pub(super) fn git_recents(
         return Ok(());
     };
     let mut seen = HashSet::new();
-    for row in BufReader::new(git_status(scanner, root)?).split(0) {
+    Changes::start(scanner, root, root)?.visit_paths(|changed| {
         scanner.check_cancelled()?;
-        let row = row?;
-        let Some(path) = status_path(&row) else {
-            continue;
-        };
-        let changed = root.join(path);
         for path in changed.ancestors().take_while(|&path| path != root) {
             if !seen.insert(path.to_path_buf()) {
                 break;
             }
             visit(path.to_path_buf())?;
         }
-    }
-    Ok(())
+        Ok(true)
+    })
 }
 
 pub(super) fn global(
