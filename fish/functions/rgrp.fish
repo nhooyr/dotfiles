@@ -1,6 +1,6 @@
 function rgrp --description 'Replace Perl regex matches in files found by ripgrep' --argument-names pattern replacement
     set -l usage 'Usage: rgrp PATTERN REPLACEMENT [PATH ...]
-Replace Perl regex matches in text files found by ripgrep with sedp.
+Select matching files with ripgrep PCRE2 and apply Perl regex replacements with sedp.
 Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
     if contains -- "$pattern" -h --help
         printf '%s\n' "$usage"
@@ -13,6 +13,7 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
 
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
-    rg --files -0 -- $paths |
+    rg -l0 -P -e "$pattern" -- $paths |
+        path resolve -zZ | path sort -uzZ |
         xargs -0 -r sedp -i.bak -e 's'\x1F"$pattern"\x1F"$replacement"\x1Fg --
 end

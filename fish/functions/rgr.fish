@@ -16,5 +16,6 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
     rg -l0 -e "$pattern" -- $paths |
+        path resolve -zZ | path sort -uzZ |
         xargs -0 -r sed -i.bak -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end
