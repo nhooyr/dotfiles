@@ -1,4 +1,4 @@
-function ggr --description 'Replace text in Git-tracked files' --argument-names pattern replacement
+function ggr --description 'Replace text in tracked and untracked files' --argument-names pattern replacement
     set -l usage 'Usage: ggr PATTERN REPLACEMENT [PATHSPEC ...]
 Replace extended regular expression matches using sed replacement syntax.
 Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
@@ -17,6 +17,6 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
         set ignore_case -i
         set flags gi
     end
-    git grep -IE -lz --recurse-submodules $ignore_case -e "$pattern" -- $argv[3..] |
+    gg -lz $ignore_case -e "$pattern" -- $argv[3..] |
         xargs -0 -r sed -i.bak -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end

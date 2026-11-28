@@ -100,9 +100,7 @@ sub fish {
 
 sub test_autoload_wrappers_preserve_arguments {
     my ($self) = @_;
-    for my $wrapper ( [ 'grep', 'ggrep', '--color', '-nI' ],
-        [ 'gg', 'git', 'grep', '-IE', '--untracked', '--no-recurse-submodules' ] )
-    {
+    for my $wrapper ( [ 'grep', 'ggrep', '--color', '-nI' ], [ 'gg', 'git', 'grep', '-IE', '--untracked' ] ) {
         my ( $name, $backend, @prefix ) = @$wrapper;
         my $command = "function $backend; printf '%s\\0' \$argv; end\n$name";
         for my $case (
@@ -282,10 +280,8 @@ sub test_git_grep_uses_the_pattern_case {
         { "env" => $self->{env}, "check" => 1 } );
     run_command( [ $GIT, "-C", $self->{directory}, "add", "case.txt" ],
         { "env" => $self->{env}, "check" => 1 } );
-    run_command( [ $GIT, '-C', $self->{directory}, 'config', 'submodule.recurse', 'true' ],
-        { env => $self->{env}, check => 1 } );
     is( fish( $self, 'gg', [ 'error', '--', 'lower-patterns' ], undef ),
-        "lower-patterns:error\n", 'gg searches untracked files when recursive submodules are configured' );
+        "lower-patterns:error\n", 'gg searches untracked files in the worktree' );
     for my $item_120 (
         @{
             [
@@ -377,10 +373,8 @@ case.txt:error
     );
     $args     = [ "--audit-unsupported-option", "ERROR", "--", "case.txt" ];
     $actual   = run_fish( $self, "gg", $args, undef, undef );
-    $expected = run_command(
-        [ $GIT, "grep", "-IE", "--untracked", "--no-recurse-submodules", @{$args} ],
-        { "cwd" => $self->{directory}, "env" => $self->{env}, "timeout" => 10 }
-    );
+    $expected = run_command( [ $GIT, "grep", "-IE", "--untracked", @{$args} ],
+        { "cwd" => $self->{directory}, "env" => $self->{env}, "timeout" => 10 } );
     (
         is_deeply(
             [ $actual->{returncode},   $actual->{stdout},   $actual->{stderr} ],
@@ -399,18 +393,34 @@ sub test_ggr_uses_the_pattern_case {
     my $options = { cwd => $directory, env => $self->{env}, check => 1 };
     run_command( [ $GIT, 'init', '-q' ], $options );
     run_command( [ $GIT, 'add', '--', 'case.txt', 'uppercase only.txt', 'outside.txt' ], $options );
+    my $module = "$directory/submodule-source";
+    make_path($module);
+    write_file( "$module/match.txt", "error\n" );
+    run_command( [ $GIT, 'init', '-q', $module ], $options );
+    run_command( [ $GIT, '-C', $module, 'add', '--', 'match.txt' ], $options );
+    run_command(
+        [
+            $GIT,     '-C',  $module, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid',
+            'commit', '-qm', 'Initial files'
+        ],
+        $options
+    );
+    run_command( [ $GIT, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', $module, 'module' ],
+        $options );
 
     fish( $self, 'ggr', [ 'ERROR', 'fixed', 'case.txt' ], undef );
     is( read_file("$directory/case.txt"),           "fixed\nerror\n", 'uppercase patterns match exactly' );
     is( read_file("$directory/uppercase only.txt"), "ERROR\n",        'pathspecs limit the replacement' );
 
     write_file( "$directory/case.txt", "ERROR\nerror\n" );
-    fish( $self, 'ggr', [ 'error', 'FIXED', 'case.txt', 'uppercase only.txt', 'untracked.txt' ], undef );
+    fish( $self, 'ggr', [ 'error', 'FIXED', 'case.txt', 'uppercase only.txt', 'untracked.txt', 'module' ],
+        undef );
     is( read_file("$directory/case.txt"),           "FIXED\nFIXED\n", 'lowercase patterns match both cases' );
     is( read_file("$directory/uppercase only.txt"), "FIXED\n",        'Git selects uppercase-only matches' );
     is( read_file("$directory/uppercase only.txt.bak"), "ERROR\n",    'sed keeps the original as a backup' );
     is( read_file("$directory/outside.txt"),            "error\n",    'other paths are untouched' );
-    is( read_file("$directory/untracked.txt"),          "error\n",    'ggr only replaces tracked files' );
+    is( read_file("$directory/untracked.txt"),    "FIXED\n", 'ggr replaces untracked worktree matches too' );
+    is( read_file("$directory/module/match.txt"), "error\n", 'ggr skips tracked files inside submodules' );
 }
 
 sub test_macos_fallback_preserves_regex_modes {
