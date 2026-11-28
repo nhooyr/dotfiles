@@ -27,6 +27,7 @@ sub setUp {
     };
     do {
         my $updates = {
+            "PATH"                => dirname($ROOT) . "/bin:$ENV{PATH}",
             "GIT_CONFIG_GLOBAL"   => "/dev/null",
             "GIT_CONFIG_NOSYSTEM" => "1",
             "TEST_FISH_FUNCTIONS" => join_path( $ROOT,              "functions" ),
@@ -456,10 +457,9 @@ sub test_rgr_replaces_with_sed {
 }
 
 sub test_rgrp_passes_only_matching_paths {
-    my ($self) = @_;
+    my ($self)    = @_;
     my $directory = $self->{directory};
-    $self->{env}{PATH} = dirname($ROOT) . "/bin:$ENV{PATH}";
-    my $options = { cwd => $directory, env => $self->{env}, check => 1 };
+    my $options   = { cwd => $directory, env => $self->{env}, check => 1 };
     run_command( [ $GIT, 'init', '-q' ], $options );
     $self->{env}{TEST_MATCHED_PATHS} = "$directory/.git/matched-paths";
     write_file( "$directory/.gitignore",    "ignored.txt\n" );

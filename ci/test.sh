@@ -8,7 +8,6 @@ if [ "${GITHUB_ACTIONS-}" ]; then
 	sudo apt-get install --yes cargo zsh fd-find ripgrep shfmt perltidy
 	sudo install "$(command -v fdfind)" /usr/local/bin/fd
 	sudo install "$(command -v ls)" /usr/local/bin/gls
-	sudo install "$(command -v sed)" /usr/local/bin/gsed
 	# packlockfile and the native directory browser require Neovim 0.13.
 	curl --fail --location --output "$RUNNER_TEMP/nvim.tar.gz" \
 		https://github.com/neovim/neovim/releases/download/nightly/nvim-linux-x86_64.tar.gz
