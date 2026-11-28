@@ -131,7 +131,7 @@ sub generate {
     my (%args)    = @_;
     my $root      = abs_path( git_line( 'rev-parse', '--show-toplevel' ) );
     my $head      = git_line( 'rev-parse', 'HEAD' );
-    my $path      = File::Spec->rel2abs( $args{path} // "$root/commit" );
+    my $path      = File::Spec->rel2abs( $args{path} // "$root/.commit" );
     my $directory = abs_path( dirname($path) ) // die "Output directory does not exist.\n";
     File::Spec->abs2rel( $directory, abs_path($root) ) !~ /^\.\.(?:\/|$)/
       or die "The output must be inside the current repository.\n";

@@ -3,3 +3,4 @@
 nvim.log
 **/.claude/.cc-writes/
 .commitgen-backup-*/
+/.commit
