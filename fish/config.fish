@@ -133,6 +133,7 @@ abbrali rgf rg -F
 abbrali rgi rg -i
 abbrali rgp rg -P
 abbrali rgv rg -v
+abbr -a --command rg c -- --color=always
 abbr -a --set-cursor rgw "rg '^\s+%'"
 abbrali rgws rg "'\s+\$'"
 abbr -a --set-cursor rgg "rg -g '*%'"
