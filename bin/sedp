@@ -1,0 +1,101 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Cwd    qw(abs_path);
+use Encode qw(decode_utf8 encode_utf8 FB_CROAK);
+
+my $usage = <<'USAGE';
+Usage: sedp [-i[SUFFIX]] [-e SCRIPT]... [SCRIPT] [FILE ...]
+
+Apply sed substitutions such as 's/pattern/replacement/g' to UTF-8 input
+using Perl regular expressions. Read standard input when no files are given.
+Patterns with no uppercase letters ignore case. The i flag forces ignore case
+and g replaces every match on a line. Use & and \1 through \9 in replacements.
+
+  -e, --expression SCRIPT  Add a substitution.
+  -i[SUFFIX], --in-place[=SUFFIX]
+                           Edit matching text files in place. Use -i.bak to
+                           save originals with a .bak suffix.
+  -h, --help               Show help.
+USAGE
+
+my ( $backup, @scripts );
+while ( @ARGV && $ARGV[0] =~ /^-./ ) {
+    my $option = shift @ARGV;
+    last if $option eq '--';
+    if ( $option eq '-h' || $option eq '--help' ) {
+        print $usage;
+        exit 0;
+    }
+    if ( $option =~ /\A(?:-e(.*)|--expression(?:=(.+))?)\z/s ) {
+        my $script = $1 // $2 // '';
+        $script = shift @ARGV if $script eq '';
+        push @scripts, $script // die $usage;
+    }
+    elsif ( $option =~ /\A(?:-i(.*)|--in-place(?:=(.*))?)\z/s ) {
+        $backup = $1 // $2 // '';
+    }
+    else {
+        die "sedp: unknown option $option\n$usage";
+    }
+}
+push @scripts, shift @ARGV if !@scripts && @ARGV;
+die $usage unless @scripts;
+
+my @substitutions = map { substitution( decode_utf8( $_, FB_CROAK ) ) } @scripts;
+if ( defined $backup ) {
+    die "sedp: in-place editing requires files\n" if !@ARGV || grep { $_ eq '-' } @ARGV;
+    my %seen;
+    @ARGV = grep { -f && !-l && -T && !$seen{ abs_path($_) }++ && matches($_) } @ARGV;
+    exit 0 unless @ARGV;
+    $^I = $backup;
+}
+
+while ( <<>> ) {
+    my $ending = chomp ? "\n" : '';
+    my $line   = decode_utf8( $_, FB_CROAK );
+    for my $substitution (@substitutions) {
+        my ( $pattern, $replacement, $global ) = @$substitution;
+        if ($global) {
+            $line =~ s/$pattern/expand($replacement)/ge;
+        }
+        else {
+            $line =~ s/$pattern/expand($replacement)/e;
+        }
+    }
+    print encode_utf8($line), $ending or die "sedp: write failed: $!\n";
+}
+
+sub substitution {
+    my ($script) = @_;
+    my ( $delimiter, $body ) = $script =~ /\As([^\\\n])(.*)\z/s;
+    die "sedp: expected a substitution, got $script\n" unless defined $delimiter;
+    my $field_char = qr/\\.|[^\\\Q$delimiter\E]/s;
+    my $brackets   = qr/\[\^?\]?(?:\\.| \[:[^:]+:\] | [^\\\]])*\]/sx;
+    my ( $pattern, $replacement, $flags ) =
+      $body =~ /\A((?:$brackets|$field_char)*)\Q$delimiter\E((?:$field_char)*)\Q$delimiter\E([giI]*)\z/;
+    die "sedp: invalid substitution $script\n" unless defined $pattern;
+    $pattern =~ s{\\(.)}{$1 eq $delimiter ? $delimiter : "\\$1"}gse;
+    my $ignore_case = $flags =~ /i/i || $pattern !~ /\p{Uppercase}/;
+    my $regex       = $ignore_case ? qr/(?:$pattern)/i : qr/(?:$pattern)/;
+    return [ $regex, $replacement, index( $flags, 'g' ) >= 0 ];
+}
+
+sub expand {
+    my ($replacement) = @_;
+    my $match         = $&;
+    my @captures      = @{^CAPTURE};
+    $replacement =~ s{\\([1-9])|\\(.)|&}{defined $1 ? ($captures[$1 - 1] // '') : ($2 // $match)}gse;
+    return $replacement;
+}
+
+sub matches {
+    my ($file) = @_;
+    open my $input, '<', $file or die "sedp: $file: $!\n";
+    while ( my $line = <$input> ) {
+        chomp $line;
+        my $text = decode_utf8( $line, FB_CROAK );
+        return 1 if grep { $text =~ $_->[0] } @substitutions;
+    }
+    return 0;
+}
