@@ -35,7 +35,7 @@ if fish_is_root_user
 end
 set -g fish_color_cwd blue
 set -g fish_color_host --italics
-set -g fish_color_host_remote magenta
+set -g fish_color_host_remote --italics magenta
 function prompt_hostname
     if set -q SSH_TTY
         printf '%s' "$hostname"
