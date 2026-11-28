@@ -36,9 +36,6 @@ sub setUp {
         };
         @{ $self->{env} }{ keys %$updates } = values %$updates;
     };
-    my $git_config = join_path( $self->{env}{XDG_CONFIG_HOME}, 'git' );
-    make_path($git_config);
-    copy_preserve( join_path( dirname($ROOT), 'git', 'gitignore' ), join_path( $git_config, 'ignore' ) );
     write_file(
         join_path( $self->{directory}, "case.txt" ), 'ERROR
 error
@@ -420,13 +417,10 @@ sub test_ggr_uses_the_pattern_case {
         undef );
     is( read_file("$directory/case.txt"),           "FIXED\nFIXED\n", 'lowercase patterns match both cases' );
     is( read_file("$directory/uppercase only.txt"), "FIXED\n",        'Git selects uppercase-only matches' );
-    is( read_file("$directory/uppercase only.txt.bak"), "ERROR\n",    'sed keeps the original as a backup' );
-    is( read_file("$directory/outside.txt"),            "error\n",    'other paths are untouched' );
+    ok( !-e "$directory/uppercase only.txt.bak", 'ggr edits without a backup' );
+    is( read_file("$directory/outside.txt"),      "error\n", 'other paths are untouched' );
     is( read_file("$directory/untracked.txt"),    "FIXED\n", 'ggr replaces untracked worktree matches too' );
     is( read_file("$directory/module/match.txt"), "error\n", 'ggr skips tracked files inside submodules' );
-
-    fish( $self, 'ggr', [ 'error', 'changed', 'uppercase only.txt.bak' ], undef );
-    is( read_file("$directory/uppercase only.txt.bak"), "ERROR\n", 'ggr honors the global backup ignore' );
 }
 
 sub test_rgr_replaces_with_sed {
@@ -445,8 +439,7 @@ sub test_rgr_replaces_with_sed {
         undef );
     is( read_file("$directory/name with spaces.txt"),
         $partial, 'uppercase matches are replaced once per file' );
-    is( read_file("$directory/name with spaces.txt.bak"), $original, 'backup preserves the original bytes' );
-    is( read_file("$directory/uppercase.txt"),            "ERROR 56\n", 'explicit paths limit replacement' );
+    is( read_file("$directory/uppercase.txt"), "ERROR 56\n", 'explicit paths limit replacement' );
 
     fish( $self, 'rgr', [ 'error ([0-9]+)', 'Fixed \1' ], undef );
     is(
@@ -456,9 +449,8 @@ sub test_rgr_replaces_with_sed {
     );
     is( read_file("$directory/uppercase.txt"), "Fixed 56\n",
         'lowercase pattern also matches uppercase text' );
-    is( read_file("$directory/.hidden.txt"),              "Fixed 81\n", 'rgr inherits rg search options' );
-    is( read_file("$directory/name with spaces.txt.bak"), $partial,     'the latest backup is left intact' );
-    ok( !-e "$directory/name with spaces.txt.bak.bak", 'rgr honors the global backup ignore outside Git' );
+    is( read_file("$directory/.hidden.txt"), "Fixed 81\n", 'rgr inherits rg search options' );
+    ok( !-e "$directory/name with spaces.txt.bak", 'rgr edits without a backup' );
     is( read_file("$directory/ignored.txt"), "ERROR 78\n", 'ripgrep ignore rules are respected' );
     is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
 }
@@ -476,7 +468,6 @@ sub test_rgrp_passes_only_matching_paths {
     write_file( "$directory/tracked.txt",   "ERROR 17\n" );
     write_file( "$directory/untracked.txt", "error 23\n" );
     write_file( "$directory/.hidden.txt",   "error 34\n" );
-    write_file( "$directory/previous.bak",  "error 99\n" );
     write_file( "$directory/unmatched.txt", "unchanged\n" );
     run_command( [ $GIT, 'add', '--', 'tracked.txt' ], $options );
 
@@ -492,10 +483,8 @@ sub test_rgrp_passes_only_matching_paths {
         "error [23]\n", 'rgrp searches untracked files using Perl syntax' );
     is( read_file("$directory/.hidden.txt"), "error [34]\n", 'rgrp inherits rg search options' );
     is( read_file("$directory/tracked.txt"), "ERROR 17\n",   'rgrp respects .ignore for tracked files' );
-    is( read_file("$directory/untracked.txt.bak"),
-        "error 23\n", 'rgrp preserves the original content in its backup' );
-    is( read_file("$directory/ignored.txt"),  "error 5\n",  'rgrp respects Git ignore rules' );
-    is( read_file("$directory/previous.bak"), "error 99\n", 'rgrp honors the global backup ignore' );
+    ok( !-e "$directory/untracked.txt.bak", 'rgrp edits without a backup' );
+    is( read_file("$directory/ignored.txt"), "error 5\n", 'rgrp respects Git ignore rules' );
 }
 
 sub test_macos_fallback_preserves_regex_modes {
