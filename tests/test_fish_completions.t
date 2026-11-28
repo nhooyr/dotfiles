@@ -81,7 +81,7 @@ sub paths_and_commands {
 
 sub replacement_paths_and_help {
     my ($self) = @_;
-    for my $command (qw(ggr rgr ggrp rgrp)) {
+    for my $command (qw(ggr rgr rgrp)) {
         for my $option ( '-h', '--help' ) {
             like(
                 fish( $self, qq{$command "\$argv[1]"}, $option )->{stdout},

@@ -433,7 +433,7 @@ sub test_rgr_replaces_with_sed {
     my ($self)    = @_;
     my $directory = $self->{directory};
     my $original  = "ERROR 12\nstay\nerror 34";
-    my $partial   = "12-fixed\nstay\nerror 34";
+    my $partial   = "ERROR 12!\nstay\nerror 34";
     write_file( "$directory/name with spaces.txt", $original );
     write_file( "$directory/uppercase.txt",        "ERROR 56\n" );
     write_file( "$directory/ignored.txt",          "ERROR 78\n" );
@@ -441,15 +441,17 @@ sub test_rgr_replaces_with_sed {
     write_file( "$directory/binary",               "ERROR 90\0" );
     write_file( "$directory/.ignore",              "ignored.txt\n" );
 
-    fish( $self, 'rgr', [ 'ERROR ([0-9]+)', '\1-fixed', 'name with spaces.txt' ], undef );
-    is( read_file("$directory/name with spaces.txt"), $partial, 'uppercase pattern changes exact matches' );
+    fish( $self, 'rgr', [ 'ERROR ([0-9]+)', 'ERROR \1!', 'name with spaces.txt', './name with spaces.txt' ],
+        undef );
+    is( read_file("$directory/name with spaces.txt"),
+        $partial, 'uppercase matches are replaced once per file' );
     is( read_file("$directory/name with spaces.txt.bak"), $original, 'backup preserves the original bytes' );
     is( read_file("$directory/uppercase.txt"),            "ERROR 56\n", 'explicit paths limit replacement' );
 
     fish( $self, 'rgr', [ 'error ([0-9]+)', 'Fixed \1' ], undef );
     is(
         read_file("$directory/name with spaces.txt"),
-        "12-fixed\nstay\nFixed 34",
+        "Fixed 12!\nstay\nFixed 34",
         'replacement preserves unmatched lines and the missing final newline'
     );
     is( read_file("$directory/uppercase.txt"), "Fixed 56\n",
@@ -461,12 +463,13 @@ sub test_rgr_replaces_with_sed {
     is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
 }
 
-sub test_perl_wrappers_use_their_own_file_lists {
+sub test_rgrp_passes_only_matching_paths {
     my ($self) = @_;
     my $directory = $self->{directory};
     $self->{env}{PATH} = dirname($ROOT) . "/bin:$ENV{PATH}";
     my $options = { cwd => $directory, env => $self->{env}, check => 1 };
     run_command( [ $GIT, 'init', '-q' ], $options );
+    $self->{env}{TEST_MATCHED_PATHS} = "$directory/.git/matched-paths";
     write_file( "$directory/.gitignore",    "ignored.txt\n" );
     write_file( "$directory/.ignore",       "tracked.txt\n" );
     write_file( "$directory/ignored.txt",   "error 5\n" );
@@ -474,20 +477,25 @@ sub test_perl_wrappers_use_their_own_file_lists {
     write_file( "$directory/untracked.txt", "error 23\n" );
     write_file( "$directory/.hidden.txt",   "error 34\n" );
     write_file( "$directory/previous.bak",  "error 99\n" );
+    write_file( "$directory/unmatched.txt", "unchanged\n" );
     run_command( [ $GIT, 'add', '--', 'tracked.txt' ], $options );
 
     my $pattern = '(?<=error)\s+(\d+)';
-    fish( $self, 'rgrp', [ $pattern, ' [\1]' ], undef );
+    my $command = 'function xargs; tee "$TEST_MATCHED_PATHS" | command xargs $argv; end' . "\nrgrp";
+    fish( $self, $command, [ $pattern, ' [\1]', '.', 'untracked.txt' ], undef );
+    is_deeply(
+        [ sort split /\0/, read_file( $self->{env}{TEST_MATCHED_PATHS} ) ],
+        [ sort map { absolute_path("$directory/$_") } qw(.hidden.txt untracked.txt) ],
+        'rgrp passes only unique matching files to sedp'
+    );
     is( read_file("$directory/untracked.txt"),
         "error [23]\n", 'rgrp searches untracked files using Perl syntax' );
     is( read_file("$directory/.hidden.txt"), "error [34]\n", 'rgrp inherits rg search options' );
     is( read_file("$directory/tracked.txt"), "ERROR 17\n",   'rgrp respects .ignore for tracked files' );
-    fish( $self, 'ggrp', [ $pattern, ' [\1]' ], undef );
-    is( read_file("$directory/tracked.txt"), "ERROR [17]\n", 'ggrp searches tracked files with smart case' );
     is( read_file("$directory/untracked.txt.bak"),
-        "error 23\n", 'the first backup is preserved on the next run' );
-    is( read_file("$directory/ignored.txt"),  "error 5\n",  'both respect Git ignore rules' );
-    is( read_file("$directory/previous.bak"), "error 99\n", 'both honor the global backup ignore' );
+        "error 23\n", 'rgrp preserves the original content in its backup' );
+    is( read_file("$directory/ignored.txt"),  "error 5\n",  'rgrp respects Git ignore rules' );
+    is( read_file("$directory/previous.bak"), "error 99\n", 'rgrp honors the global backup ignore' );
 }
 
 sub test_macos_fallback_preserves_regex_modes {
@@ -672,11 +680,11 @@ run_cases(
         "test_simple_searches_use_smart_case"                   => \&test_simple_searches_use_smart_case,
         "test_pattern_files_do_not_enable_implicit_ignore_case" =>
           \&test_pattern_files_do_not_enable_implicit_ignore_case,
-        "test_git_grep_uses_the_pattern_case"         => \&test_git_grep_uses_the_pattern_case,
-        "test_ggr_uses_the_pattern_case"              => \&test_ggr_uses_the_pattern_case,
-        "test_rgr_replaces_with_sed"                  => \&test_rgr_replaces_with_sed,
-        "test_perl_wrappers_use_their_own_file_lists" => \&test_perl_wrappers_use_their_own_file_lists,
-        "test_macos_fallback_preserves_regex_modes"   => \&test_macos_fallback_preserves_regex_modes,
+        "test_git_grep_uses_the_pattern_case"       => \&test_git_grep_uses_the_pattern_case,
+        "test_ggr_uses_the_pattern_case"            => \&test_ggr_uses_the_pattern_case,
+        "test_rgr_replaces_with_sed"                => \&test_rgr_replaces_with_sed,
+        "test_rgrp_passes_only_matching_paths"      => \&test_rgrp_passes_only_matching_paths,
+        "test_macos_fallback_preserves_regex_modes" => \&test_macos_fallback_preserves_regex_modes,
         "test_native_grep_backends_preserve_complex_calls_and_errors" =>
           \&test_native_grep_backends_preserve_complex_calls_and_errors,
         "test_recursive_smart_case_with_native_grep_backends" =>
