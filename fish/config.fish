@@ -241,26 +241,16 @@ abbrali md mkdir -p
 abbrali mcdt 'cd -- "$(mktemp -d)"'
 type -q _cd; or functions -c cd _cd
 function cd --description 'Change directory'
-    if set -q $argv[2]
+    set -l paths $argv
+    test "$argv[1]" = --; and set -e paths[1]
+    if not set -q paths[2]
+        and not contains -- "$argv[1]" - -h --help
+        and test -e "$paths[1]"
+        and not test -d "$paths[1]"
+        CDPATH=. _cd -- "$(path dirname -- "$paths[1]")"
+    else
         _cd $argv
-        return
     end
-    switch "$argv[1]"
-        case -,-h,--help
-            _cd $argv
-            return
-        case --
-            set argv $argv[2..]
-            if set -q $argv[2]
-                _cd $argv
-                return
-            end
-    end
-    if ! test -d "$argv[1]"; and test -e "$argv[1]"
-        CDPATH=. cd -- "$(path dirname -- "$argv[1]")"
-        return
-    end
-    _cd $argv
 end
 
 abbrali g git
