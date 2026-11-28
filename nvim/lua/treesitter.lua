@@ -1,7 +1,7 @@
 local languages = { 'go' }
 
 vim.api.nvim_create_autocmd('FileType', {
-	group = vim.api.nvim_create_augroup('aqsnow_treesitter', { clear = true }),
+	group = vim.api.nvim_create_augroup('treesitter', { clear = true }),
 	pattern = languages,
 	callback = function(event)
 		if not vim.g.loaded_nvim_treesitter then vim.cmd.packadd('nvim-treesitter') end

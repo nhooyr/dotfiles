@@ -15,12 +15,12 @@ if vim.fn.exists(':Undotree') == 0 then
 	end, {})
 end
 
-local copilot_group = vim.api.nvim_create_augroup('aqsnow_copilot', { clear = true })
-vim.fn.timer_stop(vim.g.aqsnow_copilot_timer or -1)
-vim.g.aqsnow_copilot_timer = nil
+local copilot_group = vim.api.nvim_create_augroup('copilot_warmup', { clear = true })
+vim.fn.timer_stop(vim.g.copilot_timer or -1)
+vim.g.copilot_timer = nil
 local function load_copilot(event)
-	vim.fn.timer_stop(vim.g.aqsnow_copilot_timer or -1)
-	vim.g.aqsnow_copilot_timer = nil
+	vim.fn.timer_stop(vim.g.copilot_timer or -1)
+	vim.g.copilot_timer = nil
 	vim.api.nvim_clear_autocmds({ group = copilot_group })
 	vim.cmd.packadd('copilot.vim')
 	vim.fn['copilot#Init']()
@@ -32,7 +32,7 @@ if not vim.g.loaded_copilot and not installing then
 		vim.api.nvim_create_autocmd(event, { group = copilot_group, pattern = pattern, callback = load_copilot })
 	end
 	local function warm_copilot()
-		vim.g.aqsnow_copilot_timer = vim.fn.timer_start(100, function() load_copilot() end)
+		vim.g.copilot_timer = vim.fn.timer_start(100, function() load_copilot() end)
 	end
 	if vim.v.vim_did_enter == 0 then
 		vim.api.nvim_create_autocmd('VimEnter', { group = copilot_group, once = true, callback = warm_copilot })

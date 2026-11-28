@@ -8,8 +8,8 @@ local function open()
 	vim.cmd('edit ' .. vim.fn.fnameescape(path))
 	vim.fn.cursor(math.max(1, tonumber(line)), math.max(1, tonumber(column) or 1))
 	vim.api.nvim_buf_delete(buffer, { force = true })
-	if vim.g.aqsnow_orig_file == vim.fn.resolve(name) then
-		vim.g.aqsnow_orig_file = vim.fn.resolve(path)
+	if vim.g.orig_file == vim.fn.resolve(name) then
+		vim.g.orig_file = vim.fn.resolve(path)
 	end
 end
 

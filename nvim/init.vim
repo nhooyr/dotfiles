@@ -17,7 +17,7 @@ let s:config_dir = fnamemodify(s:config_file, ':h')
 call luaeval('vim.opt.runtimepath:prepend({vim.fn.escape(_A, ",")})', s:config_dir)
 if v:vim_did_enter
 	lua vim.loader.reset()
-	silent doautocmd <nomodeline> User AqsnowGitStatusStop
+	silent doautocmd <nomodeline> User GitStatusStop
 	for s:lua_file in globpath(escape(s:config_dir . '/lua', ','), '**/*.lua', 0, 1)
 		let s:module = substitute(strpart(s:lua_file, strlen(s:config_dir) + 5)[:-5], '/', '.', 'g')
 		call luaeval('(function(name) package.loaded[name] = nil end)(_A)', s:module)
@@ -194,7 +194,7 @@ inoremap <M-s> <Esc>:write<CR>
 noremap <C-s> <Cmd>xit<CR>
 inoremap <C-s> <Esc>:xit<CR>
 
-let g:aqsnow_orig_file = get(g:, 'aqsnow_orig_file', resolve(expand('%:p')))
+let g:orig_file = get(g:, 'orig_file', resolve(expand('%:p')))
 nnoremap <M-CR> <Cmd>lua require('rendezvous').quit_and_run()<CR>
 inoremap <M-CR> <Cmd>lua require('rendezvous').quit_and_run()<CR>
 snoremap <M-CR> <Esc><Cmd>lua require('rendezvous').quit_and_run()<CR>
@@ -351,9 +351,9 @@ augroup aqsnow
 	autocmd RecordingLeave * call <SID>set_mode_highlight(v:false)
 	autocmd QuickFixCmdPost grep ++nested call setqflist([], 'a', {'context': {'cwd': getcwd()}}) | copen
 	autocmd FileType qf let &l:statusline = "%<%{v:lua.require'quickfix'.title()} %=%{get(b:,'vcs_prompt','')} %{% &ruler ? &rulerformat : '' %}"
-	autocmd FocusLost,BufLeave * nested if !empty(getbufinfo({'bufmodified': 1})) | doautoall <nomodeline> aqsnow User AqsnowAutosave | endif
+	autocmd FocusLost,BufLeave * nested if !empty(getbufinfo({'bufmodified': 1})) | doautoall <nomodeline> aqsnow User Autosave | endif
 	" New files wait for an explicit save.
-	autocmd User AqsnowAutosave nested if &modified && !&readonly && filereadable(expand('%:p')) | silent update | endif
+	autocmd User Autosave nested if &modified && !&readonly && filereadable(expand('%:p')) | silent update | endif
 	autocmd BufWritePre,FileWritePre * if expand('<afile>') !~# '://' | call mkdir(expand('<afile>:p:h'), 'p') | endif
 	autocmd filetype gitcommit lua require('gitcommit').setup()
 	autocmd filetype html,json,jsonc,json5,css setlocal et ts=2
@@ -373,7 +373,7 @@ augroup aqsnow
 augroup END
 if v:vim_did_enter
 	silent doautoall <nomodeline> aqsnow FileType
-	silent doautoall <nomodeline> aqsnow_treesitter FileType
+	silent doautoall <nomodeline> treesitter FileType
 	lua require('gitstatus').setup()
 else
 	autocmd aqsnow VimEnter * ++once lua require('gitstatus').setup()

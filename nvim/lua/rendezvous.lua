@@ -14,7 +14,7 @@ local function quit_and_run()
 	end
 	vim.cmd.wall()
 	local request
-	if vim.fn.resolve(vim.api.nvim_buf_get_name(0)) == vim.g.aqsnow_orig_file
+	if vim.fn.resolve(vim.api.nvim_buf_get_name(0)) == vim.g.orig_file
 		and (vim.api.nvim_buf_line_count(0) > 1 or vim.api.nvim_get_current_line() ~= '') then
 		request = 'exec'
 	end
