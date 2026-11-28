@@ -43,7 +43,6 @@
 	wsErrorHighlight = all
 	colorMoved = blocks
 	colorMovedWS = allow-indentation-change
-	submodule = diff
 [difftool]
 	prompt = false
 [color "decorate"]
