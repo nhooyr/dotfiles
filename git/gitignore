@@ -1,6 +1,7 @@
 .DS_Store
 .fish_git_prompt
 nvim.log
+*.bak
 **/.claude/.cc-writes/
 .commitgen-backup-*/
 /.commit

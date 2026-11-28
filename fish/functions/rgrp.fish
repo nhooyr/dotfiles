@@ -13,6 +13,6 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
 
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
-    rg --files -0 -g '!*.bak' -- $paths |
+    rg --files -0 -- $paths |
         xargs -0 -r sedp -i.bak -e 's'\x1F"$pattern"\x1F"$replacement"\x1Fg --
 end

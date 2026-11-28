@@ -15,6 +15,6 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
     __grep_smart_case -- "$pattern"; and set flags gi
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
-    rg -l0 -g '!*.bak' -e "$pattern" -- $paths |
+    rg -l0 -e "$pattern" -- $paths |
         xargs -0 -r sed -i.bak -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end
