@@ -2,6 +2,9 @@
 functions -q fzf
 source "$(status dirname)/../fzf_upstream.fish"; or return
 
+# Display no prefix by default in history view.
+set -gx FZF_CTRL_R_OPTS '--with-nth 3.. --bind "alt-t:change-with-nth(2..|1,3..|3..),ctrl-x:trigger(shift-delete)"'
+
 function _fzf --argument-names widget
     if test "$widget" = fzf-path-first-widget
         fzf_path_widget "$widget"; or return 1
