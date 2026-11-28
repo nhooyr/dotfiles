@@ -18,5 +18,5 @@ Lowercase patterns ignore case. Files are edited in place.'
         set flags gi
     end
     gg -lz $ignore_case -e "$pattern" -- $argv[3..] |
-        xargs -0 -r _sed -i -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
+        xargs -0 -r sedi -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end
