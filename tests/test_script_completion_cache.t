@@ -177,10 +177,9 @@ sub times_out_and_stops_descendants {
 use Time::HiRes qw(sleep);
 my $child = fork(); die $! unless defined $child;
 if (!$child) {
-    open my $heartbeat, '>>', $ENV{HEARTBEAT} or die $!;
     while (1) {
-        syswrite($heartbeat, 'x') or die $!;
-        sleep .02;
+        open my $heartbeat, '>>', $ENV{HEARTBEAT} or die $!;
+        print {$heartbeat} ++$count; close $heartbeat; sleep .02;
     }
 }
 sleep 100;
