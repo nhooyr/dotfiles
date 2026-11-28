@@ -243,7 +243,6 @@ function cd --description 'Change directory'
         _cd $argv
         return
     end
-
     switch "$argv[1]"
         case -,-h,--help
             _cd $argv
@@ -406,7 +405,7 @@ bind -M default -m insert alt-enter accept-autosuggestion execute
 bind -M insert alt-enter accept-autosuggestion execute
 bind -M insert alt-r 'commandline -i \n $(commandline --search-field >/dev/null; and printf --search-field)' expand-abbr
 bind -M default backspace 'fish_vi_start_operator delete'
-
+bind -M visual -m default backspace kill-selection end-selection backward-char repaint-mode
 for mode in default insert
     bind -M "$mode" alt-e 'rendezvous_init; and fish_cursor_end_mode=exclusive edit_command_buffer; and rendezvous'
 end
