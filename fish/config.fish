@@ -483,8 +483,6 @@ function fish_postexec --on-event fish_postexec --argument-names cmdline
     end
     $push
 end
-# Display no prefix by default in history view.
-set -gx FZF_CTRL_R_OPTS '--with-nth 3.. --bind "alt-t:change-with-nth(2..|1,3..|3..),ctrl-x:trigger(shift-delete)"'
 for mode in default insert
     bind -M "$mode" tab compgen complete
     bind -M "$mode" ctrl-r '_fzf fzf-history-widget'
