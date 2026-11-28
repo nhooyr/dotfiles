@@ -75,19 +75,19 @@ LUA
 sub first_insert_loads_and_requests_a_suggestion {
     run_script(<<'LUA');
 dofile(source)
-assert(#vim.api.nvim_get_autocmds({ group = 'aqsnow_copilot' }) == 2)
-local timer = vim.g.aqsnow_copilot_timer
+assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 2)
+local timer = vim.g.copilot_timer
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1)
-assert(vim.g.aqsnow_copilot_timer == nil, 'entering Insert mode cancels background warmup')
+assert(vim.g.copilot_timer == nil, 'entering Insert mode cancels background warmup')
 assert(vim.deep_equal(vim.fn.timer_info(timer), {}))
 assert(vim.wait(1000, function() return #vim.g.test_events == 2 end))
 assert(vim.deep_equal(vim.g.test_events, { 'attached', 'suggest' }))
-assert(#vim.api.nvim_get_autocmds({ group = 'aqsnow_copilot' }) == 0)
+assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 0)
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1)
 dofile(source)
-assert(#vim.api.nvim_get_autocmds({ group = 'aqsnow_copilot' }) == 0)
+assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 0)
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1, 'subsequent insert and reload use the real plugin')
 assert(vim.g.test_initializations == 1)
@@ -96,13 +96,13 @@ LUA
 
 sub manual_command_loads_the_real_command {
     run_script(<<'LUA');
-local timer = vim.g.aqsnow_copilot_timer
+local timer = vim.g.copilot_timer
 vim.cmd('silent 1,1Copilot! status')
 assert(vim.g.test_loads == 1)
-assert(vim.g.aqsnow_copilot_timer == nil, 'the explicit command cancels background warmup')
+assert(vim.g.copilot_timer == nil, 'the explicit command cancels background warmup')
 assert(vim.deep_equal(vim.fn.timer_info(timer), {}))
 assert(vim.deep_equal(vim.g.test_command, { 1, 1, 2, 1, 'status', 'silent' }), vim.inspect(vim.g.test_command))
-assert(#vim.api.nvim_get_autocmds({ group = 'aqsnow_copilot' }) == 0)
+assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 0)
 assert(vim.wait(1000, function() return #vim.g.test_events == 1 end))
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.deep_equal(vim.g.test_events, { 'attached', 'suggest' }))
@@ -111,17 +111,17 @@ LUA
 
 sub background_warmup_survives_reload {
     run_script(<<'LUA');
-local original_timer = vim.g.aqsnow_copilot_timer
+local original_timer = vim.g.copilot_timer
 assert(original_timer ~= nil, 'startup schedules a warmup')
 dofile(source)
 assert(vim.deep_equal(vim.fn.timer_info(original_timer), {}), 'reload cancels the old warmup')
-assert(vim.g.aqsnow_copilot_timer ~= original_timer)
+assert(vim.g.copilot_timer ~= original_timer)
 assert(vim.wait(1000, function() return #vim.g.test_events == 1 end))
 assert(vim.g.test_loads == 1 and vim.g.test_initializations == 1)
 assert(vim.deep_equal(vim.g.test_events, { 'attached' }))
-assert(vim.g.aqsnow_copilot_timer == nil)
+assert(vim.g.copilot_timer == nil)
 dofile(source)
-assert(vim.g.aqsnow_copilot_timer == nil, 'an already-loaded plugin needs no warmup')
+assert(vim.g.copilot_timer == nil, 'an already-loaded plugin needs no warmup')
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.deep_equal(vim.g.test_events, { 'attached', 'suggest' }))
 LUA
@@ -130,11 +130,11 @@ LUA
 sub warmup_waits_until_after_startup {
     run_script( <<'LUA', 1 );
 assert(vim.v.vim_did_enter == 0)
-assert(vim.g.aqsnow_copilot_timer == nil, 'startup only registers the warmup')
+assert(vim.g.copilot_timer == nil, 'startup only registers the warmup')
 vim.api.nvim_create_autocmd('VimEnter', {
     once = true,
     callback = function()
-        assert(vim.g.aqsnow_copilot_timer ~= nil)
+        assert(vim.g.copilot_timer ~= nil)
         assert(vim.g.test_loads == nil, 'VimEnter does not load Copilot synchronously')
         vim.schedule(function()
             local ok, err = pcall(function()

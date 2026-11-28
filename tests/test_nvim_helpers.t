@@ -125,7 +125,7 @@ LUA
 sub startup_and_config_paths {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-eq(vim.g.aqsnow_orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'startup records the original file')
+eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'startup records the original file')
 eq(vim.fn.exists(':Plug'), 2, 'plugin installation is an explicit command')
 eq(vim.o.packlockfile, vim.env.TEST_DOTFILES .. '/nvim/pack-lock.json', 'package revisions use the tracked lockfile')
 eq(vim.fn.exists(':Ls'), 0, 'the custom viewer command is removed')
@@ -180,7 +180,7 @@ eq(is_config(config .. '/lua-other/helper.lua'), 0, 'directory prefix lookalikes
 eq(is_config(vim.env.TEST_ORIGINAL .. '.lua'), 0, 'unrelated Lua files are excluded')
 vim.api.nvim_buf_set_name(0, vim.env.TEST_ORIGINAL .. '.other')
 vim.cmd('source ' .. vim.fn.fnameescape(config .. '/init.vim'))
-eq(vim.g.aqsnow_orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'reload preserves the original file')
+eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'reload preserves the original file')
 assert(package.loaded.rendezvous == nil, 'reload preserves lazy loading')
 eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow' }), registrations, 'reload does not duplicate autocmds')
 vim.cmd('cd ' .. vim.fn.fnameescape(vim.env.HOME))
@@ -376,7 +376,7 @@ LUA
 sub quickfix_long_title {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local title = ':vgrep ' .. ('long-pattern-'):rep(12)
 local list = { title = title, context = { cwd = vim.env.HOME }, items = {
     { filename = vim.env.TEST_ORIGINAL, lnum = 1, text = 'match' },
@@ -409,7 +409,7 @@ sub new_files_are_modified {
 local file = vim.env.TEST_NEW_FILE
 assert(vim.bo.modified, 'a new named file starts modified')
 assert(vim.api.nvim_eval_statusline('%m', {}).str ~= '', 'the new file has a modified indicator')
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowAutosave' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'Autosave' })
 vim.api.nvim_exec_autocmds('FocusLost', {})
 eq(vim.fn.filereadable(file), 0, 'autosave does not create a new file')
 eq(vim.fn.isdirectory(vim.fs.dirname(file)), 0, 'autosave does not create its parent directory')
@@ -435,11 +435,11 @@ sub readonly_autosave {
     run_script( $self, <<'LUA' );
 vim.bo.readonly = true
 vim.api.nvim_set_current_line('changed')
-vim.api.nvim_exec_autocmds('User', { group = 'aqsnow', pattern = 'AqsnowAutosave' })
+vim.api.nvim_exec_autocmds('User', { group = 'aqsnow', pattern = 'Autosave' })
 eq(vim.fn.readfile(vim.env.TEST_ORIGINAL), { 'original' }, 'autosave does not write readonly buffers')
 assert(vim.bo.modified, 'readonly edits remain modified for an explicit save')
 vim.bo.readonly = false
-vim.api.nvim_exec_autocmds('User', { group = 'aqsnow', pattern = 'AqsnowAutosave' })
+vim.api.nvim_exec_autocmds('User', { group = 'aqsnow', pattern = 'Autosave' })
 eq(vim.fn.readfile(vim.env.TEST_ORIGINAL), { 'changed' }, 'writable buffers still autosave')
 assert(not vim.bo.modified, 'successful autosave clears the modified flag')
 LUA
@@ -457,7 +457,7 @@ sub file_locations {
 local file = vim.fn.resolve(vim.env.TEST_LOCATION)
 eq(vim.fn.resolve(vim.api.nvim_buf_get_name(0)), file, 'startup opens the file without its location suffix')
 eq(vim.api.nvim_win_get_cursor(0), { 17, 4 }, 'line and column arguments are one-based')
-eq(vim.g.aqsnow_orig_file, file, 'run-and-quit still recognizes the original file')
+eq(vim.g.orig_file, file, 'run-and-quit still recognizes the original file')
 eq(vim.bo.filetype, 'fish', 'the real file gets its normal filetype')
 vim.cmd.next()
 eq(vim.api.nvim_win_get_cursor(0), { 3, 0 }, 'line-only arguments start at the first column')
@@ -1186,7 +1186,7 @@ sub gitstatus_native_directory {
     make_path("$directory/.git");
     $self->{env}{TEST_STATUS_DIRECTORY} = $directory;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 package.loaded.gitstatus, package.loaded['gitstatus.state'] = nil, nil
 local calls = {}
 vim.system = function(_, options, callback)
@@ -1209,7 +1209,7 @@ LUA
 sub gitstatus_remote_buffers {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local stat = vim.uv.fs_stat
 for _, kind in ipairs({ 'file', 'netrw', 'directory' }) do
     package.loaded.gitstatus, package.loaded['gitstatus.state'] = nil, nil
@@ -1232,7 +1232,7 @@ for _, kind in ipairs({ 'file', 'netrw', 'directory' }) do
     vim.uv.fs_stat = stat
     eq(probes, 0, kind .. ' remote buffers never inspect the local filesystem for Git status')
     eq(vim.b.vcs_prompt, '', kind .. ' remote buffers do not show a local branch')
-    vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+    vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 end
 LUA
 }
@@ -1338,7 +1338,7 @@ feed('itod<C-n><C-n><C-y><Esc>')
 eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'accepting snippet completion expands it')
 vim.snippet.stop()
 feed('<Esc>')
-local count = #vim.api.nvim_get_autocmds({ group = 'aqsnow.snippets', event = 'CompleteDone' })
+local count = #vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' })
 eq(count, 1, 'completion has one snippet handler')
 vim.cmd('source ' .. vim.fn.fnameescape(vim.env.TEST_DOTFILES .. '/nvim/init.vim'))
 assert(package.loaded.snippets == nil, 'reload leaves snippets lazy')
@@ -1353,7 +1353,7 @@ vim.api.nvim_win_set_cursor(0, { 1, 0 })
 feed('itod<C-n><C-n><C-y><Esc>')
 eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'completion still expands after reload')
 eq(expansions, 1, 'completion uses the current module exactly once')
-eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow.snippets', event = 'CompleteDone' }), count,
+eq(#vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' }), count,
     'reload does not duplicate snippet completion handlers')
 LUA
 }
@@ -1369,7 +1369,7 @@ local function timers()
     return ids
 end
 local function handlers()
-    return #vim.api.nvim_get_autocmds({ group = 'aqsnow.gitstatus' })
+    return #vim.api.nvim_get_autocmds({ group = 'gitstatus' })
 end
 local helper = require('gitstatus')
 local registered = handlers()
@@ -1384,10 +1384,10 @@ local directory = vim.fs.dirname(vim.env.TEST_ORIGINAL) .. '/write target'
 vim.api.nvim_buf_set_name(target, directory .. '/file.txt')
 for _, event in ipairs({ 'BufWritePost', 'FileWritePost' }) do
     state.pending[directory] = nil
-    vim.api.nvim_exec_autocmds(event, { group = 'aqsnow.gitstatus', buffer = target })
+    vim.api.nvim_exec_autocmds(event, { group = 'gitstatus', buffer = target })
     eq(state.pending[directory], true, event .. ' invalidates the written buffer directory')
 end
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 eq(handlers(), 0, 'stop removes its handlers')
 helper.setup()
 eq(handlers(), registered, 'setup restores its handlers once')
@@ -1407,7 +1407,7 @@ sub gitstatus_quickfix_context {
         $self->{env}{ 'TEST_' . uc($name) } = $directory;
     }
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 package.loaded.gitstatus, package.loaded['gitstatus.state'] = nil, nil
 local calls, now, hrtime = {}, 0, vim.uv.hrtime
 vim.uv.hrtime = function() return hrtime() + now * 1000000 end
@@ -1479,7 +1479,7 @@ sub gitstatus_event_queue {
     $self->{env}{TEST_STATUS_REPO}  = $repo;
     $self->{env}{TEST_STATUS_OTHER} = "$repo-other";
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 package.loaded.gitstatus = nil
 vim.cmd('edit ' .. vim.fn.fnameescape(vim.env.TEST_STATUS_REPO .. '/file.txt'))
 local now, serial, calls, timers = 0, 0, {}, {}
@@ -1508,7 +1508,7 @@ local function timer_count()
     return vim.tbl_count(timers)
 end
 local function event(name)
-    vim.api.nvim_exec_autocmds(name, { group = 'aqsnow.gitstatus' })
+    vim.api.nvim_exec_autocmds(name, { group = 'gitstatus' })
 end
 local function finish(index, result)
     calls[index].done(result or { code = 0, stdout = ' (result-' .. index .. ')' })
@@ -1600,20 +1600,20 @@ eq(disk_prompt(vim.env.TEST_STATUS_OTHER .. '/nested'), 'previous nested status'
     'empty status leaves the cache intact')
 
 now = 16100
-vim.api.nvim_exec_autocmds('CmdlineLeave', { group = 'aqsnow.gitstatus', pattern = ':' })
+vim.api.nvim_exec_autocmds('CmdlineLeave', { group = 'gitstatus', pattern = ':' })
 eq(timer_count(), 0, 'a command waits until it has executed')
-vim.api.nvim_exec_autocmds('SafeState', { group = 'aqsnow.gitstatus' })
+vim.api.nvim_exec_autocmds('SafeState', { group = 'gitstatus' })
 wait_for(function() return timer_count() == 1 end, 'a completed command queues a refresh')
-vim.api.nvim_exec_autocmds('CmdlineLeave', { group = 'aqsnow.gitstatus', pattern = ':' })
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('CmdlineLeave', { group = 'gitstatus', pattern = ':' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 eq(timer_count(), 0, 'stopping clears a queued refresh')
-eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow.gitstatus', event = 'SafeState' }), 0,
+eq(#vim.api.nvim_get_autocmds({ group = 'gitstatus', event = 'SafeState' }), 0,
     'stopping clears deferred command refreshes')
 advance(20000)
 eq(#calls, 6, 'a stopped instance cannot refresh later')
 helper.setup()
 wait_for(function() return #calls == 7 end, 'restarting can request fresh status')
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 finish(7)
 eq(disk_prompt(vim.env.TEST_STATUS_OTHER .. '/nested'), 'previous nested status',
     'a stopped request leaves the cache intact')
@@ -1830,7 +1830,7 @@ LUA
 sub find_files_async_results {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local calls, errors = {}, {}
 vim.system = function(command, options, callback)
     local call = { command = command, options = options, callback = callback }
@@ -1882,7 +1882,7 @@ LUA
 sub find_files_config_reload {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local calls = {}
 vim.system = function(_, _, callback)
     local call = { callback = callback }
@@ -1907,7 +1907,7 @@ LUA
 sub find_files_preserve_insert_mode {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local complete, finished
 vim.system = function(_, _, callback)
     complete = callback
@@ -2251,7 +2251,7 @@ LUA
 sub find_files_stop_on_exit {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-vim.api.nvim_exec_autocmds('User', { pattern = 'AqsnowGitStatusStop' })
+vim.api.nvim_exec_autocmds('User', { pattern = 'GitStatusStop' })
 local complete, signal
 vim.system = function(_, _, callback)
     complete = callback

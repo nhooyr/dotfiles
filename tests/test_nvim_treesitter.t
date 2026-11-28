@@ -132,10 +132,10 @@ LUA
 sub reload_keeps_one_handler {
     run_script(<<'LUA');
 dofile(source)
-local events = vim.api.nvim_get_autocmds({ group = 'aqsnow_treesitter', event = 'FileType' })
+local events = vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })
 eq(#events, 1)
 eq(events[1].pattern, 'go')
-eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow_treesitter', event = 'PackChanged' }), 0)
+eq(#vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'PackChanged' }), 0)
 existing.go = true
 local buf = buffer('go')
 eq(starts, { buf })

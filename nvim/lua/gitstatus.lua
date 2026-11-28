@@ -89,7 +89,7 @@ end
 
 local function stop()
 	active = false
-	vim.api.nvim_clear_autocmds({ group = 'aqsnow.gitstatus' })
+	vim.api.nvim_clear_autocmds({ group = 'gitstatus' })
 	loading = nil
 	gitprompt.stop()
 end
@@ -97,7 +97,7 @@ end
 local function setup()
 	if active then return end
 	active = true
-	local group = vim.api.nvim_create_augroup('aqsnow.gitstatus', { clear = true })
+	local group = vim.api.nvim_create_augroup('gitstatus', { clear = true })
 	vim.api.nvim_create_autocmd({ 'BufEnter', 'BufFilePost', 'DirChanged' }, { group = group, callback = refresh })
 	vim.api.nvim_create_autocmd({
 		'BufReadPost', 'FileReadPost', 'FocusGained', 'FocusLost', 'WinEnter', 'WinLeave', 'BufWinEnter', 'BufWinLeave',
@@ -125,7 +125,7 @@ local function setup()
 			})
 		end,
 	})
-	vim.api.nvim_create_autocmd('User', { group = group, pattern = 'AqsnowGitStatusStop', callback = stop })
+	vim.api.nvim_create_autocmd('User', { group = group, pattern = 'GitStatusStop', callback = stop })
 	vim.api.nvim_create_autocmd('VimLeavePre', { group = group, callback = stop })
 	enqueue(current_directory())
 end

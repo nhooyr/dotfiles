@@ -73,7 +73,7 @@ local function complete(findstart, base)
 end
 
 vim.api.nvim_create_autocmd('CompleteDone', {
-	group = vim.api.nvim_create_augroup('aqsnow.snippets', { clear = true }),
+	group = vim.api.nvim_create_augroup('snippets', { clear = true }),
 	callback = function()
 		if vim.v.completed_item.user_data == 'snip' then require('snippets').expand() end
 	end,
