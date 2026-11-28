@@ -423,6 +423,37 @@ sub test_ggr_uses_the_pattern_case {
     is( read_file("$directory/module/match.txt"), "error\n", 'ggr skips tracked files inside submodules' );
 }
 
+sub test_rgr_replaces_with_sed {
+    my ($self)    = @_;
+    my $directory = $self->{directory};
+    my $original  = "ERROR 12\nstay\nerror 34";
+    my $partial   = "12-fixed\nstay\nerror 34";
+    write_file( "$directory/name with spaces.txt", $original );
+    write_file( "$directory/uppercase.txt",        "ERROR 56\n" );
+    write_file( "$directory/ignored.txt",          "ERROR 78\n" );
+    write_file( "$directory/.hidden.txt",          "ERROR 81\n" );
+    write_file( "$directory/binary",               "ERROR 90\0" );
+    write_file( "$directory/.ignore",              "ignored.txt\n" );
+
+    fish( $self, 'rgr', [ 'ERROR ([0-9]+)', '\1-fixed', 'name with spaces.txt' ], undef );
+    is( read_file("$directory/name with spaces.txt"), $partial, 'uppercase pattern changes exact matches' );
+    is( read_file("$directory/name with spaces.txt.bak"), $original, 'backup preserves the original bytes' );
+    is( read_file("$directory/uppercase.txt"),            "ERROR 56\n", 'explicit paths limit replacement' );
+
+    fish( $self, 'rgr', [ 'error ([0-9]+)', 'Fixed \1' ], undef );
+    is(
+        read_file("$directory/name with spaces.txt"),
+        "12-fixed\nstay\nFixed 34",
+        'replacement preserves unmatched lines and the missing final newline'
+    );
+    is( read_file("$directory/uppercase.txt"), "Fixed 56\n",
+        'lowercase pattern also matches uppercase text' );
+    is( read_file("$directory/.hidden.txt"),              "Fixed 81\n", 'rgr inherits rg search options' );
+    is( read_file("$directory/name with spaces.txt.bak"), $partial,     'the latest backup is left intact' );
+    is( read_file("$directory/ignored.txt"), "ERROR 78\n", 'ripgrep ignore rules are respected' );
+    is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
+}
+
 sub test_macos_fallback_preserves_regex_modes {
     my ($self) = @_;
     plan skip_all => 'The fallback uses macOS grep' unless $^O eq 'darwin';
@@ -607,6 +638,7 @@ run_cases(
           \&test_pattern_files_do_not_enable_implicit_ignore_case,
         "test_git_grep_uses_the_pattern_case"       => \&test_git_grep_uses_the_pattern_case,
         "test_ggr_uses_the_pattern_case"            => \&test_ggr_uses_the_pattern_case,
+        "test_rgr_replaces_with_sed"                => \&test_rgr_replaces_with_sed,
         "test_macos_fallback_preserves_regex_modes" => \&test_macos_fallback_preserves_regex_modes,
         "test_native_grep_backends_preserve_complex_calls_and_errors" =>
           \&test_native_grep_backends_preserve_complex_calls_and_errors,
