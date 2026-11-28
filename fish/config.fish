@@ -27,7 +27,7 @@ set -gx dotfiles "$(path resolve -- "$(status filename)/../..")"
 set -g nhooyr ~/code/nhooyr
 set -g notes "$nhooyr/notes"
 
-set -gx LESS -RXF -ix4 --use-color -DBK -DCK -DEks -DMcd -Dd- -DNK -DPks -DRKs -DSkY
+set -gx LESS -RXF -ix4 --use-color -DBK -DCK -DEks -DMcd -Dd- -DNK -DPks -DRKs -DSkY -D1kY
 set -gx PAGER pager
 set -g fish_greeting
 set -gx MANPAGER nvim +Man!
