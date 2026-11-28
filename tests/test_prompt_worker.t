@@ -93,14 +93,14 @@ sub successful_prompt_and_optional_locks {
         " (fresh:0)\n0\n",
         'successful completion uses its exit status and disables optional Git locks'
     );
-    is( read_file("$self->{work}/.fish_git_prompt"), ' (fresh:0)', 'fresh prompt is cached' );
+    is( read_file("$self->{work}/.git/fish_prompt"), ' (fresh:0)', 'fresh prompt is cached' );
 }
 
 sub failed_prompt_keeps_previous_value {
     my ($self) = @_;
     prompt( $self, "printf ' (partial)'\nreturn 7" );
     is( run_prompt($self), " (main)\n7\n", 'nonzero command status rejects partial output' );
-    ok( !-e "$self->{work}/.fish_git_prompt", 'failed prompt is not cached' );
+    ok( !-e "$self->{work}/.git/fish_prompt", 'failed prompt is not cached' );
 }
 
 sub source_failure_finishes_request {
@@ -111,7 +111,7 @@ sub source_failure_finishes_request {
         " (main)\n\ndirty\n",
         'invalid prompt source clears the request and permits a retry'
     );
-    ok( !-e "$self->{work}/.fish_git_prompt", 'invalid source cannot populate the cache' );
+    ok( !-e "$self->{work}/.git/fish_prompt", 'invalid source cannot populate the cache' );
 }
 
 sub delayed_prompt {
@@ -140,7 +140,7 @@ FISH
         " (main)\n0\ndirty\n",
         'repository replacement invalidates a successful calculation'
     );
-    ok( !-e "$self->{work}/.fish_git_prompt", 'old repository result is not cached in the replacement' );
+    ok( !-e "$self->{work}/.git/fish_prompt", 'old repository result is not cached in the replacement' );
 }
 
 sub retargeted_git_file_rejects_result {
@@ -161,7 +161,8 @@ FISH
         'retargeting the Git file invalidates the result'
     );
     is( ( stat "$self->{work}/.git" )[1], $inode, 'Git file itself retains its inode' );
-    ok( !-e "$self->{work}/.fish_git_prompt", 'result for the previous target is not cached' );
+    ok( !-e "$self->{root}/old.git/fish_prompt" && !-e "$self->{root}/new.git/fish_prompt",
+        'retargeted request writes to neither Git directory' );
 }
 
 sub unchanged_git_file_keeps_result {
@@ -176,7 +177,7 @@ sub unchanged_git_file_keeps_result {
             'unchanged relative or absolute gitdir target accepts the result'
         );
     }
-    is( read_file("$self->{work}/.fish_git_prompt"), ' (fresh)', 'unchanged gitdir result is cached' );
+    is( read_file("$self->{root}/actual.git/fish_prompt"), ' (fresh)', 'unchanged gitdir result is cached' );
 }
 
 run_cases(

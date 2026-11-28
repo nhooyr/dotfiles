@@ -12,9 +12,10 @@ sub check_cache {
     my $temporary     = tempdir( 'nvim-cache-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $git_directory = $linked ? "$temporary/gitdir" : "$temporary/repo/.git";
     make_path( "$temporary/repo", $git_directory );
-    write_file( "$temporary/repo/.git", "gitdir: ../gitdir\n" ) if $linked;
-    write_file( "$temporary/repo/file", 'content' );
-    write_file( "$temporary/check.lua", <<'LUA' );
+    write_file( "$temporary/repo/.git",       "gitdir: ../gitdir\n" ) if $linked;
+    write_file( "$git_directory/fish_prompt", ' (cached)' );
+    write_file( "$temporary/repo/file",       'content' );
+    write_file( "$temporary/check.lua",       <<'LUA' );
 vim.opt.runtimepath:prepend(vim.env.TEST_DOTFILES .. '/nvim')
 vim.env.dotfiles = vim.env.TEST_DOTFILES
 vim.cmd.edit(vim.env.TEST_REPO .. '/file')
@@ -22,7 +23,7 @@ local system, finished = vim.system, false
 local function replace_repository()
     assert(vim.uv.fs_rename(vim.env.TEST_GIT_DIRECTORY, vim.env.TEST_GIT_DIRECTORY .. '.old'))
     vim.fn.mkdir(vim.env.TEST_GIT_DIRECTORY)
-    vim.fn.writefile({ 'replacement' }, vim.env.TEST_REPO .. '/.fish_git_prompt', 'b')
+    vim.fn.writefile({ 'replacement' }, vim.env.TEST_GIT_DIRECTORY .. '/fish_prompt', 'b')
 end
 vim.system = function(args, options, callback)
     if args[4]:find('git_prompt_cache', 1, true) then
@@ -35,6 +36,7 @@ vim.system = function(args, options, callback)
         end)
     end
     assert(args[4]:find('/fish/functions/git_prompt.fish', 1, true), 'load the standalone Git prompt')
+    assert(vim.b.vcs_prompt == ' (cached)', 'reads the Git directory cache before refreshing')
     vim.schedule(function()
         if vim.env.TEST_REPLACE == '2' then replace_repository() end
         callback({ code = 0, stdout = ' (old)' })
@@ -45,11 +47,13 @@ end
 require('gitstatus').setup()
 assert(vim.wait(3000, function() return finished end), 'cache writer finishes')
 local expected = vim.env.TEST_REPLACE ~= '0' and 'replacement' or ' (old)'
-assert(table.concat(vim.fn.readfile(vim.env.TEST_REPO .. '/.fish_git_prompt', 'b')) == expected)
+assert(table.concat(vim.fn.readfile(vim.env.TEST_GIT_DIRECTORY .. '/fish_prompt', 'b')) == expected)
 if vim.env.TEST_REPLACE ~= '0' then
     local cached = package.loaded['gitstatus.state'].prompts[vim.fn.resolve(vim.env.TEST_REPO)]
     assert(cached.prompt ~= ' (old)', 'a replaced repository rejects the in-memory result')
     assert(vim.b.vcs_prompt ~= ' (old)', 'a replaced repository never displays the old result')
+else
+    assert(vim.wait(1000, function() return vim.b.vcs_prompt == ' (old)' end), 'valid refresh reaches the display')
 end
 vim.cmd.qa()
 LUA

@@ -1,35 +1,37 @@
 # Shared cache operations, sourced by the Fish prompt and Neovim when needed.
-function git_prompt_identity --argument-names root
+function git_prompt_directory --argument-names root
     test -n "$root"; or return
+    set -l directory "$root/.git"
+    if test -f "$directory"
+        read -l target <"$directory"; or return
+        set directory "$(string match -rg '^gitdir: (.+)$' -- "$target")"; or return
+        if not string match -q '/*' -- "$directory"
+            set directory "$root/$directory"
+        end
+    end
+    test -d "$directory"; and printf '%s\n' "$directory"
+end
+
+function git_prompt_identity --argument-names root
+    set -l directory "$(git_prompt_directory "$root")"; or return
     command perl -e '
-        my $git = "$ARGV[0]/.git";
-        if (-f $git) {
-            open my $file, "<", $git or exit;
-            my $target = <$file> // "";
-            chomp $target;
-            exit unless $target =~ s/\Agitdir: //;
-            $git = $target =~ m{\A/} ? $target : "$ARGV[0]/$target";
-        }
-        my @s = stat $git;
+        my @s = stat $ARGV[0];
         print "$s[0]:$s[1]" if @s;
-    ' "$root"
+    ' "$directory"
 end
 
 function git_prompt_cache --argument-names root value identity
-    if test -z "$root"
-        return
-    end
-    set -l cache "$root/.fish_git_prompt"
+    set -l directory "$(git_prompt_directory "$root")"; or return 75
+    set -l cache "$directory/fish_prompt"
     set -l saved
     if test -r "$cache"
         set saved "$(string collect < "$cache")"
     end
-    # Keep the temporary file covered by the same Git ignore pattern.
     set -l temporary
     set -l ready 0
-    if test "$saved" != "$value"; and test -w "$root"
-        set temporary "$(command mktemp -d "$root/.fish-prompt-XXXXXX")"
-        if test -n "$temporary"; and printf '%s' "$value" >"$temporary/.fish_git_prompt"
+    if test "$saved" != "$value"; and test -w "$directory"
+        set temporary "$(command mktemp "$directory/fish_prompt.XXXXXX")"
+        if test -n "$temporary"; and printf '%s' "$value" >"$temporary"
             set ready 1
         end
     end
@@ -37,11 +39,10 @@ function git_prompt_cache --argument-names root value identity
     if test -n "$identity"; and test "$identity" != "$(git_prompt_identity "$root")"
         set code 75
     else if test "$ready" -eq 1
-        command mv -f -- "$temporary/.fish_git_prompt" "$cache"
+        command mv -f -- "$temporary" "$cache"
     end
     if test -n "$temporary"
-        command rm -f -- "$temporary/.fish_git_prompt"
-        command rmdir -- "$temporary"
+        command rm -f -- "$temporary"
     end
     return "$code"
 end

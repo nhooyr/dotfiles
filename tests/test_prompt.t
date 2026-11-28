@@ -60,6 +60,14 @@ sub output {
     return $result->{stdout};
 }
 
+sub git_directory {
+    my ( $self, $worktree ) = @_;
+    return trim(
+        run_command( [ $git, '-C', $worktree, 'rev-parse', '--absolute-git-dir' ],
+            { env => $self->{env}, check => 1 } )->{stdout}
+    );
+}
+
 sub stage_completion {
     my ( $value, $status ) = @_;
     return
@@ -185,7 +193,7 @@ FISH
 sub cached_first_render {
     my ($self) = @_;
     my $cached = " (\e[4mmain\e[0m +*)";
-    write_file( "$self->{repo}/.fish_git_prompt", $cached );
+    write_file( "$self->{repo}/.git/fish_prompt", $cached );
     make_path("$self->{root}/bin");
     write_file( "$self->{root}/bin/git",
         "#!/bin/sh\nprintf called >> \"\$TEST_ROOT/git-called\"\nexit 99\n" );
@@ -228,7 +236,7 @@ FISH
 
 sub subdirectories_and_metadata {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (cached-main)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (cached-main)' );
     make_path("$self->{repo}/nested/deep");
     for my $directory ( "$self->{repo}/nested/deep", "$self->{repo}/.git/objects" ) {
         my $result = shell( $self, <<'FISH', $directory );
@@ -247,14 +255,14 @@ sub linked_worktrees {
     my $linked = "$self->{root}/linked worktree";
     run_command( [ $git, '-C', $self->{repo}, 'worktree', 'add', '--quiet', '-b', 'linked-branch', $linked ],
         { env => $self->{env}, check => 1 } );
-    write_file( "$self->{repo}/.fish_git_prompt", ' (main-only)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (main-only)' );
     my $result = shell( $self, <<'FISH', $linked );
 set -g __git_pending 1
 git_prompt_ensure
 printf '%s\n%s\n' "$__git_root" "$__git_prompt"
 FISH
     is( output($result), "$linked\n (linked-branch)\n", 'linked worktree reads its own HEAD' );
-    write_file( "$linked/.fish_git_prompt", ' (linked-cached)' );
+    write_file( git_directory( $self, $linked ) . '/fish_prompt', ' (linked-cached)' );
     $result = shell( $self, <<'FISH', $linked );
 set -g __git_pending 1
 git_prompt_ensure
@@ -268,8 +276,8 @@ sub symlink_into_a_subdirectory_uses_the_physical_repository {
     make_path("$self->{repo}/nested");
     my $link = "$self->{other}/link";
     symlink "$self->{repo}/nested", $link or die $!;
-    write_file( "$self->{repo}/.fish_git_prompt",  ' (main-cached)' );
-    write_file( "$self->{other}/.fish_git_prompt", ' (other-cached)' );
+    write_file( "$self->{repo}/.git/fish_prompt",  ' (main-cached)' );
+    write_file( "$self->{other}/.git/fish_prompt", ' (other-cached)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     printf ' (%s-fresh)' "$(command git symbolic-ref --short HEAD)"
@@ -289,12 +297,12 @@ FISH
         'the logical path stays intact while prompt lookup uses the physical repository'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (main-fresh)',
         'refresh updates the actual repository cache'
     );
     is(
-        read_file("$self->{other}/.fish_git_prompt"),
+        read_file("$self->{other}/.git/fish_prompt"),
         ' (other-cached)',
         'the enclosing logical repository cache is untouched'
     );
@@ -302,8 +310,8 @@ FISH
 
 sub directory_switch_while_pending {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt",  ' (main-cached)' );
-    write_file( "$self->{other}/.fish_git_prompt", ' (other-cached)' );
+    write_file( "$self->{repo}/.git/fish_prompt",  ' (main-cached)' );
+    write_file( "$self->{other}/.git/fish_prompt", ' (other-cached)' );
     my $result = shell( $self, <<'FISH' );
 set -g __git_pending 1
 git_prompt_ensure
@@ -329,12 +337,12 @@ FISH
         'pending old repository cannot repaint new repository or non-Git directory'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (main-refreshed)',
         'old repository still receives its refreshed cache'
     );
     is(
-        read_file("$self->{other}/.fish_git_prompt"),
+        read_file("$self->{other}/.git/fish_prompt"),
         ' (other-cached)',
         'other repository cache is untouched'
     );
@@ -355,7 +363,7 @@ FISH
 printf '%s\n' "$__git_prompt"
 exit 0
 FISH
-    my $refreshed = read_file("$self->{plain}/.fish_git_prompt");
+    my $refreshed = read_file("$self->{plain}/.git/fish_prompt");
     is(
         output($result),
         "<>\n$self->{plain}\n (fresh)\n$refreshed\n",
@@ -369,7 +377,7 @@ sub nested_repository_during_refresh {
     my ($self) = @_;
     my $nested = "$self->{repo}/nested";
     make_path($nested);
-    write_file( "$self->{repo}/.fish_git_prompt", ' (parent-cached)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (parent-cached)' );
     my $result = shell(
         $self,
         "set -g __git_pending 1\ngit_prompt_ensure\n"
@@ -384,14 +392,14 @@ FISH
 printf '%s\n' "$__git_prompt"
 exit 0
 FISH
-    my $refreshed = read_file("$nested/.fish_git_prompt");
+    my $refreshed = read_file("$nested/.git/fish_prompt");
     is(
         output($result),
         "$nested\n (nested)\n$refreshed\n",
         'nested git init discards the old request and refreshes its own branch'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (parent-cached)',
         'in-flight result cannot overwrite the parent repository cache'
     );
@@ -400,17 +408,17 @@ FISH
 
 sub removed_repository_during_refresh {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     my $result = shell( $self,
         "set -g __git_pending 1\ngit_prompt_ensure\n" . stage_completion( ' (obsolete)', '0' ) . <<'FISH' );
-command rm -rf -- .git
+command mv .git "$TEST_ROOT/original.git"
 git_prompt_invalidate
 git_prompt_done
 printf '<%s>\n<%s>\n' "$__git_root" "$__git_prompt"
 FISH
     is( output($result), "<>\n<>\n", 'removing .git clears the branch without changing directory' );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{root}/original.git/fish_prompt"),
         ' (last-known)',
         'removed repository rejects its obsolete in-flight result'
     );
@@ -418,24 +426,25 @@ FISH
 
 sub replaced_repository_during_foreground_command {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     my $result = shell( $self,
             "set -g __git_pending 1\ngit_prompt_ensure\n"
           . stage_completion( ' (obsolete)', '0' )
           . <<'FISH' . wait_for_refresh() . <<'FISH' );
 git_prompt_preexec
-command rm -rf -- .git
+command mv .git "$TEST_ROOT/original.git"
 command git init --quiet --initial-branch replacement .
 # Completion can arrive before fish_postexec observes the replacement.
 git_prompt_done
-printf '%s\n' "$(string collect < .fish_git_prompt)"
+test ! -e .git/fish_prompt; or exit 4
+printf '%s\n' "$(string collect < "$TEST_ROOT/original.git/fish_prompt")"
 git_prompt_invalidate
 git_prompt_ensure
 FISH
 printf '%s\n' "$__git_prompt"
 exit 0
 FISH
-    my $refreshed = read_file("$self->{repo}/.fish_git_prompt");
+    my $refreshed = read_file("$self->{repo}/.git/fish_prompt");
     is(
         output($result),
         " (last-known)\n$refreshed\n",
@@ -447,7 +456,7 @@ FISH
 
 sub resourcing_keeps_generations_monotonic {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     my $result = shell( $self,
             "git_prompt_restore\nset -g __git_pending 1\n"
           . stage_completion( ' (obsolete-before-source)', '0' )
@@ -466,7 +475,7 @@ FISH
         're-sourcing advances the generation and cannot revive a pre-command result'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (last-known)',
         're-sourcing does not persist an obsolete result'
     );
@@ -474,7 +483,7 @@ FISH
 
 sub result_requires_ready_status {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     my $result = shell( $self,
             "git_prompt_restore\nset -g __git_pending 1\n"
           . stage_completion( ' (complete-result)', '0' )
@@ -493,7 +502,7 @@ FISH
         'premature completion retains the request until its identity is ready'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (complete-result)',
         'the completed request is persisted after its status marker arrives'
     );
@@ -501,7 +510,7 @@ FISH
 
 sub dead_supervisor_is_recovered {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     if not test -e "$TEST_ROOT/first-worker"
@@ -530,13 +539,13 @@ FISH
         "restarted=0\n (recovered)\n",
         'a dead supervisor is replaced on the next update without losing cached text'
     );
-    is( read_file("$self->{repo}/.fish_git_prompt"), ' (recovered)', 'recovered worker updates disk cache' );
+    is( read_file("$self->{repo}/.git/fish_prompt"), ' (recovered)', 'recovered worker updates disk cache' );
 }
 
 sub obsolete_worker_does_not_block_new_directory {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt",  ' (main-cached)' );
-    write_file( "$self->{other}/.fish_git_prompt", ' (other-cached)' );
+    write_file( "$self->{repo}/.git/fish_prompt",  ' (main-cached)' );
+    write_file( "$self->{other}/.git/fish_prompt", ' (other-cached)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     if test "$PWD" = "$TEST_REPO"
@@ -572,12 +581,12 @@ FISH
         'a new directory starts its own refresh while the obsolete slow worker is retired'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (main-cached)',
         'obsolete repository cache is untouched'
     );
     is(
-        read_file("$self->{other}/.fish_git_prompt"),
+        read_file("$self->{other}/.git/fish_prompt"),
         ' (other-fresh)',
         'current repository gets the fresh result'
     );
@@ -585,7 +594,7 @@ FISH
 
 sub external_repository_replacement_is_rejected {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     set -l branch "$(command git symbolic-ref --short HEAD)"
@@ -605,7 +614,8 @@ command mv .git "$TEST_ROOT/original.git"
 command git init --quiet --initial-branch replacement .
 printf release > "$TEST_ROOT/release-worker"
 FISH
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)"
+test ! -e .git/fish_prompt; or exit 4
+printf '%s\n' "$__git_prompt" "$(string collect < "$TEST_ROOT/original.git/fish_prompt")"
 git_prompt_ensure
 FISH
 printf '%s\n' "$__git_prompt"
@@ -617,7 +627,7 @@ FISH
         'an actual worker rejects an old repository identity and retries the replacement'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (replacement)',
         'only the replacement result is cached'
     );
@@ -625,7 +635,7 @@ FISH
 
 sub completed_worker_rejects_replacement_before_delivery {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     printf ' (%s)' "$(command git symbolic-ref --short HEAD)"
@@ -644,10 +654,11 @@ function hold_completion
     command git init --quiet --initial-branch replacement .
 end
 hold_completion
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)"
+test ! -e .git/fish_prompt; or exit 4
+printf '%s\n' "$__git_prompt" "$(string collect < "$TEST_ROOT/original.git/fish_prompt")"
 git_prompt_ensure
 FISH
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$__git_prompt" "$(string collect < .git/fish_prompt)"
 exit 0
 FISH
     is(
@@ -666,7 +677,9 @@ sub completed_worker_rejects_replaced_linked_gitdir {
         { env => $self->{env}, check => 1 } );
     run_command( [ $git, '-C', $self->{repo}, 'branch', 'replacement' ],
         { env => $self->{env}, check => 1 } );
-    write_file( "$linked/.fish_git_prompt", ' (last-known)' );
+    my $gitdir = git_directory( $self, $linked );
+    write_file( "$gitdir/fish_prompt", ' (last-known)' );
+    $self->{env}{TEST_GITDIR} = $gitdir;
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     printf ' (%s)' "$(command git symbolic-ref --short HEAD)"
@@ -688,10 +701,10 @@ function hold_completion
     command mv "$gitdir.new" "$gitdir"
 end
 hold_completion
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$__git_prompt" "$(string collect < "$TEST_GITDIR/fish_prompt")"
 git_prompt_ensure
 FISH
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$__git_prompt" "$(string collect < "$TEST_GITDIR/fish_prompt")"
 exit 0
 FISH
     is(
@@ -704,17 +717,17 @@ FISH
 sub replaced_linked_gitdir_before_cache_write {
     my ($self) = @_;
     rename "$self->{repo}/.git", "$self->{root}/actual.git" or die $!;
-    write_file( "$self->{repo}/.git",             "gitdir: ../actual.git\n" );
-    write_file( "$self->{repo}/.fish_git_prompt", ' (keep)' );
+    write_file( "$self->{repo}/.git", "gitdir: ../actual.git\n" );
     my $result = shell( $self, <<'FISH' );
 set -l identity "$(git_prompt_identity "$PWD")"
 command mv "$TEST_ROOT/actual.git" "$TEST_ROOT/old.git"
 command mkdir "$TEST_ROOT/actual.git"
+printf ' (keep)' > "$TEST_ROOT/actual.git/fish_prompt"
 git_prompt_cache "$PWD" ' (stale)' "$identity"
 printf '%s\n' "$status"
 git_prompt_cache "$PWD" ' (keep)' "$identity"
 printf '%s\n' "$status"
-printf '%s\n' "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$(string collect < "$TEST_ROOT/actual.git/fish_prompt")"
 FISH
     is(
         output($result),
@@ -725,7 +738,7 @@ FISH
 
 sub cache_rejection_does_not_publish_stale_status {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (keep)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (keep)' );
     my $result = shell( $self, <<'FISH' . stage_completion( ' (stale)', '0' ) . <<'FISH' );
 git_prompt_restore
 set -e __git_dirty
@@ -738,7 +751,8 @@ function git_prompt_cache
 end
 FISH
 git_prompt_done
-printf '%s\n' "$__git_prompt" "$(string collect < .fish_git_prompt)" "$__git_dirty"
+test ! -e .git/fish_prompt; or exit 4
+printf '%s\n' "$__git_prompt" "$(string collect < "$TEST_ROOT/original.git/fish_prompt")" "$__git_dirty"
 FISH
     is( output($result), " (keep)\n (keep)\n1\n",
         'a rejected cache write also retries the displayed status' );
@@ -746,7 +760,7 @@ FISH
 
 sub failed_refresh_keeps_display {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (last-known)' );
     for my $case ( [ '', '0' ], [ ' (partial)', '1' ] ) {
         my $result = shell( $self,
                 "set -g __git_pending 1\ngit_prompt_ensure\n"
@@ -755,7 +769,7 @@ sub failed_refresh_keeps_display {
               . "\n" );
         is( output($result), " (last-known)\n", 'empty or failed result keeps the display' );
         is(
-            read_file("$self->{repo}/.fish_git_prompt"),
+            read_file("$self->{repo}/.git/fish_prompt"),
             ' (last-known)',
             'empty or failed result keeps the persistent cache'
         );
@@ -764,7 +778,7 @@ sub failed_refresh_keeps_display {
 
 sub successful_refresh_is_atomic {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (old)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (old)' );
     my $fresh  = " (\e[4mmain\e[0m +3)";
     my $result = shell( $self,
             "set -g __git_pending 1\ngit_prompt_ensure\n"
@@ -772,14 +786,14 @@ sub successful_refresh_is_atomic {
           . 'printf "%s\n" "$__git_prompt"'
           . "\n" );
     is( output($result), "$fresh\n",                         'successful result updates the styled display' );
-    is( read_file("$self->{repo}/.fish_git_prompt"), $fresh, 'successful result is persisted' );
-    ok( !grep( /\.fish_git_prompt\..*\.tmp\z/, @{ directory_entries( $self->{repo} ) } ),
+    is( read_file("$self->{repo}/.git/fish_prompt"), $fresh, 'successful result is persisted' );
+    ok( !grep( /\/fish_prompt\./, @{ directory_entries("$self->{repo}/.git") } ),
         'atomic write leaves no temporary files' );
 }
 
 sub unchanged_cache_is_not_rewritten {
     my ($self) = @_;
-    my $cache = "$self->{repo}/.fish_git_prompt";
+    my $cache = "$self->{repo}/.git/fish_prompt";
     write_file( $cache, ' (unchanged)' );
     utime( 1700000000, 1700000000, $cache ) or die $!;
     my $before = ( stat $cache )[9];
@@ -790,14 +804,13 @@ sub unchanged_cache_is_not_rewritten {
           . "\n" );
     is( output($result),    " (unchanged)\n", 'unchanged refresh retains the displayed value' );
     is( ( stat $cache )[9], $before,          'unchanged refresh preserves cache modification time' );
-    ok( !grep( /\/\.fish-prompt-/, @{ directory_entries( $self->{repo} ) } ),
-        'unchanged refresh needs no staging directory' );
+    ok( !grep( /\/fish_prompt\./, @{ directory_entries("$self->{repo}/.git") } ),
+        'unchanged refresh needs no temporary file' );
 }
 
-sub staging_file_uses_cache_ignore_pattern {
+sub staging_file_stays_in_git_directory {
     my ($self) = @_;
-    write_file( "$self->{repo}/.git/info/exclude", ".fish_git_prompt\n" );
-    write_file( "$self->{repo}/.fish_git_prompt",  ' (old)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (old)' );
     make_path("$self->{root}/bin");
     write_file( "$self->{root}/bin/mv", <<'SHELL' );
 #!/bin/sh
@@ -805,7 +818,7 @@ set -eu
 "$TEST_REAL_GIT" -C "$TEST_REPO" status --porcelain --untracked-files=all > "$TEST_ROOT/staging-status"
 for argument do
     case "$argument" in
-        */.fish_git_prompt) printf '%s\n' "$argument" >> "$TEST_ROOT/staging-paths" ;;
+        */.git/fish_prompt.*) printf '%s\n' "$argument" >> "$TEST_ROOT/staging-paths" ;;
     esac
 done
 exec "$TEST_REAL_MV" "$@"
@@ -819,23 +832,22 @@ SHELL
           . fake_completion( ' (fresh)', '0' )
           . 'printf "%s\\n" "$__git_prompt"'
           . "\n" );
-    is( output($result), " (fresh)\n", 'staged refresh completes normally' );
-    is( read_file("$self->{root}/staging-status"),
-        '', 'ordinary cache ignore pattern also hides the staged replacement' );
+    is( output($result),                           " (fresh)\n", 'staged refresh completes normally' );
+    is( read_file("$self->{root}/staging-status"), '',           'staging is invisible to worktree status' );
     my ($temporary) = split /\n/, read_file("$self->{root}/staging-paths");
     like(
         $temporary,
-        qr{\Q$self->{repo}\E/\.fish-prompt-[^/]+/\.fish_git_prompt\z},
-        'replacement stays on the worktree filesystem'
+        qr{\Q$self->{repo}\E/\.git/fish_prompt\.[^/]+\z},
+        'staging file is beside the cache in the Git directory'
     );
-    ok( !-d dirname($temporary), 'successful refresh removes its staging directory' );
-    is( read_file("$self->{repo}/.fish_git_prompt"),
+    ok( !-e $temporary, 'successful refresh removes its staging file' );
+    is( read_file("$self->{repo}/.git/fish_prompt"),
         ' (fresh)', 'atomic replacement persists fresh content' );
 }
 
 sub real_async_refresh {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (cached)' );
+    write_file( "$self->{repo}/.git/fish_prompt", ' (cached)' );
     fake_dotfiles( $self, <<'FISH' );
 function git_prompt
     test "$GIT_OPTIONAL_LOCKS" = 0; or return 1
@@ -865,7 +877,7 @@ FISH
         'the supervisor retains the cache until the real worker completes'
     );
     is(
-        read_file("$self->{repo}/.fish_git_prompt"),
+        read_file("$self->{repo}/.git/fish_prompt"),
         ' (async-refreshed)',
         'real worker completion persists the result'
     );
@@ -949,23 +961,23 @@ printf '%s\n' "$__git_prompt"
 set -q __git_pending; and exit 2
 exit 0
 FISH
-    my $refreshed = read_file("$self->{repo}/.fish_git_prompt");
+    my $refreshed = read_file("$self->{repo}/.git/fish_prompt");
     is( output($result), " (main)\n$refreshed\n", 'actual Git refresh follows immediate HEAD identity' );
     like( $refreshed, qr/^ \(.*main.*\)$/, 'actual Git result is persisted' );
 }
 
 sub unwritable_cache_keeps_display {
     my ($self) = @_;
-    write_file( "$self->{repo}/.fish_git_prompt", ' (saved)' );
-    chmod 0500, $self->{repo} or die $!;
+    write_file( "$self->{repo}/.git/fish_prompt", ' (saved)' );
+    chmod 0500, "$self->{repo}/.git" or die $!;
     my $result = shell( $self,
             "set -g __git_pending 1\ngit_prompt_ensure\n"
           . fake_completion( ' (fresh)', '0' )
           . 'printf "%s\n" "$__git_prompt"'
           . "\n" );
-    chmod 0700, $self->{repo} or die $!;
+    chmod 0700, "$self->{repo}/.git" or die $!;
     is( output($result), " (fresh)\n", 'unwritable cache does not break refreshed display' );
-    is( read_file("$self->{repo}/.fish_git_prompt"), ' (saved)', 'unwritable saved cache remains intact' );
+    is( read_file("$self->{repo}/.git/fish_prompt"), ' (saved)', 'unwritable saved cache remains intact' );
 }
 
 sub directory_aliases_in_prompt_and_title {
@@ -1078,7 +1090,7 @@ run_cases(
         failed_refresh_keeps_display                    => \&failed_refresh_keeps_display,
         successful_refresh_is_atomic                    => \&successful_refresh_is_atomic,
         unchanged_cache_is_not_rewritten                => \&unchanged_cache_is_not_rewritten,
-        staging_file_uses_cache_ignore_pattern          => \&staging_file_uses_cache_ignore_pattern,
+        staging_file_stays_in_git_directory             => \&staging_file_stays_in_git_directory,
         real_async_refresh                              => \&real_async_refresh,
         cancellation_immediately_stops_worker_group     => \&cancellation_immediately_stops_worker_group,
         shell_exit_cleans_worker_directory              => \&shell_exit_cleans_worker_directory,

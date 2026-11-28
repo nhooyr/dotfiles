@@ -11,23 +11,33 @@ local function same_file(a, b)
 		and a.mtime.sec == b.mtime.sec and a.mtime.nsec == b.mtime.nsec
 end
 
-local function git_identity(directory)
+local function git_directory(directory, stat)
 	local path = vim.fs.joinpath(directory, '.git')
-	local stat = uv.fs_stat(path)
-	if not stat or stat.type ~= 'file' then return stat end
+	if stat.type ~= 'file' then return path end
 	local file = io.open(path)
 	if not file then return nil end
 	local target = (file:read('*l') or ''):match('^gitdir: (.+)$')
 	file:close()
 	if not target then return nil end
 	if target:sub(1, 1) ~= '/' then target = vim.fs.joinpath(directory, target) end
-	return uv.fs_stat(target)
+	return target
 end
 
-local function read_cache(root, cached, done)
+local function git_identity(directory)
+	local stat = uv.fs_stat(vim.fs.joinpath(directory, '.git'))
+	if stat and stat.type == 'file' then
+		local target = git_directory(directory, stat)
+		stat = target and uv.fs_stat(target)
+	end
+	return stat and stat.dev .. ':' .. stat.ino
+end
+
+local function read_cache(root, git_stat, cached, done)
 	-- Once we have live status, an older Fish cache must never replace it.
 	if cached.live then done() return end
-	local path = vim.fs.joinpath(root, '.fish_git_prompt')
+	local directory = git_directory(root, git_stat)
+	if not directory then done() return end
+	local path = vim.fs.joinpath(directory, 'fish_prompt')
 	uv.fs_stat(path, vim.schedule_wrap(function(_, stat)
 		if not stat or stat.type ~= 'file' or stat.size == 0 or same_file(cached.disk, stat) then done() return end
 		uv.fs_open(path, 'r', 0, vim.schedule_wrap(function(_, fd)
@@ -77,14 +87,14 @@ local function update(root, cached, state, refresh)
 		'fish', '--no-config', '-c', 'source "$argv[1]/fish/functions/git_prompt.fish"; and git_prompt', vim.env.dotfiles,
 	}, { text = true, detach = true, cwd = directory, env = { GIT_OPTIONAL_LOCKS = '0' } }, vim.schedule_wrap(function(result)
 		if job ~= request then return end
-		if request.obsolete or not same_file(identity, git_identity(directory)) then
+		if request.obsolete or identity ~= git_identity(directory) then
 			cached.pending = true
 		elseif result.code == 0 and result.stdout and result.stdout ~= '' then
 			local text = plain(result.stdout)
 			if text ~= '' then
 				local function publish()
 					if job ~= request then return end
-					if request.obsolete or not same_file(identity, git_identity(directory)) then
+					if request.obsolete or identity ~= git_identity(directory) then
 						cached.pending = true
 					else
 						cached.prompt, cached.live = text, true
@@ -95,7 +105,7 @@ local function update(root, cached, state, refresh)
 					'fish', '--no-config', '-c',
 					'source "$argv[1]"; and git_prompt_cache "$argv[2]" "$argv[3]" "$argv[4]"',
 					vim.env.dotfiles .. '/fish/git_prompt_cache.fish',
-					directory, result.stdout:gsub('[\r\n]+$', ''), identity.dev .. ':' .. identity.ino,
+					directory, result.stdout:gsub('[\r\n]+$', ''), identity,
 				}, { detach = true }, vim.schedule_wrap(publish))
 				if saved then
 					request.process = writer
