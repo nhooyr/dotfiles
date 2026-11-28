@@ -5,14 +5,14 @@ function dirali --argument-names target
     end
     set -l aliased "$target"
     set -l longest 0
-    for name in $aqsnow_fzf_diralis
+    for name in $diralis
         set -l source "$$name"
         test -n "$source"; or continue
         if not string match -q '/*' -- "$source"
             printf 'dirali: alias %s requires an absolute path: %s\n' "$name" "$source" >&2
             return 1
         end
-        set -l cache __aqsnow_fzf_dirali_$name
+        set -l cache __dirali_$name
         set -l paths $$cache
         # Registration also clears the cache after an alias is retargeted.
         if not set -q paths[1]; or test "$paths[1]" != "$source"

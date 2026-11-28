@@ -24,7 +24,7 @@ sub setup {
         XDG_STATE_HOME  => "$tmp/state",
         XDG_CACHE_HOME  => "$tmp/cache",
         NVIM_LOG_FILE   => "$tmp/nvim.log",
-        AQSNOW_DIRALIS  => 'HOME',
+        DIRALIS         => 'HOME',
         RENDEZVOUS_FISH => "$tmp/request",
         dotfiles        => $root,
         TEST_DOTFILES   => $root,
@@ -193,9 +193,9 @@ LUA
 sub filename_display {
     my ($self) = @_;
     make_path("$self->{temporary}/project");
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:TEST_PROJECT';
-    $self->{env}{HOME}           = absolute_path( $self->{env}{HOME} );
-    $self->{env}{TEST_PROJECT}   = absolute_path("$self->{temporary}/project");
+    $self->{env}{DIRALIS}      = 'HOME:TEST_PROJECT';
+    $self->{env}{HOME}         = absolute_path( $self->{env}{HOME} );
+    $self->{env}{TEST_PROJECT} = absolute_path("$self->{temporary}/project");
     run_script( $self, <<'LUA' );
 local helper = require('dirali')
 local function check(expected, description)
@@ -226,8 +226,8 @@ sub directory_alias_symlinks {
     my ($self) = @_;
     make_path("$self->{temporary}/physical");
     symlink 'physical', "$self->{temporary}/logical" or die $!;
-    $self->{env}{TMPDIR}         = "$self->{temporary}/logical/";
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:TMPDIR';
+    $self->{env}{TMPDIR}  = "$self->{temporary}/logical/";
+    $self->{env}{DIRALIS} = 'HOME:TMPDIR';
     run_script( $self, <<'LUA' );
 local helper, original = require('dirali'), vim.env.TMPDIR
 local logical = original:sub(1, -2)
@@ -246,8 +246,8 @@ sub quickfix_relative_paths {
     my ($self) = @_;
     $self->{env}{HOME} = absolute_path( $self->{env}{HOME} );
     make_path("$self->{env}{HOME}/project");
-    $self->{env}{TEST_PROJECT}   = absolute_path("$self->{env}{HOME}/project");
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:TEST_PROJECT';
+    $self->{env}{TEST_PROJECT} = absolute_path("$self->{env}{HOME}/project");
+    $self->{env}{DIRALIS}      = 'HOME:TEST_PROJECT';
     run_script( $self, <<'LUA' );
 local home, project = vim.env.HOME, vim.env.TEST_PROJECT
 local outside = vim.fn.resolve(vim.env.TEST_ORIGINAL)
@@ -283,8 +283,8 @@ sub quickfix_title_directory_aliases {
     my ($self) = @_;
     $self->{env}{HOME} = absolute_path( $self->{env}{HOME} );
     make_path("$self->{env}{HOME}/project space");
-    $self->{env}{TEST_PROJECT}   = absolute_path("$self->{env}{HOME}/project space");
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:TEST_PROJECT';
+    $self->{env}{TEST_PROJECT} = absolute_path("$self->{env}{HOME}/project space");
+    $self->{env}{DIRALIS}      = 'HOME:TEST_PROJECT';
     run_script( $self, <<'LUA' );
 local home, project = vim.env.HOME, vim.env.TEST_PROJECT
 local outside = vim.fn.resolve(vim.env.TEST_ORIGINAL)
@@ -317,9 +317,9 @@ sub quickfix_search_directory {
     my $directory = "$self->{env}{HOME}/search";
     make_path( $directory, "$self->{temporary}/other" );
     write_file( "$directory/match.txt", "needle\n" );
-    $self->{env}{TEST_SEARCH}    = absolute_path($directory);
-    $self->{env}{TEST_OTHER}     = absolute_path("$self->{temporary}/other");
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:TEST_SEARCH';
+    $self->{env}{TEST_SEARCH} = absolute_path($directory);
+    $self->{env}{TEST_OTHER}  = absolute_path("$self->{temporary}/other");
+    $self->{env}{DIRALIS}     = 'HOME:TEST_SEARCH';
     run_script( $self, <<'LUA' );
 local directory, other = vim.env.TEST_SEARCH, vim.env.TEST_OTHER
 local helper = require('quickfix')
@@ -624,9 +624,9 @@ sub location_list_toggle {
     my ($self) = @_;
     my $notes = "$self->{temporary}/notes";
     make_path( "$notes/2026/11", "$self->{temporary}/project" );
-    $self->{env}{notes}          = absolute_path($notes);
-    $self->{env}{TEST_PROJECT}   = absolute_path("$self->{temporary}/project");
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:notes';
+    $self->{env}{notes}        = absolute_path($notes);
+    $self->{env}{TEST_PROJECT} = absolute_path("$self->{temporary}/project");
+    $self->{env}{DIRALIS}      = 'HOME:notes';
     run_script( $self, <<'LUA' );
 local name = '/2026/11/search target.txt'
 local file = vim.env.notes .. name

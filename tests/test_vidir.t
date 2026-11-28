@@ -80,7 +80,7 @@ PERL
         VISUAL              => $editor,
         TMPDIR              => "$root/temp files",
         HOME                => $root,
-        AQSNOW_DIRALIS      => 'HOME:TEST_PROJECT',
+        DIRALIS             => 'HOME:TEST_PROJECT',
         TEST_PROJECT        => $self->{directory},
         TEST_EDITOR_LOG     => "$root/editor.json",
         TEST_RENAME         => '',
@@ -200,8 +200,8 @@ sub quotes_ascii_directory_aliases {
             'ASCII-only environment aliases and suffixes stay double-quoted'
         );
     }
-    $self->{env}{HOME}           = $directory;
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME';
+    $self->{env}{HOME}    = $directory;
+    $self->{env}{DIRALIS} = 'HOME';
     my $path  = script_path( $self, invoke( $self, $directory ) );
     my @lines = split /\n/, read_file($path);
     is( $lines[2], 'cd -- ~', 'HOME retains its unquoted tilde expansion' );
@@ -224,7 +224,7 @@ sub printed_script_uses_directory_aliases {
         [ '',                         qr/\A'\// ],
       )
     {
-        $self->{env}{AQSNOW_DIRALIS} = $case->[0];
+        $self->{env}{DIRALIS} = $case->[0];
         my $result = invoke($self);
         like( $result->{stdout}, $case->[1],
             'the printed script uses the longest available directory alias' );
@@ -549,9 +549,9 @@ sub editor_uses_visual_without_editor {
 
 sub empty_alias_does_not_change_script_directory {
     my ($self) = @_;
-    $self->{env}{AQSNOW_DIRALIS} = 'HOME:EMPTY:TEST_PROJECT';
-    $self->{env}{EMPTY}          = '';
-    $self->{env}{TEST_RENAME}    = 1;
+    $self->{env}{DIRALIS}     = 'HOME:EMPTY:TEST_PROJECT';
+    $self->{env}{EMPTY}       = '';
+    $self->{env}{TEST_RENAME} = 1;
     my $path = script_path( $self, invoke($self) );
     like( read_file($path), qr/^cd -- "\$TEST_PROJECT"$/m, 'the script uses the nonempty directory alias' );
     my $other = "$self->{root}/other";

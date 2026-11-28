@@ -39,8 +39,8 @@ sub run_prompt {
     my $script = <<'FISH';
 set -g dotfiles "$TEST_DOTFILES"
 source "$TEST_SOURCE"
-functions --copy aqsnow_vcs_prompt_done complete_prompt
-function aqsnow_vcs_prompt_done
+functions --copy git_prompt_done complete_prompt
+function git_prompt_done
     set -g reported_status "$argv[1]"
     complete_prompt $argv
 end
@@ -54,20 +54,20 @@ end
 function start_prompt
     block --local
     git_prompt_ensure
-    printf '%s\n' "$__aqsnow_vcs_dir" >> "$TEST_ROOT/worker-directories"
+    printf '%s\n' "$__git_dir" >> "$TEST_ROOT/worker-directories"
 end
 FISH
     $script .= "\nstart_prompt\n" . ( $during // '' ) . <<'FISH';
 
 for i in $(seq 1 150)
-    set -q __aqsnow_vcs_pending; or break
+    set -q __git_pending; or break
     command sleep 0.01
 end
-set -q __aqsnow_vcs_pending; and exit 3
-set -q __aqsnow_vcs_dir; and exit 4
-set -q __aqsnow_vcs_file; and exit 5
-printf '%s\n' "$__aqsnow_vcs_prompt" "$reported_status"
-set -q __aqsnow_vcs_dirty; and printf 'dirty\n'
+set -q __git_pending; and exit 3
+set -q __git_dir; and exit 4
+set -q __git_file; and exit 5
+printf '%s\n' "$__git_prompt" "$reported_status"
+set -q __git_dirty; and printf 'dirty\n'
 true
 FISH
     my $result = run_command(

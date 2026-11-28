@@ -29,7 +29,7 @@ sub complete {
         [ 'fish', '--no-config', '-c', <<'FISH' ],
 set -g fish_function_path "$__fish_data_dir/functions"
 set -g fish_complete_path "$TEST_COMPLETIONS" "$__fish_data_dir/completions"
-set -g aqsnow_fzf_diralis project
+set -g diralis project
 function __fish_complete_user_at_hosts
     printf '%s\n' test-host
 end

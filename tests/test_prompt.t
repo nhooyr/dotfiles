@@ -63,24 +63,24 @@ sub output {
 sub stage_completion {
     my ( $value, $status ) = @_;
     return
-        'set -g __aqsnow_vcs_request_directory "$PWD"' . "\n"
-      . 'set -g __aqsnow_vcs_request_root "$__aqsnow_vcs_root"' . "\n"
-      . 'set -g __aqsnow_vcs_request_generation "$__aqsnow_vcs_generation"' . "\n"
-      . 'set -q __aqsnow_vcs_dir; or set -g __aqsnow_vcs_dir "$(mktemp -d)"' . "\n"
-      . 'set -g __aqsnow_vcs_file "$__aqsnow_vcs_dir/result"' . "\n"
+        'set -g __git_request_directory "$PWD"' . "\n"
+      . 'set -g __git_request_root "$__git_root"' . "\n"
+      . 'set -g __git_request_generation "$__git_generation"' . "\n"
+      . 'set -q __git_dir; or set -g __git_dir "$(mktemp -d)"' . "\n"
+      . 'set -g __git_file "$__git_dir/result"' . "\n"
       . 'printf %s '
       . shell_quote($value)
-      . ' > "$__aqsnow_vcs_file"' . "\n"
+      . ' > "$__git_file"' . "\n"
       . 'printf "%s %s\n" '
       . shell_quote($status)
-      . q{ "$(command perl -e 'my @s = stat "$ARGV[0]/.git"; print "$s[0]:$s[1]" if @s' "$__aqsnow_vcs_request_root")" > "$__aqsnow_vcs_file.status"}
+      . q{ "$(command perl -e 'my @s = stat "$ARGV[0]/.git"; print "$s[0]:$s[1]" if @s' "$__git_request_root")" > "$__git_file.status"}
       . "\n";
 }
 
 sub fake_completion {
     return stage_completion(@_) . <<'FISH';
-set -l completed_directory "$__aqsnow_vcs_dir"
-aqsnow_vcs_prompt_done
+set -l completed_directory "$__git_dir"
+git_prompt_done
 test ! -e "$completed_directory"; or exit 5
 FISH
 }
@@ -88,10 +88,10 @@ FISH
 sub wait_for_refresh {
     return <<'FISH';
 for i in $(seq 1 100)
-    set -q __aqsnow_vcs_pending; or break
+    set -q __git_pending; or break
     command sleep 0.03
 end
-set -q __aqsnow_vcs_pending; and exit 2
+set -q __git_pending; and exit 2
 FISH
 }
 
@@ -139,7 +139,7 @@ sub updater_loads_lazily_through_function_symlink {
 set -g dotfiles "$TEST_DOTFILES"
 set -p fish_function_path "$XDG_CONFIG_HOME/fish/functions"
 source "$TEST_DOTFILES/fish/prompt.fish"
-set -q __aqsnow_vcs_generation; and exit 1
+set -q __git_generation; and exit 1
 functions -q git_prompt_cache git_prompt_identity; and exit 1
 function mktemp
     return 1
@@ -149,10 +149,10 @@ test "$status" -eq 1; or exit 2
 for name in git_prompt_ensure git_prompt_cache git_prompt_identity
     functions -q "$name"; or exit 3
 end
-set -l generation "$__aqsnow_vcs_generation"
+set -l generation "$__git_generation"
 git_prompt_ensure
-test "$__aqsnow_vcs_generation" = "$generation"; or exit 4
-test -z "$__aqsnow_vcs_process"; or exit 5
+test "$__git_generation" = "$generation"; or exit 4
+test -z "$__git_process"; or exit 5
 FISH
         { cwd => $self->{repo}, env => $self->{env}, timeout => 10 }
     );
@@ -193,9 +193,9 @@ sub cached_first_render {
     $self->{env}{PATH} = "$self->{root}/bin:$ENV{PATH}";
     for ( 1 .. 2 ) {
         my $result = shell( $self, <<'FISH' );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n%s\n' "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n%s\n' "$__git_prompt" "$FISH_GIT_PROMPT"
 FISH
         is(
             output($result),
@@ -209,9 +209,9 @@ FISH
 sub head_identity_without_cache {
     my ($self) = @_;
     my $result = shell( $self, <<'FISH' );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n%s\n' "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n%s\n' "$__git_prompt" "$FISH_GIT_PROMPT"
 FISH
     is( output($result), " (main)\n (main)\n", 'unborn HEAD supplies identity immediately' );
     run_command( [ $git, '-C', $self->{repo}, 'commit', '--quiet', '--allow-empty', '-m', 'initial' ],
@@ -223,9 +223,9 @@ FISH
     run_command( [ $git, '-C', $self->{repo}, 'checkout', '--quiet', '--detach' ],
         { env => $self->{env}, check => 1 } );
     $result = shell( $self, <<'FISH' );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n' "$__aqsnow_vcs_prompt"
+printf '%s\n' "$__git_prompt"
 FISH
     is( output($result), " ($head)\n", 'detached HEAD supplies identity without full status' );
 }
@@ -236,9 +236,9 @@ sub subdirectories_and_metadata {
     make_path("$self->{repo}/nested/deep");
     for my $directory ( "$self->{repo}/nested/deep", "$self->{repo}/.git/objects" ) {
         my $result = shell( $self, <<'FISH', $directory );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n%s\n' "$__aqsnow_vcs_root" "$__aqsnow_vcs_prompt"
+printf '%s\n%s\n' "$__git_root" "$__git_prompt"
 FISH
         is( output($result), "$self->{repo}\n (cached-main)\n", 'subdirectories share the worktree cache' );
     }
@@ -253,16 +253,16 @@ sub linked_worktrees {
         { env => $self->{env}, check => 1 } );
     write_file( "$self->{repo}/.fish_git_prompt", ' (main-only)' );
     my $result = shell( $self, <<'FISH', $linked );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n%s\n' "$__aqsnow_vcs_root" "$__aqsnow_vcs_prompt"
+printf '%s\n%s\n' "$__git_root" "$__git_prompt"
 FISH
     is( output($result), "$linked\n (linked-branch)\n", 'linked worktree reads its own HEAD' );
     write_file( "$linked/.fish_git_prompt", ' (linked-cached)' );
     $result = shell( $self, <<'FISH', $linked );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '%s\n' "$__aqsnow_vcs_prompt"
+printf '%s\n' "$__git_prompt"
 FISH
     is( output($result), " (linked-cached)\n", 'linked worktree has a separate persistent cache' );
 }
@@ -282,9 +282,9 @@ FISH
     my $result = shell( $self, <<'FISH' . wait_for_refresh() . <<'FISH', $link );
 cd -- "$TEST_OTHER/link"
 git_prompt_ensure
-printf '%s\n%s\n%s\n' "$PWD" "$__aqsnow_vcs_root" "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n%s\n%s\n' "$PWD" "$__git_root" "$FISH_GIT_PROMPT"
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     is(
@@ -309,23 +309,23 @@ sub directory_switch_while_pending {
     write_file( "$self->{repo}/.fish_git_prompt",  ' (main-cached)' );
     write_file( "$self->{other}/.fish_git_prompt", ' (other-cached)' );
     my $result = shell( $self, <<'FISH' );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-set -g __aqsnow_vcs_request_directory "$PWD"
-set -g __aqsnow_vcs_request_root "$__aqsnow_vcs_root"
-set -g __aqsnow_vcs_request_generation "$__aqsnow_vcs_generation"
-set -g __aqsnow_vcs_dir "$(mktemp -d)"
-set -g __aqsnow_vcs_file "$__aqsnow_vcs_dir/result"
+set -g __git_request_directory "$PWD"
+set -g __git_request_root "$__git_root"
+set -g __git_request_generation "$__git_generation"
+set -g __git_dir "$(mktemp -d)"
+set -g __git_file "$__git_dir/result"
 cd -- "$TEST_OTHER"
 git_prompt_ensure
-printf '%s\n' "$__aqsnow_vcs_prompt"
-printf %s ' (main-refreshed)' > "$__aqsnow_vcs_file"
-printf '0 %s\n' "$(command perl -e 'my @s = stat "$ARGV[0]/.git"; print "$s[0]:$s[1]" if @s' "$__aqsnow_vcs_request_root")" > "$__aqsnow_vcs_file.status"
-aqsnow_vcs_prompt_done
-printf '%s\n%s\n' "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$__git_prompt"
+printf %s ' (main-refreshed)' > "$__git_file"
+printf '0 %s\n' "$(command perl -e 'my @s = stat "$ARGV[0]/.git"; print "$s[0]:$s[1]" if @s' "$__git_request_root")" > "$__git_file.status"
+git_prompt_done
+printf '%s\n%s\n' "$__git_prompt" "$FISH_GIT_PROMPT"
 cd -- "$TEST_PLAIN"
-aqsnow_vcs_prompt_restore
-printf '<%s>\n<%s>\n' "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"
+git_prompt_restore
+printf '<%s>\n<%s>\n' "$__git_prompt" "$FISH_GIT_PROMPT"
 FISH
     is(
         output($result),
@@ -347,16 +347,16 @@ FISH
 sub initialized_repository_in_same_directory {
     my ($self) = @_;
     my $result = shell( $self, <<'FISH' . wait_for_refresh() . <<'FISH', $self->{plain} );
-set -g __aqsnow_vcs_pending 1
+set -g __git_pending 1
 git_prompt_ensure
-printf '<%s>\n' "$AQSNOW_FISH_GIT_PROMPT"
-set -e __aqsnow_vcs_pending
+printf '<%s>\n' "$FISH_GIT_PROMPT"
+set -e __git_pending
 command git init --quiet --initial-branch fresh .
-aqsnow_vcs_prompt_invalidate
-printf '%s\n' "$__aqsnow_vcs_root" "$AQSNOW_FISH_GIT_PROMPT"
+git_prompt_invalidate
+printf '%s\n' "$__git_root" "$FISH_GIT_PROMPT"
 git_prompt_ensure
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     like(
@@ -375,16 +375,16 @@ sub nested_repository_during_refresh {
     write_file( "$self->{repo}/.fish_git_prompt", ' (parent-cached)' );
     my $result = shell(
         $self,
-        "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+        "set -g __git_pending 1\ngit_prompt_ensure\n"
           . stage_completion( ' (wrong-parent-result)', '0' )
           . <<'FISH' . wait_for_refresh() . <<'FISH', $nested );
 command git init --quiet --initial-branch nested .
 # Another process can create the repository before this shell gets a postexec event.
-aqsnow_vcs_prompt_done
+git_prompt_done
 git_prompt_ensure
-printf '%s\n%s\n' "$__aqsnow_vcs_root" "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n%s\n' "$__git_root" "$FISH_GIT_PROMPT"
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     like(
@@ -405,13 +405,11 @@ sub removed_repository_during_refresh {
     my ($self) = @_;
     write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
-          . stage_completion( ' (obsolete)', '0' )
-          . <<'FISH' );
+        "set -g __git_pending 1\ngit_prompt_ensure\n" . stage_completion( ' (obsolete)', '0' ) . <<'FISH' );
 command rm -rf -- .git
-aqsnow_vcs_prompt_invalidate
-aqsnow_vcs_prompt_done
-printf '<%s>\n<%s>\n' "$__aqsnow_vcs_root" "$AQSNOW_FISH_GIT_PROMPT"
+git_prompt_invalidate
+git_prompt_done
+printf '<%s>\n<%s>\n' "$__git_root" "$FISH_GIT_PROMPT"
 FISH
     is( output($result), "<>\n<>\n", 'removing .git clears the branch without changing directory' );
     is(
@@ -425,19 +423,19 @@ sub replaced_repository_during_foreground_command {
     my ($self) = @_;
     write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+            "set -g __git_pending 1\ngit_prompt_ensure\n"
           . stage_completion( ' (obsolete)', '0' )
           . <<'FISH' . wait_for_refresh() . <<'FISH' );
-aqsnow_vcs_prompt_preexec
+git_prompt_preexec
 command rm -rf -- .git
 command git init --quiet --initial-branch replacement .
 # Completion can arrive before fish_postexec observes the replacement.
-aqsnow_vcs_prompt_done
+git_prompt_done
 printf '%s\n' "$(string collect < .fish_git_prompt)"
-aqsnow_vcs_prompt_invalidate
+git_prompt_invalidate
 git_prompt_ensure
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     like(
@@ -453,16 +451,16 @@ sub resourcing_keeps_generations_monotonic {
     my ($self) = @_;
     write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
     my $result = shell( $self,
-            "aqsnow_vcs_prompt_restore\nset -g __aqsnow_vcs_pending 1\n"
+            "git_prompt_restore\nset -g __git_pending 1\n"
           . stage_completion( ' (obsolete-before-source)', '0' )
           . <<'FISH' );
-aqsnow_vcs_prompt_preexec
-set -l invalidated_generation "$__aqsnow_vcs_generation"
+git_prompt_preexec
+set -l invalidated_generation "$__git_generation"
 source "$TEST_SOURCE"
-test "$__aqsnow_vcs_generation" -gt "$invalidated_generation"
+test "$__git_generation" -gt "$invalidated_generation"
 printf 'advanced=%s\n' "$status"
-aqsnow_vcs_prompt_done
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+git_prompt_done
+printf '%s\n' "$FISH_GIT_PROMPT"
 FISH
     is(
         output($result),
@@ -480,16 +478,16 @@ sub result_requires_ready_status {
     my ($self) = @_;
     write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
     my $result = shell( $self,
-            "aqsnow_vcs_prompt_restore\nset -g __aqsnow_vcs_pending 1\n"
+            "git_prompt_restore\nset -g __git_pending 1\n"
           . stage_completion( ' (complete-result)', '0' )
           . <<'FISH' );
-command mv -- "$__aqsnow_vcs_file.status" "$__aqsnow_vcs_file.delayed"
-aqsnow_vcs_prompt_done
-set -q __aqsnow_vcs_pending
-printf 'pending=%s\n%s\n' "$status" "$AQSNOW_FISH_GIT_PROMPT"
-command mv -- "$__aqsnow_vcs_file.delayed" "$__aqsnow_vcs_file.status"
-aqsnow_vcs_prompt_done
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+command mv -- "$__git_file.status" "$__git_file.delayed"
+git_prompt_done
+set -q __git_pending
+printf 'pending=%s\n%s\n' "$status" "$FISH_GIT_PROMPT"
+command mv -- "$__git_file.delayed" "$__git_file.status"
+git_prompt_done
+printf '%s\n' "$FISH_GIT_PROMPT"
 FISH
     is(
         output($result),
@@ -519,14 +517,14 @@ FISH
             "git_prompt_ensure\n"
           . wait_for_marker('first-worker')
           . <<'FISH' . wait_for_retired_process() . <<'FISH' . wait_for_refresh() . <<'FISH' );
-set -l retired_process "$__aqsnow_vcs_process"
+set -l retired_process "$__git_process"
 command kill -TERM -- "$retired_process"
 FISH
 git_prompt_ensure
-test "$__aqsnow_vcs_process" != "$retired_process"
+test "$__git_process" != "$retired_process"
 printf 'restarted=%s\n' "$status"
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     is(
@@ -556,19 +554,19 @@ FISH
             "git_prompt_ensure\n"
           . wait_for_marker('old-worker')
           . <<'FISH' . wait_for_refresh() . <<'FISH' . wait_for_retired_process() . "exit 0\n" );
-set -l retired_process "$__aqsnow_vcs_process"
-set -l retired_directory "$__aqsnow_vcs_dir"
-aqsnow_vcs_prompt_preexec
+set -l retired_process "$__git_process"
+set -l retired_directory "$__git_dir"
+git_prompt_preexec
 cd -- "$TEST_OTHER"
-aqsnow_vcs_prompt_invalidate
+git_prompt_invalidate
 git_prompt_ensure
-test -d "$__aqsnow_vcs_dir"; or exit 7
-test "$__aqsnow_vcs_dir" != "$retired_directory"; or exit 5
+test -d "$__git_dir"; or exit 7
+test "$__git_dir" != "$retired_directory"; or exit 5
 test ! -e "$retired_directory"; or exit 6
-test "$__aqsnow_vcs_process" != "$retired_process"
-printf 'new-worker=%s\n%s\n' "$status" "$AQSNOW_FISH_GIT_PROMPT"
+test "$__git_process" != "$retired_process"
+printf 'new-worker=%s\n%s\n' "$status" "$FISH_GIT_PROMPT"
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 FISH
     is(
         output($result),
@@ -609,10 +607,10 @@ command mv .git "$TEST_ROOT/original.git"
 command git init --quiet --initial-branch replacement .
 printf release > "$TEST_ROOT/release-worker"
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
 git_prompt_ensure
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 exit 0
 FISH
     is(
@@ -640,18 +638,18 @@ function hold_completion
     block --local
     git_prompt_ensure
     for i in $(seq 1 100)
-        test -f "$__aqsnow_vcs_file.status"; and not command kill -0 "$__aqsnow_vcs_process" 2>/dev/null; and break
+        test -f "$__git_file.status"; and not command kill -0 "$__git_process" 2>/dev/null; and break
         command sleep 0.01
     end
-    test -f "$__aqsnow_vcs_file.status"; or exit 3
+    test -f "$__git_file.status"; or exit 3
     command mv .git "$TEST_ROOT/original.git"
     command git init --quiet --initial-branch replacement .
 end
 hold_completion
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
 git_prompt_ensure
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
 exit 0
 FISH
     is(
@@ -681,10 +679,10 @@ function hold_completion
     block --local
     git_prompt_ensure
     for i in $(seq 1 100)
-        test -f "$__aqsnow_vcs_file.status"; and not command kill -0 "$__aqsnow_vcs_process" 2>/dev/null; and break
+        test -f "$__git_file.status"; and not command kill -0 "$__git_process" 2>/dev/null; and break
         command sleep 0.01
     end
-    test -f "$__aqsnow_vcs_file.status"; or exit 3
+    test -f "$__git_file.status"; or exit 3
     set -l gitdir "$(command git rev-parse --absolute-git-dir)"
     command cp -R "$gitdir" "$gitdir.new"
     printf 'ref: refs/heads/replacement\n' > "$gitdir.new/HEAD"
@@ -692,10 +690,10 @@ function hold_completion
     command mv "$gitdir.new" "$gitdir"
 end
 hold_completion
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
 git_prompt_ensure
 FISH
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)"
 exit 0
 FISH
     is(
@@ -731,9 +729,9 @@ sub cache_rejection_does_not_publish_stale_status {
     my ($self) = @_;
     write_file( "$self->{repo}/.fish_git_prompt", ' (keep)' );
     my $result = shell( $self, <<'FISH' . stage_completion( ' (stale)', '0' ) . <<'FISH' );
-aqsnow_vcs_prompt_restore
-set -e __aqsnow_vcs_dirty
-set -g __aqsnow_vcs_pending 1
+git_prompt_restore
+set -e __git_dirty
+set -g __git_pending 1
 functions --copy git_prompt_cache original_git_prompt_cache
 function git_prompt_cache
     command mv .git "$TEST_ROOT/original.git"
@@ -741,8 +739,8 @@ function git_prompt_cache
     original_git_prompt_cache $argv
 end
 FISH
-aqsnow_vcs_prompt_done
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)" "$__aqsnow_vcs_dirty"
+git_prompt_done
+printf '%s\n' "$FISH_GIT_PROMPT" "$(string collect < .fish_git_prompt)" "$__git_dirty"
 FISH
     is( output($result), " (keep)\n (keep)\n1\n",
         'a rejected cache write also retries the displayed status' );
@@ -753,9 +751,9 @@ sub failed_refresh_keeps_display {
     write_file( "$self->{repo}/.fish_git_prompt", ' (last-known)' );
     for my $case ( [ '', '0' ], [ ' (partial)', '1' ] ) {
         my $result = shell( $self,
-                "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+                "set -g __git_pending 1\ngit_prompt_ensure\n"
               . fake_completion(@$case)
-              . 'printf "%s\n%s\n" "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"'
+              . 'printf "%s\n%s\n" "$__git_prompt" "$FISH_GIT_PROMPT"'
               . "\n" );
         is( output($result), " (last-known)\n (last-known)\n", 'empty or failed result keeps the display' );
         is(
@@ -771,9 +769,9 @@ sub successful_refresh_is_atomic {
     write_file( "$self->{repo}/.fish_git_prompt", ' (old)' );
     my $fresh  = " (\e[4mmain\e[0m +3)";
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+            "set -g __git_pending 1\ngit_prompt_ensure\n"
           . fake_completion( $fresh, '0' )
-          . 'printf "%s\n%s\n" "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"'
+          . 'printf "%s\n%s\n" "$__git_prompt" "$FISH_GIT_PROMPT"'
           . "\n" );
     is( output($result), "$fresh\n (main +3)\n",
         'successful result updates display and exported plain text' );
@@ -789,9 +787,9 @@ sub unchanged_cache_is_not_rewritten {
     utime( 1700000000, 1700000000, $cache ) or die $!;
     my $before = ( stat $cache )[9];
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+            "set -g __git_pending 1\ngit_prompt_ensure\n"
           . fake_completion( ' (unchanged)', '0' )
-          . 'printf "%s\\n" "$AQSNOW_FISH_GIT_PROMPT"'
+          . 'printf "%s\\n" "$FISH_GIT_PROMPT"'
           . "\n" );
     is( output($result),    " (unchanged)\n", 'unchanged refresh retains the displayed value' );
     is( ( stat $cache )[9], $before,          'unchanged refresh preserves cache modification time' );
@@ -820,9 +818,9 @@ SHELL
     $self->{env}{TEST_REAL_MV}  = which('mv');
     $self->{env}{PATH}          = "$self->{root}/bin:$ENV{PATH}";
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+            "set -g __git_pending 1\ngit_prompt_ensure\n"
           . fake_completion( ' (fresh)', '0' )
-          . 'printf "%s\\n" "$AQSNOW_FISH_GIT_PROMPT"'
+          . 'printf "%s\\n" "$FISH_GIT_PROMPT"'
           . "\n" );
     is( output($result), " (fresh)\n", 'staged refresh completes normally' );
     is( read_file("$self->{root}/staging-status"),
@@ -850,18 +848,18 @@ end
 FISH
     my $result = shell( $self, <<'FISH' );
 git_prompt_ensure
-set -l worker_directory "$__aqsnow_vcs_dir"
+set -l worker_directory "$__git_dir"
 test -d "$worker_directory"; or exit 3
-printf '%s\n' "$__aqsnow_vcs_prompt"
+printf '%s\n' "$__git_prompt"
 for i in $(seq 1 100)
-    set -q __aqsnow_vcs_pending; or break
+    set -q __git_pending; or break
     command sleep 0.03
 end
-printf '%s\n%s\n' "$__aqsnow_vcs_prompt" "$AQSNOW_FISH_GIT_PROMPT"
-set -q __aqsnow_vcs_pending; and exit 2
+printf '%s\n%s\n' "$__git_prompt" "$FISH_GIT_PROMPT"
+set -q __git_pending; and exit 2
 test ! -e "$worker_directory"; or exit 5
-set -q __aqsnow_vcs_dir; and exit 6
-set -q __aqsnow_vcs_file; and exit 7
+set -q __git_dir; and exit 6
+set -q __git_file; and exit 7
 exit 0
 FISH
     is(
@@ -898,13 +896,13 @@ function git_prompt
 end
 FISH
     my $result = shell( $self, "git_prompt_ensure\n" . wait_for_marker('heartbeat') . <<'FISH' );
-set -l worker "$__aqsnow_vcs_process"
-set -l worker_directory "$__aqsnow_vcs_dir"
+set -l worker "$__git_process"
+set -l worker_directory "$__git_dir"
 test -d "$worker_directory"; or exit 7
-aqsnow_vcs_prompt_cancel
+git_prompt_cancel
 test ! -e "$worker_directory"; or exit 4
-set -q __aqsnow_vcs_dir; and exit 5
-set -q __aqsnow_vcs_file; and exit 6
+set -q __git_dir; and exit 5
+set -q __git_file; and exit 6
 command "$TEST_PERL" -MTime::HiRes=time,sleep -e '
     my $deadline = time + 1;
     while (kill 0, $ARGV[0]) {
@@ -912,8 +910,8 @@ command "$TEST_PERL" -MTime::HiRes=time,sleep -e '
         sleep 0.01;
     }
 ' "$worker"; or exit
-set -q __aqsnow_vcs_pending; and exit 2
-functions -q aqsnow_vcs_prompt_finished; and exit 3
+set -q __git_pending; and exit 2
+functions -q git_prompt_finished; and exit 3
 exit 0
 FISH
     is( output($result), '', 'cancellation stops the worker before its two-second ownership poll' );
@@ -932,8 +930,8 @@ function git_prompt
 end
 FISH
     my $result = shell( $self, "git_prompt_ensure\n" . wait_for_marker('ready') . <<'FISH' );
-test -d "$__aqsnow_vcs_dir"; or exit 1
-printf '%s\n' "$__aqsnow_vcs_dir" > "$TEST_ROOT/worker-directory"
+test -d "$__git_dir"; or exit 1
+printf '%s\n' "$__git_dir" > "$TEST_ROOT/worker-directory"
 exit 0
 FISH
     is( output($result), '', 'shell exits with a live prompt worker' );
@@ -945,13 +943,13 @@ sub real_git_refresh {
     my ($self) = @_;
     my $result = shell( $self, <<'FISH' );
 git_prompt_ensure
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
+printf '%s\n' "$FISH_GIT_PROMPT"
 for i in $(seq 1 100)
-    set -q __aqsnow_vcs_pending; or break
+    set -q __git_pending; or break
     command sleep 0.03
 end
-printf '%s\n' "$AQSNOW_FISH_GIT_PROMPT"
-set -q __aqsnow_vcs_pending; and exit 2
+printf '%s\n' "$FISH_GIT_PROMPT"
+set -q __git_pending; and exit 2
 exit 0
 FISH
     like(
@@ -967,9 +965,9 @@ sub unwritable_cache_keeps_display {
     write_file( "$self->{repo}/.fish_git_prompt", ' (saved)' );
     chmod 0500, $self->{repo} or die $!;
     my $result = shell( $self,
-            "set -g __aqsnow_vcs_pending 1\ngit_prompt_ensure\n"
+            "set -g __git_pending 1\ngit_prompt_ensure\n"
           . fake_completion( ' (fresh)', '0' )
-          . 'printf "%s\n" "$AQSNOW_FISH_GIT_PROMPT"'
+          . 'printf "%s\n" "$FISH_GIT_PROMPT"'
           . "\n" );
     chmod 0700, $self->{repo} or die $!;
     is( output($result), " (fresh)\n", 'unwritable cache does not break refreshed display' );
@@ -1004,8 +1002,8 @@ end
 function git_prompt_ensure
 end
 source "$TEST_DOTFILES/fish/prompt.fish"
-set -g aqsnow_fzf_diralis HOME TMPDIR TEST_ALIAS_PATH
-set -g __aqsnow_vcs_prompt ''
+set -g diralis HOME TMPDIR TEST_ALIAS_PATH
+set -g __git_prompt ''
 FISH
     $body .= 'for directory in ' . join( ' ', map { shell_quote( $_->[0] ) } @cases ) . "\n";
     $body .= <<'FISH';
@@ -1039,8 +1037,8 @@ end
 function git_prompt_ensure
 end
 source "$TEST_DOTFILES/fish/prompt.fish"
-set -g aqsnow_fzf_diralis TMPDIR
-set -g __aqsnow_vcs_prompt ''
+set -g diralis TMPDIR
+set -g __git_prompt ''
 for directory in "$TMPDIR/child" "$(path resolve -- "$TMPDIR")/child"
     cd -- "$directory"; or exit
     fish_prompt

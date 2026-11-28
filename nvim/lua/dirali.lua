@@ -1,8 +1,8 @@
-local names = vim.env.AQSNOW_DIRALIS
+local names = vim.env.DIRALIS
 if not names then
-	vim.cmd.echoerr('"AQSNOW_DIRALIS is not set"')
+	vim.cmd.echoerr('"DIRALIS is not set"')
 elseif not (':' .. names .. ':'):find(':HOME:', 1, true) then
-	vim.cmd.echoerr('"AQSNOW_DIRALIS must include HOME"')
+	vim.cmd.echoerr('"DIRALIS must include HOME"')
 end
 
 local aliases = {}

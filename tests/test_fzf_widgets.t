@@ -19,7 +19,7 @@ sub pick {
         [ 'fish', '--no-config', '-c', <<'FISH' ],
 source "$TEST_DOTFILES/fish/functions/_fzf.fish"
 source "$TEST_DOTFILES/fish/functions/rendezvous.fish"
-set -g aqsnow_fzf_diralis
+set -g diralis
 set -g CDPATH .
 set -g fish_bind_mode "$TEST_MODE"
 set -g mode_events 0

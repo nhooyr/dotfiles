@@ -25,7 +25,7 @@ sub setup {
         XDG_STATE_HOME      => "$self->{temporary}/state",
         XDG_CACHE_HOME      => "$self->{temporary}/cache",
         NVIM_LOG_FILE       => "$self->{temporary}/nvim.log",
-        AQSNOW_DIRALIS      => 'HOME',
+        DIRALIS             => 'HOME',
         dotfiles            => $root,
         TEST_DOTFILES       => $root,
         TEST_NVIM           => $nvim,

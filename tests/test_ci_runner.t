@@ -105,7 +105,7 @@ sub cleans_discovery_and_worker_environments {
     write_file( "$temporary/tests/expected-path",      $path );
     write_file( "$temporary/tests/test_environment.t", <<'PERL' );
 use strict; use warnings; use FindBin; use lib $FindBin::Bin; use TestHelpers;
-for my $name (qw(AQSNOW_DIRALIS GIT_DIR EDITOR SSH_AUTH_SOCK HOMEBREW_PREFIX DOTFILES_TEST_POISON)) {
+for my $name (qw(DIRALIS GIT_DIR EDITOR SSH_AUTH_SOCK HOMEBREW_PREFIX DOTFILES_TEST_POISON)) {
     die "$name leaked into the test environment\n" if exists $ENV{$name};
 }
 die "HOME was inherited\n" if $ENV{HOME} eq "$FindBin::Bin/../ambient-home";
@@ -130,7 +130,7 @@ PERL
         XDG_CACHE_HOME       => "$temporary/ambient-cache",
         XDG_DATA_HOME        => "$temporary/ambient-data",
         XDG_STATE_HOME       => "$temporary/ambient-state",
-        AQSNOW_DIRALIS       => 'LEAKED',
+        DIRALIS              => 'LEAKED',
         GIT_DIR              => "$temporary/wrong-repository",
         EDITOR               => 'false',
         SSH_AUTH_SOCK        => "$temporary/agent",
