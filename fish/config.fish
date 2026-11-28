@@ -129,13 +129,6 @@ abbrali rgf rg -F
 abbrali rgi rg -i
 abbrali rgp rg -P
 abbr -a --set-cursor rgg "rg -g '*%'"
-alias rg="rg -LSn --search-zip --no-heading --hidden -g '!.git' --no-require-git \
-    --colors=path:fg:cyan \
-    --colors=line:fg:magenta \
-    --colors=match:none \
-    --colors=match:fg:black \
-    --colors=match:bg:11 \
-"
 alias fdg='fd --glob'
 alias bigdirs='du -hd 1 | sort -hr | head -n 16'
 abbr -a --set-cursor fdg "fdg '*%*'"
@@ -490,14 +483,6 @@ function fish_postexec --on-event fish_postexec --argument-names cmdline
     end
     $push
 end
-# Always disable bracketed paste queries. https://github.com/junegunn/fzf/issues/4963
-alias fzf='TERM_PROGRAM=Apple_Terminal command fzf'
-# Use the monochrome base with ANSI input colors enabled.
-set -gx FZF_DEFAULT_OPTS "--style=minimal --layout=reverse --height=~50% --min-height=0 --cycle \
-    --bind=ctrl-/:toggle-preview --bind=ctrl-s:toggle-sort --no-mouse --scroll-off=0 --info=inline-right \
-    --color=bw --color \
-    --color=query:regular,info:italic,pointer:black,\
-fg+:black:regular:strip,bg+:bright-yellow,hl+:black:regular:underline:strip"
 # Display no prefix by default in history view.
 set -gx FZF_CTRL_R_OPTS '--with-nth 3.. --bind "alt-t:change-with-nth(2..|1,3..|3..),ctrl-x:trigger(shift-delete)"'
 for mode in default insert
