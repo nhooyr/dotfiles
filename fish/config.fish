@@ -242,7 +242,7 @@ abbrali mcdt 'cd -- "$(mktemp -d)"'
 type -q _cd; or functions -c cd _cd
 function cd --description 'Change directory'
     set -l paths $argv
-    test "$argv[1]" = --; and set -e paths[1]
+    test "$paths[1]" = --; and set -e paths[1]
     if test "$(count $paths)" -eq 1 &&
             not contains -- "$argv[1]" - -h --help &&
             not test -d "$paths[1]" &&
