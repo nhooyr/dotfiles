@@ -96,6 +96,7 @@ sub outside_repository {
     for my $name (qw(gbigdirs gbigfiles)) {
         my $result = files( $self, $name, $self->{directory} );
         isnt( $result->{returncode}, 0, "$name reports Git failure" );
+        like( $result->{stderr}, qr/not a git repository/, "$name explains the missing repository" );
         ok( !-e $self->{env}{GBIGDIRS_INPUT}, "$name skips du outside a repository" );
     }
 }
