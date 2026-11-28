@@ -741,7 +741,51 @@ sub generator_uses_the_runtime_lock {
     $result = generate( $self, $selected );
     is( $result->{returncode}, 0, 'generation succeeds after releasing the lock' );
     isnt( read_file($path), $before, 'unlocked generation atomically publishes the updated helper' );
+    is( scalar backup_directories($self), 0, 'revising the suggested message creates no backup' );
     unlink $lock_path or die $!;
+}
+
+sub backup_directories {
+    my ($self) = @_;
+    return grep { basename($_) =~ /^\.commitgen-backup-/ } @{ directory_entries( $self->{repo} ) };
+}
+
+sub backs_up_only_missing_prepared_changes {
+    my ($self) = @_;
+    my $selected = [ groups()->[0] ];
+    prepare_two($self);
+    my $result = generate( $self, $selected );
+    is( $result->{returncode},            0, $result->{stderr} );
+    is( scalar backup_directories($self), 0, 'omitted changes are still in the working tree' );
+
+    prepare_two($self);
+    my $previous = read_file("$self->{repo}/.commit");
+    git( $self, 'add', '--', 'two.txt' );
+    write_file( "$self->{repo}/two.txt", "two original\n" );
+    $result = generate( $self, $selected );
+    is( $result->{returncode},            0, $result->{stderr} );
+    is( scalar backup_directories($self), 0, 'omitted changes are still staged' );
+
+    write_file( "$self->{repo}/.commit", $previous );
+    git( $self, 'add', '--', 'two.txt' );
+    $result = generate( $self, $selected );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    my @backups = backup_directories($self);
+    is( scalar @backups, 1, 'retains a backup when the omitted change exists only in the helper' );
+    is( read_file("$backups[0]/previous"), $previous, 'backup contains the old prepared changes' );
+}
+
+sub backs_up_edits_to_generated_helper {
+    my ($self) = @_;
+    prepare_one($self);
+    my $path   = "$self->{repo}/.commit";
+    my $edited = read_file($path) . "\n# My edit\n";
+    write_file( $path, $edited );
+    my $result = generate( $self, [ groups()->[0] ] );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    my @backups = backup_directories($self);
+    is( scalar @backups,                   1, 'retains the prior helper when it contains manual edits' );
+    is( read_file("$backups[0]/previous"), $edited, 'backup preserves the manual edit' );
 }
 
 sub concurrent_commit_during_editor_is_retained {
@@ -1024,7 +1068,9 @@ my $checks = 0;
 no warnings 'redefine';
 local *CommitScript::output_state = sub {
     my $state = $original->(@_);
-    if ($_[0] eq $output && ++$checks == 2) {
+    if ($ENV{TEST_OUTPUT_OPERATION} eq 'occupy'
+        ? $_[0] =~ m{/\.commitgen-backup-[^/]+/previous$}
+        : $_[0] eq $output && ++$checks == 2) {
         open my $file, '>', "$output.replacement" or die $!;
         print {$file} "late concurrent output\n";
         close $file or die $!;
@@ -1035,10 +1081,11 @@ local *CommitScript::output_state = sub {
 CommitScript::generate(plan_file => $plan, path => $output);
 PERL
     $self->{env}{TEST_COMMIT_LIB} = "$root/codex/lib";
-    for my $existing ( 0, 1 ) {
+    for my $operation (qw(create replace occupy)) {
         my $output = "$self->{repo}/.commit";
         unlink $output;
-        write_file( $output, "original output\n" ) if $existing;
+        write_file( $output, "original output\n" ) if $operation ne 'create';
+        $self->{env}{TEST_OUTPUT_OPERATION} = $operation;
         my $result = run_command(
             [
                 perl_executable(),              "$self->{temporary}/late-output.pl",
@@ -1054,6 +1101,19 @@ PERL
         );
         is( git( $self, 'rev-parse', 'HEAD' ), $self->{base},
             'publication contention leaves HEAD unchanged' );
+        my @backups = backup_directories($self);
+
+        if ( $operation eq 'occupy' ) {
+            is( scalar @backups, 1, 'retains the prior output when the destination is reoccupied' );
+            is(
+                read_file("$backups[0]/previous"),
+                "original output\n",
+                'backup preserves the displaced output'
+            );
+        }
+        else {
+            is( scalar @backups, 0, 'contention that preserves the output creates no backup' );
+        }
     }
 }
 
@@ -1133,6 +1193,8 @@ run_cases(
           \&generator_concurrent_output_changes_are_preserved,
         generator_selected_content_change_is_rejected    => \&generator_selected_content_change_is_rejected,
         generator_uses_the_runtime_lock                  => \&generator_uses_the_runtime_lock,
+        backs_up_only_missing_prepared_changes           => \&backs_up_only_missing_prepared_changes,
+        backs_up_edits_to_generated_helper               => \&backs_up_edits_to_generated_helper,
         concurrent_review_exits_immediately              => \&concurrent_review_exits_immediately,
         output_outside_repository_is_rejected            => \&output_outside_repository_is_rejected,
         conflicting_staged_content_preserves_index       => \&conflicting_staged_content_preserves_index,

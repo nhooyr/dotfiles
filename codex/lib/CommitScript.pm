@@ -66,7 +66,7 @@ sub same_output {
 }
 
 sub publish {
-    my ( $staging, $path, $previous ) = @_;
+    my ( $staging, $path, $previous, $retain_backup ) = @_;
     if ( !defined $previous ) {
         link $staging, $path or die "Cannot publish $path without replacing another file: $!\n";
         return;
@@ -78,19 +78,23 @@ sub publish {
         rmdir $recovery;
         die "Cannot preserve $path before publication: $error\n";
     }
-    my $unchanged = eval { same_output( $previous, output_state($backup) ) };
-    if ( !$unchanged ) {
-        my $restored = link $backup, $path;
-        die "$path changed during publication; "
-          . ( $restored ? 'it was restored' : 'the current output was preserved' )
-          . ". Recovery copy: $backup\n";
+    my $error;
+    if ( !eval { same_output( $previous, output_state($backup) ) } ) {
+        $error = "$path changed during publication";
     }
-    if ( !link $staging, $path ) {
-        my $error = $!;
-        link $backup, $path;
-        die "Cannot publish $path without replacing another file: $error. Recovery copy: $backup\n";
+    elsif ( !link $staging, $path ) {
+        $error = "Cannot publish $path without replacing another file: $!";
     }
-    warn "Previous helper retained at $backup.\n";
+    if ( defined $error ) {
+        link $backup, $path or die "$error. Recovery copy: $backup\n";
+    }
+    elsif ( $retain_backup || !eval { same_output( $previous, output_state($backup) ) } ) {
+        warn "Previous helper retained at $backup.\n";
+        return;
+    }
+    unlink $backup  or die "Cannot remove $backup: $!\n";
+    rmdir $recovery or die "Cannot remove $recovery: $!\n";
+    die "$error; it was restored.\n" if defined $error;
 }
 
 sub message {
@@ -114,17 +118,58 @@ sub message {
 }
 
 sub applies {
-    my ( $checkout, @args ) = @_;
-    my $pid = fork();
+    my ( $checkout, $allow_warnings, @args ) = @_;
+    my $pid = open my $pipe, '-|';
     defined $pid or die "Cannot fork: $!\n";
     if ( !$pid ) {
-        open STDERR, '>', File::Spec->devnull or die $!;
-        exec 'git', '--no-pager', '-C', $checkout, 'apply', '--check', '--index', '--whitespace=nowarn',
-          @args;
+        open STDERR, '>&', STDOUT or die $!;
+        exec 'git', '--no-pager', '-C', $checkout, 'apply', '--check', '--whitespace=nowarn', @args;
         die "Cannot run Git: $!\n";
     }
-    waitpid( $pid, 0 );
-    return $? == 0;
+    local $/;
+    my $diagnostics = <$pipe> // '';
+    return close($pipe) && ( $allow_warnings || !length($diagnostics) );
+}
+
+sub needs_backup {
+    my ( $path, $root, $checkout, $head, $patch_path, $prepared ) = @_;
+    return 1 if -l $path;
+    my $source        = read_file($path);
+    my ($fingerprint) = $source =~ /^my \$generated_fingerprint = '([0-9a-f]{64})';$/m;
+    my $markers = $source =~ s/^(my \$generated_fingerprint = ')[0-9a-f]{64}(';)$/$1 . ('0' x 64) . $2/meg;
+    return 1 unless defined($fingerprint) && $markers == 1 && sha256_hex($source) eq $fingerprint;
+    my ($json) = $source =~ /^my \$manifest = decode_json\(<<'MANIFEST'\);\n([^\n]+)\nMANIFEST$/m;
+    my $manifest = defined($json) ? eval { decode_json($json) } : undef;
+    return 1 unless ref($manifest) eq 'HASH' && ref( $manifest->{groups} ) eq 'ARRAY';
+
+    my %included = map  { $_->{patch} => 1 } @$prepared;
+    my @missing  = grep { !$included{ $_->{patch} } } @{ $manifest->{groups} };
+    return 0 unless @missing;
+    my $git_dir = git_line( '-C', $root, 'rev-parse', '--absolute-git-dir' );
+    my $pending = "$git_dir/commitgen/pending-" . sha256_hex($path) . '.json';
+    if ( -f $pending ) {
+        my $state = eval { decode_json( read_file($pending) ) };
+        return 1 unless ref($state) eq 'HASH' && defined $state->{patch};
+        return 1 if grep { sha256_hex( $_->{patch} ) eq $state->{patch} } @missing;
+    }
+
+    my $head_index = "$patch_path.index";
+    for my $group (@missing) {
+        open my $patch, '>:raw', $patch_path or die $!;
+        print {$patch} $group->{patch} or die $!;
+        close $patch                   or die $!;
+
+        # Git warns about a file mode mismatch even when --check succeeds.
+        next
+          if applies( $root,     0, '--reverse', $patch_path )
+          || applies( $root,     0, '--cached',  '--reverse', $patch_path )
+          || applies( $checkout, 0, '--cached',  '--reverse', $patch_path );
+
+        local $ENV{GIT_INDEX_FILE} = $head_index;
+        git( '-C', $checkout, 'read-tree', $head ) unless -e $head_index;
+        return 1 unless applies( $checkout, 0, '--cached', '--reverse', $patch_path );
+    }
+    return 0;
 }
 
 sub generate {
@@ -203,8 +248,8 @@ sub generate {
         open my $file, '>:raw', $patch_path or die $!;
         print {$file} $patch or die $!;
         close $file          or die $!;
-        my $forward = applies( $checkout, $patch_path );
-        my $reverse = applies( $checkout, '--reverse', $patch_path );
+        my $forward = applies( $checkout, 1, '--index', $patch_path );
+        my $reverse = applies( $checkout, 1, '--index', '--reverse', $patch_path );
         $forward || $reverse or die "$name does not apply to the commit sequence.\n";
 
         # Applying a mode-only patch in either direction can pass --check.
@@ -262,6 +307,8 @@ sub generate {
 
     git_line( '-C', $root, 'rev-parse', 'HEAD' ) eq $head
       or die "HEAD changed during generation; no helper was published.\n";
+    my $retain_backup = defined($previous)
+      && needs_backup( $path, $root, $checkout, $head, "$temporary/previous.patch", \@prepared );
     for my $snapshot (@snapshots) {
         snapshot_patch( $checkout, $root, $head, "$temporary/snapshot-index", $snapshot->{files} ) eq
           $snapshot->{patch}
@@ -281,7 +328,7 @@ sub generate {
     close $output           or die $!;
     chmod 0755, $staging or die $!;
     my $staged  = output_state($staging);
-    my $success = eval { publish( $staging, $path, $previous ); 1 };
+    my $success = eval { publish( $staging, $path, $previous, $retain_backup ); 1 };
     my $error   = $@;
     unlink $staging if eval { same_output( $staged, output_state($staging) ) };
     die $error unless $success;
