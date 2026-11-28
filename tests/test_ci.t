@@ -97,7 +97,7 @@ sub test_script_fixture {
     write_file( "$temporary/bin/nvim",  "#!/bin/sh\nexit 0\n" );
     write_file( "$temporary/bin/cargo", '#!' . perl_executable() . "\n" . <<'PERL_CARGO' );
 use strict; use warnings; use FindBin; use JSON::PP;
-my @keys = qw(PATH HOME XDG_CONFIG_HOME LC_ALL CARGO_HOME RUSTUP_HOME AQSNOW_DIRALIS GIT_DIR EDITOR);
+my @keys = qw(PATH HOME XDG_CONFIG_HOME LC_ALL CARGO_HOME RUSTUP_HOME DIRALIS GIT_DIR EDITOR);
 my $listing = grep { $_ eq '--list' } @ARGV;
 my $phase = $listing ? 'cargo-list' : 'cargo';
 die "duplicate Cargo invocation\n" if -e "$FindBin::Bin/../$phase.json";
@@ -117,7 +117,7 @@ exit 7 if -e "$FindBin::Bin/../fail-cargo";
 PERL_CARGO
     write_file( "$temporary/tests/test_environment.t", <<'PERL_TEST' );
 use strict; use warnings; use FindBin; use lib $FindBin::Bin; use TestHelpers;
-my @keys = qw(PATH HOME XDG_CONFIG_HOME LC_ALL CARGO_HOME RUSTUP_HOME AQSNOW_DIRALIS GIT_DIR EDITOR);
+my @keys = qw(PATH HOME XDG_CONFIG_HOME LC_ALL CARGO_HOME RUSTUP_HOME DIRALIS GIT_DIR EDITOR);
 my $phase = ($ARGV[0] // '') eq '--list' ? 'discovery' : 'worker-' . $ARGV[0];
 write_file("$FindBin::Bin/../$phase.json", encode_json({ args => \@ARGV,
     env => { map { $_ => $ENV{$_} } grep { exists $ENV{$_} } @keys } }));
@@ -131,7 +131,7 @@ PERL_TEST
         PATH            => "$temporary/bin:$ENV{PATH}",
         HOME            => "$temporary/caller-home",
         GITHUB_ACTIONS  => '',
-        AQSNOW_DIRALIS  => 'LEAKED',
+        DIRALIS         => 'LEAKED',
         GIT_DIR         => '/leaked/git',
         EDITOR          => 'leaked-editor',
         XDG_CONFIG_HOME => '/leaked/config',
@@ -163,7 +163,7 @@ sub test_script_cleans_rust_and_perl_environments {
 
         for my $phase (qw(cargo discovery worker-selected)) {
             my $child = $phases{$phase}{env};
-            ok( !exists $child->{$_}, "$phase does not inherit $_" ) for qw(AQSNOW_DIRALIS GIT_DIR EDITOR);
+            ok( !exists $child->{$_}, "$phase does not inherit $_" ) for qw(DIRALIS GIT_DIR EDITOR);
             isnt( $child->{HOME}, $env->{HOME}, "$phase gets an isolated home" );
             is( $child->{HOME},            $phases{cargo}{env}{HOME}, "$phase shares the clean test home" );
             is( $child->{XDG_CONFIG_HOME}, "$child->{HOME}/.config",  "$phase uses isolated config" );

@@ -11,7 +11,7 @@ my $helpers = join "\n", map {
     my ($function) = $config =~ /^(function \Q$_\E\b.*?^end\n)/msg;
     die "Missing Fish function $_\n" unless defined $function;
     $function;
-} qw(aqsnow_fzf_diralis_add rendezvous_init);
+} qw(diralis_add rendezvous_init);
 $helpers .= qq{
 set -p fish_function_path "\$TEST_FUNCTIONS"
 };
@@ -370,14 +370,14 @@ FISH
 sub aliases_added_after_initialization_are_exported {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-set -eg aqsnow_fzf_diralis
-aqsnow_fzf_diralis_add HOME
+set -eg diralis
+diralis_add HOME
 rendezvous_init; or exit 1
 set -l original "$__rendezvous_dir"
 set -g project "$TEST_ROOT"
-aqsnow_fzf_diralis_add project; or exit 2
-aqsnow_fzf_diralis_add project; or exit 3
-fish --no-config -c 'printf "%s\n%s\n" "$AQSNOW_DIRALIS" "$project"'
+diralis_add project; or exit 2
+diralis_add project; or exit 3
+fish --no-config -c 'printf "%s\n%s\n" "$DIRALIS" "$project"'
 rendezvous_init; or exit 4
 test "$original" = "$__rendezvous_dir"; or exit 5
 FISH
@@ -636,10 +636,10 @@ FISH
 sub configured_temp_directory_is_aliased {
     my ($self) = @_;
     $self->{env}{TEST_DOTFILES} = $root;
-    my ($registration) = $config =~ /^(aqsnow_fzf_diralis_add .+)$/m;
+    my ($registration) = $config =~ /^(diralis_add .+)$/m;
     my $result = fish( $self, $registration . "\n" . <<'FISH' );
 set -p fish_function_path "$TEST_DOTFILES/fish/functions"
-fish --no-config -c 'contains -- TMPDIR $(string split : -- "$AQSNOW_DIRALIS"); or exit 1'; or exit
+fish --no-config -c 'contains -- TMPDIR $(string split : -- "$DIRALIS"); or exit 1'; or exit
 dirali "$TMPDIR/example"
 FISH
     is( $result->{returncode}, 0, 'the configured temporary-directory alias reaches child processes' );
@@ -651,7 +651,7 @@ sub fzf_picker_helpers_load_lazily {
     $self->{env}{TEST_DOTFILES} = $root;
     my $result = fish( $self, <<'FISH' );
 set -p fish_function_path "$TEST_DOTFILES/fish/functions"
-set -g aqsnow_fzf_diralis
+set -g diralis
 functions -q __fzf_defaults; and exit 1
 dirali "$PWD" >/dev/null; or exit 2
 functions -q __fzf_defaults; and exit 3
@@ -670,30 +670,30 @@ FISH
 sub alias_registration_updates_the_exported_name_list {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-set -eg aqsnow_fzf_diralis
-aqsnow_fzf_diralis_add HOME
-aqsnow_fzf_diralis_add aqsnow_test_late aqsnow_test_late
-printf '%s\n' "$AQSNOW_DIRALIS"
-set -qx aqsnow_test_late; or exit 1
-test -z "$aqsnow_test_late"
+set -eg diralis
+diralis_add HOME
+diralis_add test_late test_late
+printf '%s\n' "$DIRALIS"
+set -qx test_late; or exit 1
+test -z "$test_late"
 FISH
-    is( $result->{stdout},     "HOME:aqsnow_test_late\n", 'registration immediately exports unique names' );
+    is( $result->{stdout},     "HOME:test_late\n", 'registration immediately exports unique names' );
     is( $result->{returncode}, 0, 'unset aliases are marked exported before their values are assigned' );
 }
 
 sub alias_values_defined_later_keep_the_export_attribute {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-set -eg aqsnow_fzf_diralis
-aqsnow_fzf_diralis_add HOME
-aqsnow_fzf_diralis_add aqsnow_test_late
-set -g aqsnow_test_late /first
-sh -c 'printf "%s\n" "$aqsnow_test_late"'
-set -g aqsnow_test_late /second
-sh -c 'printf "%s\n" "$aqsnow_test_late"'
-set -gu aqsnow_test_late /third
-aqsnow_fzf_diralis_add aqsnow_test_late
-sh -c 'printf "%s\n" "$aqsnow_test_late"'
+set -eg diralis
+diralis_add HOME
+diralis_add test_late
+set -g test_late /first
+sh -c 'printf "%s\n" "$test_late"'
+set -g test_late /second
+sh -c 'printf "%s\n" "$test_late"'
+set -gu test_late /third
+diralis_add test_late
+sh -c 'printf "%s\n" "$test_late"'
 FISH
     is( $result->{stdout}, "/first\n/second\n/third\n",
         'later assignments retain export and re-registration exports explicitly unexported values' );
@@ -702,21 +702,21 @@ FISH
 sub alias_registration_appends_only_new_names {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-set -eg aqsnow_fzf_diralis
-set -gx AQSNOW_DIRALIS inherited:stale
-aqsnow_fzf_diralis_add HOME first HOME
-printf '%s\n' "$AQSNOW_DIRALIS"
+set -eg diralis
+set -gx DIRALIS inherited:stale
+diralis_add HOME first HOME
+printf '%s\n' "$DIRALIS"
 set -g changes 0
-function name_changed --on-variable AQSNOW_DIRALIS
+function name_changed --on-variable DIRALIS
     set -g changes "$(math "$changes + 1")"
 end
-aqsnow_fzf_diralis_add first HOME
-aqsnow_fzf_diralis_add
+diralis_add first HOME
+diralis_add
 printf '%s\n' "$changes"
-aqsnow_fzf_diralis_add second second third
-printf '%s\n' "$AQSNOW_DIRALIS"
-sh -c 'printf "%s\n" "$AQSNOW_DIRALIS"'
-printf '%s\n' "$(count $aqsnow_fzf_diralis)"
+diralis_add second second third
+printf '%s\n' "$DIRALIS"
+sh -c 'printf "%s\n" "$DIRALIS"'
+printf '%s\n' "$(count $diralis)"
 FISH
     is(
         $result->{stdout},
@@ -728,19 +728,19 @@ FISH
 sub initialized_alias_exports_are_not_rewritten {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
-set -eg aqsnow_fzf_diralis
-aqsnow_fzf_diralis_add HOME
-set -gx aqsnow_test_exported /existing
-aqsnow_fzf_diralis_add aqsnow_test_exported
+set -eg diralis
+diralis_add HOME
+set -gx test_exported /existing
+diralis_add test_exported
 set -g changes 0
-function name_changed --on-variable AQSNOW_DIRALIS
+function name_changed --on-variable DIRALIS
     set -g changes "$(math "$changes + 1")"
 end
-function value_changed --on-variable aqsnow_test_exported
+function value_changed --on-variable test_exported
     set -g changes "$(math "$changes + 1")"
 end
-aqsnow_fzf_diralis_add HOME aqsnow_test_exported
-aqsnow_fzf_diralis_add aqsnow_test_exported
+diralis_add HOME test_exported
+diralis_add test_exported
 rendezvous_init
 rendezvous_init
 printf '%s\n' "$changes"
@@ -752,13 +752,13 @@ sub relative_directory_aliases_are_rejected {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
 source "$TEST_FUNCTIONS/dirali.fish"
-set -g aqsnow_fzf_diralis
+set -g diralis
 set -g project relative
-aqsnow_fzf_diralis_add project 2> "$TEST_ROOT/registration-error"
+diralis_add project 2> "$TEST_ROOT/registration-error"
 printf '%s\n' "$status"
-contains -- project $aqsnow_fzf_diralis; and exit 1
+contains -- project $diralis; and exit 1
 set -g project "$TEST_ROOT"
-aqsnow_fzf_diralis_add project
+diralis_add project
 printf '%s\n' "$status"
 set -g project relative
 dirali "$TEST_ROOT/file" 2> "$TEST_ROOT/lookup-error"
@@ -767,7 +767,7 @@ FISH
     is( $result->{stdout}, "1\n0\n1\n", 'registration and lookup reject relative aliases' );
     is(
         read_file("$self->{root}/registration-error"),
-        "aqsnow_fzf_diralis_add: alias project requires an absolute path: relative\n",
+        "diralis_add: alias project requires an absolute path: relative\n",
         'registration explains the error'
     );
     is(
@@ -783,13 +783,13 @@ sub alias_reregistration_refreshes_resolved_paths {
     symlink 'first', "$self->{root}/logical" or die $!;
     my $result = fish( $self, <<'FISH' );
 source "$TEST_FUNCTIONS/dirali.fish"
-set -g aqsnow_fzf_diralis
+set -g diralis
 set -g project "$TEST_ROOT/logical"
-aqsnow_fzf_diralis_add project
+diralis_add project
 dirali "$TEST_ROOT/first/file"
 command rm -- "$project"
 command ln -s second "$project"
-aqsnow_fzf_diralis_add project
+diralis_add project
 dirali "$TEST_ROOT/second/file"
 set -g project "$TEST_ROOT/first"
 dirali "$TEST_ROOT/first/file"

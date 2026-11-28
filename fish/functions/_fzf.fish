@@ -68,7 +68,7 @@ function fzf_path_widget --argument-names widget
     end
 
     set -l dirs
-    for name in $aqsnow_fzf_diralis
+    for name in $diralis
         test -d "$$name"; or continue
         set -l direnv '$'$name
         test "$name" = HOME; and set direnv '~'
@@ -131,12 +131,12 @@ function fzf_path_widget --argument-names widget
                     if set -q path[1]
                         string match -q -- '/*' "$path"; or set path "$PWD/$path"
                         set path $(dirali "$path" | string split0)
-                        set selected "$(aqsnow_fzf_path_quote "$path" "$parsed[3]")"
+                        set selected "$(path_quote "$path" "$parsed[3]")"
                     end
                 end
                 set -a escaped "$selected"
             else
-                set -a escaped "$(aqsnow_fzf_path_quote "$target" "$parsed[3]")"
+                set -a escaped "$(path_quote "$target" "$parsed[3]")"
             end
         end
         if not set -q tokens[1]
@@ -146,7 +146,7 @@ function fzf_path_widget --argument-names widget
                 set -l next_kind directory
                 if not string match -q -- '$CDPATH/*' "$target"
                     # Resolve directory aliases without evaluating the selected path.
-                    for name in $aqsnow_fzf_diralis
+                    for name in $diralis
                         set -l direnv '$'$name
                         test "$name" = HOME; and set direnv '~'
                         if test "$target" = "$direnv"; or string match -q -- "$direnv/*" "$target"
@@ -193,14 +193,14 @@ function fzf_path_widget --argument-names widget
             if test "$execute" -eq 1 -a "$widget" = fzf-path-first-widget
                 and not string match -q -- '/*' "$target"
                 and not string match -q -- './*' "$result[1]"
-                set escaped "$(aqsnow_fzf_path_quote "./$result[1]" "$parsed[3]")"
+                set escaped "$(path_quote "./$result[1]" "$parsed[3]")"
             end
             if test "$execute" -eq 1; and string match -q -- '/*' "$token"
                 if not string match -q -- '/*' "$target"
                     set target "$PWD/$(string replace --regex -- '^\./' '' "$target")"
                 end
                 set -l aliased "$(dirali "$target" | string split0)"
-                set escaped "$(aqsnow_fzf_path_quote "$aliased" "$parsed[3]")"
+                set escaped "$(path_quote "$aliased" "$parsed[3]")"
             end
             set -l default_command
             if test "$kind" = special; or test "$kind" = executable -a "$execute" -eq 0
@@ -234,8 +234,8 @@ function fzf_path_widget --argument-names widget
     set -q result[1]
 end
 
-function aqsnow_fzf_path_quote --argument-names target prefix
-    for name in $aqsnow_fzf_diralis
+function path_quote --argument-names target prefix
+    for name in $diralis
         set -l direnv '$'$name
         test "$name" = HOME; and set direnv '~'
         if test "$target" = "$direnv"; or string match -q -- "$direnv/*" "$target"

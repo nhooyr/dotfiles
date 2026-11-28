@@ -447,7 +447,7 @@ for mode in default insert
     bind -M "$mode" alt-e 'rendezvous_init; and fish_cursor_end_mode=exclusive edit_command_buffer; and rendezvous'
 end
 
-function aqsnow_postexec --on-event fish_postexec --argument-names cmdline
+function fish_postexec --on-event fish_postexec --argument-names cmdline
     set -l code "$status"
     if test "$code" -ne 0
         printf '\a'
@@ -511,31 +511,31 @@ for mode in default insert
     bind -M "$mode" alt-c '_fzf fzf-cd-widget'
     bind -M "$mode" shift-tab compgen '_fzf fzf_complete'
 end
-function aqsnow_fzf_diralis_add
-    if not set -q aqsnow_fzf_diralis
-        set -g aqsnow_fzf_diralis
-        set -gx AQSNOW_DIRALIS ''
+function diralis_add
+    if not set -q diralis
+        set -g diralis
+        set -gx DIRALIS ''
     end
     for name in $argv
         if test -n "$$name"; and not string match -q '/*' -- "$$name"
-            printf 'aqsnow_fzf_diralis_add: alias %s requires an absolute path: %s\n' "$name" "$$name" >&2
+            printf 'diralis_add: alias %s requires an absolute path: %s\n' "$name" "$$name" >&2
             return 1
         end
-        set -e "__aqsnow_fzf_dirali_$name"
+        set -e "__dirali_$name"
         if not set -qx "$name"
             set -gx "$name" "$$name"
         end
-        contains -- "$name" $aqsnow_fzf_diralis; and continue
-        set -ga aqsnow_fzf_diralis "$name"
-        if test -n "$AQSNOW_DIRALIS"
-            set -gx AQSNOW_DIRALIS "$AQSNOW_DIRALIS:$name"
+        contains -- "$name" $diralis; and continue
+        set -ga diralis "$name"
+        if test -n "$DIRALIS"
+            set -gx DIRALIS "$DIRALIS:$name"
         else
-            set -gx AQSNOW_DIRALIS "$name"
+            set -gx DIRALIS "$name"
         end
     end
     return 0
 end
-aqsnow_fzf_diralis_add HOME TMPDIR nhooyr dotfiles notes noise fair
+diralis_add HOME TMPDIR nhooyr dotfiles notes noise fair
 
 function rendezvous_init --on-event fish_preexec
     if set -q RENDEZVOUS_FISH
@@ -546,7 +546,7 @@ function rendezvous_init --on-event fish_preexec
     set -l rendezvous_dir "$(mktemp -d)"; or return
     set -g __rendezvous_dir "$rendezvous_dir"
     set -gx RENDEZVOUS_FISH "$rendezvous_dir/rendezvous"
-    function aqsnow_rm_rendezvous --on-event fish_exit --inherit-variable rendezvous_dir
+    function rendezvous_rm --on-event fish_exit --inherit-variable rendezvous_dir
         rm -rf -- "$rendezvous_dir"
     end
 end

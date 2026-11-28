@@ -11,7 +11,7 @@ const HARNESS: &str = r#"
 set -p fish_function_path "$(path dirname -- "$WIDGET_SOURCE")"
 source "$WIDGET_SOURCE"
 set -g nhooyr ''
-set -g aqsnow_fzf_diralis
+set -g diralis
 set -g CDPATH .
 function commandline
     switch "$argv[1]"
@@ -224,7 +224,7 @@ fn path_case(script: &str, token: &str) -> Vec<u8> {
 set -p fish_function_path "$(path dirname -- "$WIDGET_SOURCE")"
 source "$WIDGET_SOURCE"
 set -g nhooyr ''
-set -g aqsnow_fzf_diralis
+set -g diralis
 set -g CDPATH link/..
 function commandline
     switch "$argv[1]"
@@ -452,7 +452,7 @@ fn absolute_command_search_runs_scripts_using_directory_aliases() {
     let script = r#"
 set -g nhooyr "$PWD/global"
 set -g secrets "$nhooyr/secrets"
-set -g aqsnow_fzf_diralis nhooyr secrets
+set -g diralis nhooyr secrets
 set -g CDPATH "$PWD/cdroot"
 mkdir -p "$secrets" "$CDPATH/only-cd"
 git init --quiet "$secrets"
@@ -561,7 +561,7 @@ test "$status" -eq 1; or exit 8
 fn recent_absolute_command_search_uses_one_aliased_script() {
     let script = r#"
 set -g project "$PWD"
-set -g aqsnow_fzf_diralis project
+set -g diralis project
 set -g expected_paths 1
 set -g selected_path 1
 printf '#!/bin/sh\n' > script.sh
@@ -599,7 +599,7 @@ for name in script.sh link.sh
     test "$inserted" = '$project/'"$name "; or exit 1
 end
 set -gx TEST_OLDFILE "$PWD/script.sh"
-set -g aqsnow_fzf_diralis
+set -g diralis
 fzf_path_widget fzf-recents-widget
 test "$inserted" = "$PWD/script.sh "; or exit 2
 set -g TEST_TOKEN ./
@@ -612,7 +612,7 @@ test "$inserted" = './script.sh '; or exit 4
 set -g TEST_TOKEN /
 set -g expected_paths 1
 set -g selected_path 1
-set -g aqsnow_fzf_diralis project
+set -g diralis project
 printf 'binary' > binary
 chmod +x binary
 set -gx TEST_OLDFILE "$PWD/binary"
@@ -638,7 +638,7 @@ eval "set -l paths $inserted"
 test -d "$paths[-1]"; or exit 1
 string match -q -- '*/link/../target ' "$inserted"; or exit 1
 set -g test_alias "$PWD/link/../"
-set -g aqsnow_fzf_diralis test_alias
+set -g diralis test_alias
 fzf_path_widget fzf-path-widget
 test "$inserted" = '-- $test_alias/target '; or exit 1
 eval "set -l paths $inserted"
@@ -651,12 +651,12 @@ test -d "$paths[-1]"; or exit 1
 fn root_directory_alias_preserves_the_path_separator() {
     let script = r#"
 set -g root /
-set -g aqsnow_fzf_diralis root
+set -g diralis root
 test "$(dirali /tmp/file | string split0)" = '$root/tmp/file'; or exit 1
 test "$(dirali / | string split0)" = '$root'; or exit 2
 test "$(dirali relative | string split0)" = relative; or exit 3
 set -g project "$PWD"
-set -a aqsnow_fzf_diralis project
+set -a diralis project
 test "$(dirali "$PWD/file" | string split0)" = '$project/file'; or exit 4
 "#;
     assert!(path_case(script, "").is_empty());

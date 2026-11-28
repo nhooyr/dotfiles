@@ -6,8 +6,8 @@ use TestHelpers;
 use Test::More;
 
 my $root = absolute_path("$FindBin::Bin/..");
-my ($postexec) = read_file("$root/fish/config.fish") =~ /^(function aqsnow_postexec\b.*?^end\n)/msg;
-die "Missing Fish function aqsnow_postexec\n" unless defined $postexec;
+my ($postexec) = read_file("$root/fish/config.fish") =~ /^(function postexec\b.*?^end\n)/msg;
+die "Missing Fish function postexec\n" unless defined $postexec;
 
 sub setup {
     my ($self) = @_;
@@ -62,7 +62,7 @@ while set -q argv[1]
     set -gx TEST_LOG "$TEST_ROOT/pushes/$index"
     set -gx TEST_STATUS "$argv[2]"
     eval "$argv[1]" >/dev/null
-    aqsnow_postexec "$argv[1]" >/dev/null
+    postexec "$argv[1]" >/dev/null
     printf '%s\t%s\n' "$status" "$PWD"
     set index "$(math "$index + 1")"
     set -e argv[1..2]

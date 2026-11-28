@@ -58,7 +58,7 @@ sub quote {
 sub path_quote {
     my ($path) = @_;
     my ( $label, $prefix ) = ( '', '' );
-    for my $variable ( split /:/, $ENV{AQSNOW_DIRALIS} // '' ) {
+    for my $variable ( split /:/, $ENV{DIRALIS} // '' ) {
         next unless length( $ENV{$variable} // '' );
         my $value = abs_path( $ENV{$variable} );
         next unless defined($value) && -d $value && length($value) > length($prefix);

@@ -25,7 +25,7 @@ exit 99
 SH
         chmod 0755, "$self->{brew}/bin/$command" or die $!;
     }
-    write_file( "$temp/__aqsnow_ssh_keychain_loaded", '' );
+    write_file( "$temp/__ssh_keychain_loaded", '' );
     $self->{env} = {
         ( map { $_ => $ENV{$_} } grep { !/^HOMEBREW_/ && $_ ne 'MANPATH' && $_ ne 'INFOPATH' } keys %ENV ),
         HOME            => "$temp/home",

@@ -1,6 +1,6 @@
 function fish_prompt
     set -l last_status "$status"
-    set -g __aqsnow_prompt_active 1
+    set -g __git_prompt_active 1
     git_prompt_ensure
     set -l normal "$(set_color --reset)"
     set -l cwd_color "$(set_color $fish_color_cwd)"
@@ -18,12 +18,12 @@ function fish_prompt
     end
     set prompt_status "=$prompt_status_color$last_status$normal"
 
-    printf '%s %s%s %s\n' "$(prompt_login)" "$cwd_color$(aqsnow_prompt_pwd)$normal" \
-        "$__aqsnow_vcs_prompt" "$prompt_status"
+    printf '%s %s%s %s\n' "$(prompt_login)" "$cwd_color$(prompt_dirali)$normal" \
+        "$__git_prompt" "$prompt_status"
     printf '%s[%s%s]%s ' "$suffix_color" "$suffix" "$suffix_color" "$normal"
 end
 set -g fish_prompt_pwd_dir_length 0
-function aqsnow_prompt_pwd
+function prompt_dirali
     prompt_pwd "$(dirali "$PWD" | string split0)"
 end
 set -g fish_color_user --bold
@@ -49,13 +49,13 @@ function fish_title
         set ssh "[$(prompt_hostname | string sub -l 10)] "
     end
     if set -q argv[1]
-        printf '%s%s %s' "$ssh" "$(string sub -l 20 -- "$argv[1]")" "$(aqsnow_prompt_pwd)"
+        printf '%s%s %s' "$ssh" "$(string sub -l 20 -- "$argv[1]")" "$(prompt_dirali)"
     else
         set -l command "$(status current-command | string sub -l 20) "
         if test "$command" = 'fish '
             set command
         end
-        printf '%s%s%s' "$ssh" "$command" "$(aqsnow_prompt_pwd)"
+        printf '%s%s%s' "$ssh" "$command" "$(prompt_dirali)"
     end
 end
 function fish_mode_prompt
