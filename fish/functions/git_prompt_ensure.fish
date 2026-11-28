@@ -9,13 +9,6 @@ else
     set -g __git_generation 0
 end
 
-function git_prompt_display --argument-names value
-    set -g __git_prompt "$value"
-    # Child processes inherit plain text, while Fish keeps the ANSI styling.
-    set -l ansi '\e\[[0-?]*[ -/]*[@-~]|\e[()][A-Za-z0-9]'
-    set -gx FISH_GIT_PROMPT "$(string replace -ra -- "$ansi" '' "$value")"
-end
-
 function git_prompt_root --argument-names directory
     set directory "$(path resolve -- "$directory")"; or return
     while true
@@ -42,7 +35,7 @@ function git_prompt_restore
         return
     end
     if test -z "$__git_root"
-        git_prompt_display ''
+        set -g __git_prompt ''
         return
     end
     set -l cached
@@ -50,7 +43,7 @@ function git_prompt_restore
         set cached "$(string collect < "$__git_root/.fish_git_prompt")"
     end
     if test -n "$cached"
-        git_prompt_display "$cached"
+        set -g __git_prompt "$cached"
         return
     end
     if test "$previous_root" = "$__git_root"; and test -n "$__git_prompt"
@@ -75,7 +68,7 @@ function git_prompt_restore
     else if test -n "$head"
         set branch "$(string sub --length 7 -- "$head")"
     end
-    git_prompt_display " ($branch)"
+    set -g __git_prompt " ($branch)"
 end
 
 # A command can initialize, remove, or replace a repository without changing PWD.
@@ -145,10 +138,10 @@ function git_prompt_done
             set -g __git_dirty 1
             set -e __git_checked_generation
         else if test "$__git_request_root" = "$__git_root"; and test "$__git_request_directory" = "$PWD"
-            git_prompt_display "$value"
+            set -g __git_prompt "$value"
         end
     else if test "$code" = 0; and test -z "$__git_root"; and test "$__git_request_directory" = "$PWD"
-        git_prompt_display ''
+        set -g __git_prompt ''
     end
     git_prompt_cleanup
     if status is-interactive; and test "$__git_prompt_active" = 1
