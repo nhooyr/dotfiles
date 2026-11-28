@@ -702,7 +702,7 @@ sub concurrent_review_exits_immediately {
     my ($self) = @_;
     prepare_one($self);
     my $path      = "$self->{repo}/.commit";
-    my $lock_path = '/tmp/aqsnow-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
+    my $lock_path = '/tmp/commitgen-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
     open my $lock, '>>', $lock_path or die $!;
     flock( $lock, LOCK_EX ) or die $!;
 
@@ -726,7 +726,7 @@ sub generator_uses_the_runtime_lock {
     my $before = read_file($path);
     $selected->[0]{message} = 'one.txt: Revise the suggested message';
     write_file( "$self->{temporary}/plan.json", encode_json( { groups => $selected } ) );
-    my $lock_path = '/tmp/aqsnow-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
+    my $lock_path = '/tmp/commitgen-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
     open my $lock, '>>', $lock_path or die $!;
     flock( $lock, LOCK_EX ) or die $!;
     eval {

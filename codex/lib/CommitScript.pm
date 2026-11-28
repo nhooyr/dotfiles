@@ -257,7 +257,7 @@ sub generate {
     my $fingerprint = sha256_hex($source);
     $source =~ s/^(my \$generated_fingerprint = ')0{64}(';)$/$1$fingerprint$2/m
       or die "Missing runtime fingerprint marker.\n";
-    open my $lock, '>>', '/tmp/aqsnow-commit-' . sha256_hex($path) . '.lock' or die $!;
+    open my $lock, '>>', '/tmp/commitgen-commit-' . sha256_hex($path) . '.lock' or die $!;
     flock( $lock, LOCK_EX ) or die $!;
 
     git_line( '-C', $root, 'rev-parse', 'HEAD' ) eq $head

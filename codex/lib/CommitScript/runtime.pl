@@ -38,7 +38,7 @@ die $usage if @ARGV;
 $| = 1;
 $SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./.commit to resume.\n" };
 
-sysopen my $lock, '/tmp/aqsnow-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
+sysopen my $lock, '/tmp/commitgen-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
   or die "Cannot open the commit helper lock: $!\n";
 if ( !flock( $lock, LOCK_EX | LOCK_NB ) ) {
     die "Another commit review is already running for $script.\n" if $!{EWOULDBLOCK};
