@@ -81,7 +81,7 @@ sub paths_and_commands {
 
 sub replacement_paths_and_help {
     my ($self) = @_;
-    for my $command (qw(ggr rgr)) {
+    for my $command (qw(ggr rgr ggrp rgrp)) {
         for my $option ( '-h', '--help' ) {
             like(
                 fish( $self, qq{$command "\$argv[1]"}, $option )->{stdout},
@@ -95,6 +95,7 @@ sub replacement_paths_and_help {
         ok( contains_value( completions( $self, "$command error fixed " ), 'readme.txt' ),
             "$command completes paths" );
     }
+    ok( contains_value( completions( $self, 'sedp --' ), '--in-place' ), 'sedp completes in-place editing' );
 }
 
 sub typed_files_and_stdin {

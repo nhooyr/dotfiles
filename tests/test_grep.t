@@ -454,6 +454,33 @@ sub test_rgr_replaces_with_sed {
     is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
 }
 
+sub test_perl_wrappers_use_their_own_file_lists {
+    my ($self) = @_;
+    my $directory = $self->{directory};
+    $self->{env}{PATH} = dirname($ROOT) . "/bin:$ENV{PATH}";
+    my $options = { cwd => $directory, env => $self->{env}, check => 1 };
+    run_command( [ $GIT, 'init', '-q' ], $options );
+    write_file( "$directory/.gitignore",    "ignored.txt\n" );
+    write_file( "$directory/.ignore",       "tracked.txt\n" );
+    write_file( "$directory/ignored.txt",   "error 5\n" );
+    write_file( "$directory/tracked.txt",   "ERROR 17\n" );
+    write_file( "$directory/untracked.txt", "error 23\n" );
+    write_file( "$directory/.hidden.txt",   "error 34\n" );
+    run_command( [ $GIT, 'add', '--', 'tracked.txt' ], $options );
+
+    my $pattern = '(?<=error)\s+(\d+)';
+    fish( $self, 'rgrp', [ $pattern, ' [\1]' ], undef );
+    is( read_file("$directory/untracked.txt"),
+        "error [23]\n", 'rgrp searches untracked files using Perl syntax' );
+    is( read_file("$directory/.hidden.txt"), "error [34]\n", 'rgrp inherits rg search options' );
+    is( read_file("$directory/tracked.txt"), "ERROR 17\n",   'rgrp respects .ignore for tracked files' );
+    fish( $self, 'ggrp', [ $pattern, ' [\1]' ], undef );
+    is( read_file("$directory/tracked.txt"), "ERROR [17]\n", 'ggrp searches tracked files with smart case' );
+    is( read_file("$directory/untracked.txt.bak"),
+        "error 23\n", 'the first backup is preserved on the next run' );
+    is( read_file("$directory/ignored.txt"), "error 5\n", 'both respect Git ignore rules' );
+}
+
 sub test_macos_fallback_preserves_regex_modes {
     my ($self) = @_;
     plan skip_all => 'The fallback uses macOS grep' unless $^O eq 'darwin';
@@ -636,10 +663,11 @@ run_cases(
         "test_simple_searches_use_smart_case"                   => \&test_simple_searches_use_smart_case,
         "test_pattern_files_do_not_enable_implicit_ignore_case" =>
           \&test_pattern_files_do_not_enable_implicit_ignore_case,
-        "test_git_grep_uses_the_pattern_case"       => \&test_git_grep_uses_the_pattern_case,
-        "test_ggr_uses_the_pattern_case"            => \&test_ggr_uses_the_pattern_case,
-        "test_rgr_replaces_with_sed"                => \&test_rgr_replaces_with_sed,
-        "test_macos_fallback_preserves_regex_modes" => \&test_macos_fallback_preserves_regex_modes,
+        "test_git_grep_uses_the_pattern_case"         => \&test_git_grep_uses_the_pattern_case,
+        "test_ggr_uses_the_pattern_case"              => \&test_ggr_uses_the_pattern_case,
+        "test_rgr_replaces_with_sed"                  => \&test_rgr_replaces_with_sed,
+        "test_perl_wrappers_use_their_own_file_lists" => \&test_perl_wrappers_use_their_own_file_lists,
+        "test_macos_fallback_preserves_regex_modes"   => \&test_macos_fallback_preserves_regex_modes,
         "test_native_grep_backends_preserve_complex_calls_and_errors" =>
           \&test_native_grep_backends_preserve_complex_calls_and_errors,
         "test_recursive_smart_case_with_native_grep_backends" =>
