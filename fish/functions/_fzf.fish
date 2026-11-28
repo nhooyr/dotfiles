@@ -1,3 +1,5 @@
+# Load the base options before the widget helpers build on them.
+functions -q fzf
 source "$(status dirname)/../fzf_upstream.fish"; or return
 
 function _fzf --argument-names widget

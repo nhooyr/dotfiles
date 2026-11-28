@@ -172,8 +172,23 @@ sub mode_assignments_only_run_for_changes {
     }
 }
 
+sub picker_loads_fzf_defaults {
+    my ($self) = @_;
+    my $result = run_command(
+        [ 'fish', '--no-config', '-c', <<'FISH' ],
+set -p fish_function_path "$TEST_DOTFILES/fish/functions"
+set -e FZF_DEFAULT_OPTS
+functions -q _fzf; or exit
+__fzf_defaults '' '--ansi'
+FISH
+        { cwd => $self->{root}, env => { %ENV, TEST_DOTFILES => $root }, check => 1 }
+    );
+    like( $result->{stdout}, qr/--height=~50%.*--ansi\n\z/, 'the first picker gets the base fzf options' );
+}
+
 run_cases(
     {
+        picker_loads_fzf_defaults                 => \&picker_loads_fzf_defaults,
         widgets_report_selection                  => \&widgets_report_selection,
         wrapper_changes_mode_only_after_selection => \&wrapper_changes_mode_only_after_selection,
         selected_execution_request_runs_once      => \&selected_execution_request_runs_once,
