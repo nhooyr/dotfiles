@@ -23,9 +23,17 @@ if not status is-interactive
     return 0
 end
 
+function abbrali --argument-names name
+    abbr -a "$name" $argv[2..]
+    alias "$name" "$argv[2..]"
+end
+
 set -gx dotfiles "$(path resolve -- "$(status filename)/../..")"
 set -g nhooyr ~/code/nhooyr
 set -g notes "$nhooyr/notes"
+abbrali noisep 'cdc "$noise" gacmp'
+abbrali notep 'cdc "$notes" gacm'
+source "$dotfiles/fish/prompt.fish"
 
 set -gx LESS -RXF -ix4 --use-color -DBK -DCK -DEks -DMcd -Dd- -DNK -DPks -DRKs -DSkY -D1kY
 set -gx PAGER pager
@@ -33,10 +41,6 @@ set -g fish_greeting
 set -gx MANPAGER nvim +Man!
 set -gx VISUAL nvim
 set -gx EDITOR "$VISUAL"
-function abbrali --argument-names name
-    abbr -a "$name" $argv[2..]
-    alias "$name" "$argv[2..]"
-end
 abbr -a --position anywhere '!!' '"$history[1]"'
 abbr -a --position anywhere '&&' '; and'
 abbr -a --position anywhere '||' '; or'
@@ -128,38 +132,14 @@ set -gx BAT_PAGER 'N=0 pager'
 abbrali rgf rg -F
 abbrali rgi rg -i
 abbrali rgp rg -P
+abbrali rgv rg -v
+abbr -a --set-cursor rgw "rg '^\s+%'"
+abbrali rgws rg "'\s+\$'"
 abbr -a --set-cursor rgg "rg -g '*%'"
-alias fdg='fd --glob'
-alias bigdirs='du -hd 1 | sort -hr | head -n 16'
-abbr -a --set-cursor fdg "fdg '*%*'"
-abbrali gr grep
-abbrali gre grep
-abbrali gree grep -E
-abbrali gref grep -F
-abbrali grei grep -i
-abbrali grer grep -R
-abbrali grev grep -v
+abbr -a --set-cursor fdg "fd -g '*%*'"
 abbrali grp grep
-abbrali grpe grep -E
-abbrali grpf grep -F
-abbrali grpi grep -i
-abbrali grpr grep -R
-abbrali grpv grep -v
-abbrali grepe grep -E
-abbrali grepf grep -F
-abbrali grepi grep -i
-abbrali grepr grep -R
-abbrali grepv grep -v
-abbr -a --command grep e -- -E
-abbr -a --command grep f -- -F
-abbr -a --command grep i -- -i
-abbr -a --command grep r -- -R
-abbr -a --command grep v -- -v
-abbrali ggf gg -F
-abbr -a --set-cursor grepw "grepe '^\s+%'"
-abbr -a --set-cursor ggw "gg '^[[:space:]]+%'"
-abbrali ws gg "'[[:space:]]+\$'"
 
+alias bigdirs='du -hd 1 | sort -hr | head -n 16'
 abbrali o open
 abbrali o. open .
 abbrali of finder
@@ -198,10 +178,6 @@ abbrali bi brew install
 abbrali bu brew upgrade
 abbrali bcl brew cleanup
 abbrali tm tmux
-abbrali tmuxl tmux list-sessions
-abbrali tmuxa tmux attach-session
-abbrali tmuxq tmux kill-server
-abbrali tmuxk tmux kill-server
 abbr -a --command tmux l list-sessions
 abbr -a --command tmux a attach-session
 abbr -a --command tmux k kill-server
@@ -212,14 +188,12 @@ abbr -a --command codex a agents
 abbrali nlo nlogin
 abbrali npw npass
 abbrali nem nemail
-
 abbrali chx chmod +x
 abbrali ymp3 yt-dlp --audio-format mp3 -x --embed-thumbnail
 abbrali num random 1 999
-
 abbrali n noti
 abbrali nfg noti fg
-abbr -a --command noti e eval
+abbrali ne noti eval
 abbrali bell printf '\a'
 abbrali beep printf '\a'
 
@@ -263,22 +237,26 @@ abbrali bd prevd
 abbrali nd nextd
 abbrali md mkdir -p
 abbrali mcdt 'cd -- "$(mktemp -d)"'
-
 type -q _cd; or functions -c cd _cd
-function cd --description 'Change directory' --argument-names path
-    switch "$path"
-        case \-
+function cd --description 'Change directory'
+    if set -q $argv[2]
+        _cd $argv
+        return
+    end
+
+    switch "$argv[1]"
+        case -,-h,--help
             _cd $argv
             return
         case --
-            set path $argv[2..]
-            if test "$(count $path)" -ne 1
+            set argv $argv[2..]
+            if set -q $argv[2]
                 _cd $argv
                 return
             end
     end
-    if ! test -d "$path"; and test -e "$path"
-        cdf "$path"
+    if ! test -d "$argv[1]"; and test -e "$argv[1]"
+        CDPATH=. cd -- "$(path dirname -- "$argv[1]")"
         return
     end
     _cd $argv
@@ -387,8 +365,9 @@ abbrali grsp git restore -p
 abbrali grss git restore -S
 abbrali grsw git restore -W
 abbrali grssw git restore -SW
-abbrali gcln git clean -ndX
-abbrali gclx git clean -fdX
+abbrali gclean git clean -fdXn
+abbrali gcleanu git clean -fdn
+abbrali gcleana git clean -fdxn
 
 abbrali .c 'gcd && ./.commit'
 abbrali .co 'gcd && ./.commit'
@@ -396,7 +375,7 @@ abbrali .fmt 'gcd && ./ci/fmt.sh'
 abbrali .lint 'gcd && ./ci/lint.sh'
 abbrali .test 'gcd && ./ci/test.sh'
 abbrali .run 'gcd && ./ci/run.sh'
-abbrali app git apply
+abbrali gapp git apply
 
 alias gh='NO_COLOR=1 command gh'
 abbrali ghgp ghg -p
@@ -405,14 +384,11 @@ abbrali ghch gh pr checkout
 abbrali ghep gh pr create --web --fill-verbose
 abbrali ghl gh repo list --visibility public --source --no-archived --json url --jq '.[].url'
 
-abbrali tabt column -ts '\t'
 abbrali dt dirt
 abbrali dtb dirtb
 abbrali dtc dirtci
 abbrali dtci dirtci
-
 abbrali imps "ga; and gcm -em 'imps'"
-
 abbrali glfs git lfs
 abbrali gfr git filter-repo --invert-paths --path
 
@@ -425,9 +401,6 @@ abbrali gcpc git cherry-pick --continue
 abbrali gcps git cherry-pick --skip
 abbrali gcpa git cherry-pick --abort
 abbrali gmb git merge-base HEAD origin
-abbrali gclean git clean -fdXn
-abbrali gcleanu git clean -fdn
-abbrali gcleana git clean -fdxn
 
 bind -M default -m insert alt-enter accept-autosuggestion execute
 bind -M insert alt-enter accept-autosuggestion execute
@@ -536,19 +509,11 @@ abbrali vsce NO_COLOR=1 command vsce
 abbrali bun NO_COLOR=1 command bun
 abbrali shf shfmt -s -w .
 abbrali fmti fmtinv
+abbrali tabt column -ts '\t'
 abbrali dnsq 'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
-
-abbrali goi 'go install'
 abbr -a --command go i install
-
 abbrali wb watchbell
-
-abbrali noisep 'cdc "$noise" gacmp'
-
-abbrali notep 'cdc "$notes" gacm'
 abbrali netq networkquality
-
-source "$dotfiles/fish/prompt.fish"
 
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"
