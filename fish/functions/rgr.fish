@@ -17,5 +17,5 @@ Lowercase patterns ignore case. Files are edited in place.'
     set -q paths[1]; or set paths .
     rg -l0 -e "$pattern" -- $paths |
         path resolve -zZ | path sort -uzZ |
-        xargs -0 -r _sed -i -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
+        xargs -0 -r sedi -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end

@@ -1,0 +1,14 @@
+#!/bin/sh
+
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: sedi [SED ARG ...]' \
+		'Run sed in place without a backup suffix by default.'
+	exit 0
+	;;
+esac
+
+if ! sed --version </dev/null >/dev/null 2>&1; then
+	set -- '' "$@"
+fi
+exec sed -i "$@"
