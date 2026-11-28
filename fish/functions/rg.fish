@@ -1,5 +1,5 @@
 function rg
-    command rg -LSn --search-zip --no-heading --hidden -g '!.git' --no-require-git \
+    command rg -LSn --no-heading --hidden -g '!.git' --no-require-git \
         --colors=path:fg:cyan \
         --colors=line:fg:magenta \
         --colors=match:none \
