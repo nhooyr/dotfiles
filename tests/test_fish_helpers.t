@@ -15,11 +15,9 @@ my $helpers = join "\n", map {
 $helpers .= qq{
 set -p fish_function_path "\$TEST_FUNCTIONS"
 };
-for my $name (qw(fd fdg)) {
-    my ($alias) = $config =~ /^(alias \Q$name\E=.+)$/m;
-    die "Missing $name alias" unless defined $alias;
-    $helpers .= "$alias\n";
-}
+my ($fd_alias) = $config =~ /^(alias fd=.+)$/m;
+die "Missing fd alias" unless defined $fd_alias;
+$helpers .= "$fd_alias\n";
 $helpers .= read_file("$root/fish/functions/rootimg.fish");
 $helpers .= read_file("$root/fish/functions/sshv.fish");
 $helpers .= read_file("$root/fish/functions/rendezvous.fish");
@@ -219,19 +217,19 @@ sub fd_defaults_respect_ignores_and_follow_symlinks {
     my $result = fish( $self, <<'FISH' );
 fd --type file -- '^[.]|found' | sort
 printf 'glob:\n'
-fdg '*found*' | sort
+fd -g '*found*' | sort
 FISH
     is(
         $result->{stdout},
         ".gitignore\n.hidden\nlink/found\ntarget/found\nglob:\nlink/found\ntarget/found\n",
-        'fd and fdg follow links and respect ignores outside Git, including hidden paths'
+        'fd follows links and respects ignores outside Git, including hidden paths'
     );
 
     make_path("$self->{root}/.git");
     write_file( "$self->{root}/.git/found", 'contents' );
-    $result = fish( $self, q{fdg '*found*' | sort} );
+    $result = fish( $self, q{fd -g '*found*' | sort} );
     is( $result->{stdout}, "link/found\ntarget/found\n",
-        'fdg inherits fd ignore rules and excludes .git inside Git repositories' );
+        'fd glob searches exclude .git and respect ignores' );
 }
 
 sub find_names_respect_ignores {
@@ -244,16 +242,16 @@ sub find_names_respect_ignores {
     write_file( "$self->{root}/.match-hidden",      'contents' );
     write_file( "$self->{root}/Match-upper",        'contents' );
     my $result = fish( $self, <<'FISH' );
-fdg '*match*' | sort
+fd -g '*match*' | sort
 printf 'uppercase:\n'
-fdg '*Match*'
+fd -g '*Match*'
 printf 'glob:\n'
-fdg 'match-?ile'
+fd -g 'match-?ile'
 FISH
     is(
         $result->{stdout},
         ".match-hidden\nMatch-upper\nmatch-dir/\nmatch-file\nuppercase:\nMatch-upper\nglob:\nmatch-file\n",
-        'fdg finds files, directories and hidden entries with glob smart case while respecting ignores'
+        'fd finds files, directories and hidden entries with glob smart case while respecting ignores'
     );
 }
 
@@ -422,21 +420,13 @@ FISH
     is( read_file("$self->{root}/clipboard"), $result->{stdout}, 'the same complete path is copied' );
 }
 
-sub grepw_uses_an_extended_whitespace_quantifier {
+sub rgw_matches_indented_lines {
     my ($self)      = @_;
-    my ($expansion) = $config =~ /^abbr -a --set-cursor grepw "([^"]+)"$/m;
-    die "Missing grepw abbreviation\n" unless defined $expansion;
-    my ($grepe) = $config =~ /^abbrali grepe (.+)$/m;
-    die "Missing grepe alias\n" unless defined $grepe;
-    $self->{env}{TEST_GREPE} = $grepe;
+    my ($expansion) = $config =~ /^abbr -a --set-cursor rgw "([^"]+)"$/m;
+    die "Missing rgw abbreviation\n" unless defined $expansion;
     $expansion =~ s/%/needle/;
-    my $result = fish( $self, <<'FISH' . "\nprintf '  needle\\nneedle\\n +needle\\n' | $expansion\n" );
-alias grepe "$TEST_GREPE"
-function ggrep
-    command "$TEST_GREP" $argv
-end
-FISH
-    is( $result->{stdout}, "1:  needle\n", 'grepw matches indentation rather than a literal plus' );
+    my $result = fish( $self, "printf '  needle\\nneedle\\n +needle\\n' | $expansion\n" );
+    is( $result->{stdout}, "1:  needle\n", 'rgw matches indented lines' );
 }
 
 sub rootimg_treats_a_leading_dash_as_a_filename {
@@ -502,7 +492,7 @@ sub occasional_helpers_load_lazily {
     my $result = fish( $self, $startup . <<'FISH' );
 set -l autoload_path $fish_function_path
 set fish_function_path $(string match -v -- "$TEST_FUNCTIONS" $fish_function_path)
-for name in gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd cdf
+for name in gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd
     functions -q "$name"; and exit 3
 end
 functions -q dt tabt; or exit 4
@@ -571,7 +561,7 @@ function pbpaste
     printf 'patch\n'
 end
 papp --check; or exit 21
-functions -q gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd cdf; or exit 22
+functions -q gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd; or exit 22
 FISH
     is(
         $result->{stdout},
@@ -835,7 +825,7 @@ run_cases(
         realpath_failure_does_not_clear_the_clipboard   => \&realpath_failure_does_not_clear_the_clipboard,
         realpath_success_preserves_spaces_and_leading_dashes =>
           \&realpath_success_preserves_spaces_and_leading_dashes,
-        grepw_uses_an_extended_whitespace_quantifier  => \&grepw_uses_an_extended_whitespace_quantifier,
+        rgw_matches_indented_lines                    => \&rgw_matches_indented_lines,
         grep_smart_case_respects_the_option_separator => \&grep_smart_case_respects_the_option_separator,
         rootimg_treats_a_leading_dash_as_a_filename   => \&rootimg_treats_a_leading_dash_as_a_filename,
     },
