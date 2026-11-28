@@ -11,6 +11,6 @@ Lowercase patterns ignore case. Original files are saved with a .bak suffix.'
         return 2
     end
 
-    git ls-files --cached --others --exclude-standard -z -- $argv[3..] ':(exclude)*.bak' |
+    git ls-files --cached --others --exclude-standard -z -- $argv[3..] |
         xargs -0 -r sedp -i.bak -e 's'\x1F"$pattern"\x1F"$replacement"\x1Fg --
 end

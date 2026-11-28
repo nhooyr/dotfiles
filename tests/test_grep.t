@@ -36,6 +36,9 @@ sub setUp {
         };
         @{ $self->{env} }{ keys %$updates } = values %$updates;
     };
+    my $git_config = join_path( $self->{env}{XDG_CONFIG_HOME}, 'git' );
+    make_path($git_config);
+    copy_preserve( join_path( dirname($ROOT), 'git', 'gitignore' ), join_path( $git_config, 'ignore' ) );
     write_file(
         join_path( $self->{directory}, "case.txt" ), 'ERROR
 error
@@ -421,6 +424,9 @@ sub test_ggr_uses_the_pattern_case {
     is( read_file("$directory/outside.txt"),            "error\n",    'other paths are untouched' );
     is( read_file("$directory/untracked.txt"),    "FIXED\n", 'ggr replaces untracked worktree matches too' );
     is( read_file("$directory/module/match.txt"), "error\n", 'ggr skips tracked files inside submodules' );
+
+    fish( $self, 'ggr', [ 'error', 'changed', 'uppercase only.txt.bak' ], undef );
+    is( read_file("$directory/uppercase only.txt.bak"), "ERROR\n", 'ggr honors the global backup ignore' );
 }
 
 sub test_rgr_replaces_with_sed {
@@ -450,6 +456,7 @@ sub test_rgr_replaces_with_sed {
         'lowercase pattern also matches uppercase text' );
     is( read_file("$directory/.hidden.txt"),              "Fixed 81\n", 'rgr inherits rg search options' );
     is( read_file("$directory/name with spaces.txt.bak"), $partial,     'the latest backup is left intact' );
+    ok( !-e "$directory/name with spaces.txt.bak.bak", 'rgr honors the global backup ignore outside Git' );
     is( read_file("$directory/ignored.txt"), "ERROR 78\n", 'ripgrep ignore rules are respected' );
     is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
 }
@@ -466,6 +473,7 @@ sub test_perl_wrappers_use_their_own_file_lists {
     write_file( "$directory/tracked.txt",   "ERROR 17\n" );
     write_file( "$directory/untracked.txt", "error 23\n" );
     write_file( "$directory/.hidden.txt",   "error 34\n" );
+    write_file( "$directory/previous.bak",  "error 99\n" );
     run_command( [ $GIT, 'add', '--', 'tracked.txt' ], $options );
 
     my $pattern = '(?<=error)\s+(\d+)';
@@ -478,7 +486,8 @@ sub test_perl_wrappers_use_their_own_file_lists {
     is( read_file("$directory/tracked.txt"), "ERROR [17]\n", 'ggrp searches tracked files with smart case' );
     is( read_file("$directory/untracked.txt.bak"),
         "error 23\n", 'the first backup is preserved on the next run' );
-    is( read_file("$directory/ignored.txt"), "error 5\n", 'both respect Git ignore rules' );
+    is( read_file("$directory/ignored.txt"),  "error 5\n",  'both respect Git ignore rules' );
+    is( read_file("$directory/previous.bak"), "error 99\n", 'both honor the global backup ignore' );
 }
 
 sub test_macos_fallback_preserves_regex_modes {
