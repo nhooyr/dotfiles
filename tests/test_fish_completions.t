@@ -16,6 +16,7 @@ sub setup {
     write_file( "$self->{directory}/$_",                '' ) for qw(image.png paper.tex readme.txt);
     $self->{env} = {
         %ENV,
+        PATH             => "$root/bin:$ENV{PATH}",
         HOME             => "$self->{temporary}/home",
         XDG_CONFIG_HOME  => "$self->{temporary}/config",
         XDG_DATA_HOME    => "$self->{temporary}/data",

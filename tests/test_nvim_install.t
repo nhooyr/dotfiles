@@ -171,6 +171,7 @@ sub preflight {
     is( install( $s, '--unsupported' )->{returncode}, 2, 'unknown option rejected' );
     is( scalar calls($s),                             0, 'invalid option does no work' );
     unlink "$s->{bin}/duti";
+    symlink which('dirname'), "$s->{bin}/dirname" or die $!;
     local $s->{env}{PATH} = $s->{bin};
     like( install( $s, '--set-defaults' )->{stderr}, qr/brew install duti/, 'missing duti explained' );
     unlink "$s->{bin}/timeout";

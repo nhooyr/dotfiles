@@ -21,7 +21,7 @@ PERL
     for my $n ( undef, '', '0', '7' ) {
         my %env = ( %ENV, PATH => "$bin:$ENV{PATH}" );
         defined $n ? $env{N} = $n : delete $env{N};
-        my @defaults = defined($n) && $n eq '0' ? () : ( '-N', '--line-num-width=' . ( $n || 3 ) );
+        my @defaults = $n ? ( '-N', "--line-num-width=$n" ) : ();
         for my $args ( [], [ '--line-num-width=9', '--', 'file name.txt' ] ) {
             my $result = run_command( [ "$root/bin/pager", @$args ], { env => \%env } );
             is_deeply(
