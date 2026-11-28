@@ -4,7 +4,7 @@ function fish_prompt
     git_prompt_ensure
     set -l normal "$(set_color --reset)"
     set -l cwd_color "$(set_color $fish_color_cwd)"
-    set -l prompt_status_color "$(set_color --italics cyan)"
+    set -l prompt_status_color "$(set_color cyan)"
     set -l suffix_color "$(set_color --bold)"
 
     set -l suffix '$'
