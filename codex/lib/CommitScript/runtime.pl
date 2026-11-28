@@ -40,7 +40,10 @@ $SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./commit to resume.\n" };
 
 sysopen my $lock, '/tmp/aqsnow-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
   or die "Cannot open the commit helper lock: $!\n";
-flock( $lock, LOCK_EX )                         or die "Cannot lock the commit helper: $!\n";
+if ( !flock( $lock, LOCK_EX | LOCK_NB ) ) {
+    die "Another commit review is already running for $script.\n" if $!{EWOULDBLOCK};
+    die "Cannot lock the commit helper: $!\n";
+}
 chdir dirname($script)                          or die "Cannot enter the checkout: $!\n";
 chdir capture( 'rev-parse', '--show-toplevel' ) or die "Cannot enter the repository: $!\n";
 my $manifest = decode_json(<<'MANIFEST');

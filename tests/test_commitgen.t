@@ -698,6 +698,24 @@ sub output_outside_repository_is_rejected {
     is( read_file("$self->{repo}/one.txt"), "one prepared\n", 'rejection preserves the selected change' );
 }
 
+sub concurrent_review_exits_immediately {
+    my ($self) = @_;
+    prepare_one($self);
+    my $path      = "$self->{repo}/commit";
+    my $lock_path = '/tmp/aqsnow-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
+    open my $lock, '>>', $lock_path or die $!;
+    flock( $lock, LOCK_EX ) or die $!;
+
+    my $result = run_command( [$path], { cwd => $self->{repo}, env => $self->{env}, timeout => 2 } );
+    isnt( $result->{returncode}, 0, 'a second review exits while the lock is still held' );
+    like( $result->{stderr}, qr/Another commit review is already running/, 'reports the active review' );
+    ok( !-e "$self->{temporary}/editor-calls", 'the second review does not open an editor' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), '', 'the second review stages nothing' );
+
+    close $lock       or die $!;
+    unlink $lock_path or die $!;
+}
+
 sub generator_uses_the_runtime_lock {
     my ($self) = @_;
     write_file( "$self->{repo}/one.txt", "one prepared\n" );
@@ -1115,6 +1133,7 @@ run_cases(
           \&generator_concurrent_output_changes_are_preserved,
         generator_selected_content_change_is_rejected    => \&generator_selected_content_change_is_rejected,
         generator_uses_the_runtime_lock                  => \&generator_uses_the_runtime_lock,
+        concurrent_review_exits_immediately              => \&concurrent_review_exits_immediately,
         output_outside_repository_is_rejected            => \&output_outside_repository_is_rejected,
         conflicting_staged_content_preserves_index       => \&conflicting_staged_content_preserves_index,
         invalid_later_group_preserves_existing_state     => \&invalid_later_group_preserves_existing_state,
