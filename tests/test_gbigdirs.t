@@ -5,8 +5,8 @@ use lib $FindBin::Bin;
 use TestHelpers;
 use Test::More;
 
-my $fish      = which('fish');
-my $functions = absolute_path("$FindBin::Bin/../fish/functions");
+my $fish   = which('fish');
+my $config = absolute_path("$FindBin::Bin/../fish");
 
 sub setup {
     my ($self) = @_;
@@ -26,8 +26,7 @@ open my $input, '>', $ENV{GBIGDIRS_INPUT} or die $!;
 while (<STDIN>) {
     print {$input} $_;
     chomp;
-    my $size = $ENV{TEST_FILE_SIZES} ? -s $_ : 10;
-    print "$size\t$_\n";
+    print "10\t$_\n";
 }
 PERL
     write_file( "$self->{directory}/bin/gnumfmt", "#!/bin/sh\ncat\n" );
@@ -39,8 +38,8 @@ sub files {
     my ( $self, $name, $directory ) = @_;
     return run_command(
         [
-            $fish, '--no-config', '-c', 'set -p fish_function_path "$argv[1]"; $argv[2]',
-            '--',  $functions,    $name
+            $fish, '--no-config',       '-c', 'set -p fish_function_path "$argv[1]"; $argv[2]',
+            '--',  "$config/functions", $name
         ],
         { cwd => $directory, env => $self->{env} }
     );
@@ -81,12 +80,22 @@ sub bigfiles_ranks_and_limits_output {
     my $directory = "$self->{directory}/files";
     make_path("$directory/dir");
     write_file( "$directory/dir/file-$_", 'x' x $_ ) for 1 .. 18;
-    $self->{env}{TEST_FILE_SIZES} = 1;
-    my $result = files( $self, 'bigfiles', $directory );
+    my $du = "$self->{directory}/bin/du";
+    write_file( $du, '#!' . perl_executable() . "\n" . <<'PERL' );
+use strict;
+use warnings;
+die "Expected human-readable sizes\n" unless shift(@ARGV) eq '-h';
+printf "%sK\t%s\n", -s $_, $_ for @ARGV;
+PERL
+    chmod 0755, $du or die $!;
+    my ($alias) = read_file("$config/config.fish") =~ /^(alias bigfiles=.*)$/m;
+    die "Missing bigfiles alias\n" unless defined $alias;
+    my $result = run_command( [ $fish, '--no-config', '-c', "$alias\nbigfiles" ],
+        { cwd => $directory, env => $self->{env} } );
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
         $result->{stdout},
-        join( '', map { "$_\t./dir/file-$_\n" } reverse 3 .. 18 ),
+        join( '', map { sprintf "%sK\t./dir/file-%s\n", $_, $_ } reverse 3 .. 18 ),
         'bigfiles lists the 16 largest files recursively'
     );
 }
@@ -114,7 +123,7 @@ sub git_listing_errors_are_returned {
 sub size_errors_are_returned {
     my ($self) = @_;
     write_file( "$self->{directory}/bin/gdu", "#!/bin/sh\nprintf 'du failed\\n' >&2\nexit 23\n" );
-    for my $name (qw(gbigdirs gbigfiles bigfiles)) {
+    for my $name (qw(gbigdirs gbigfiles)) {
         my $result = files( $self, $name, "$self->{directory}/repo" );
         is( $result->{returncode}, 23, "$name returns the size calculation failure" );
         like( $result->{stderr}, qr/du failed/, "$name preserves the size diagnostic" );
