@@ -14,7 +14,7 @@ GetOptions( 'h|help' => \$help, 'o|output=s' => \$output ) or exit 2;
 my $usage = <<'HELP';
 Usage: commitgen [-h|--help] [-o|--output PATH] PLAN.json
 
-Generate a standalone, reviewable ./commit for the current Git repository.
+Generate a standalone, reviewable ./.commit for the current Git repository.
 Validate the sequence in a temporary checkout before publishing the script.
 No commits are created in the current repository.
 
@@ -37,7 +37,7 @@ The generated script preserves unrelated changes, resumes after interruption,
 and moves itself to the Trash after the sequence is complete.
 
   -h, --help         Show this help.
-  -o, --output PATH  Path inside this repository (default: ./commit).
+  -o, --output PATH  Path inside this repository (default: ./.commit).
 HELP
 if ($help) {
     print $usage;

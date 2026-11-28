@@ -6,8 +6,8 @@ use TestHelpers;
 use Test::More;
 
 my $root = absolute_path("$FindBin::Bin/..");
-my ($postexec) = read_file("$root/fish/config.fish") =~ /^(function postexec\b.*?^end\n)/msg;
-die "Missing Fish function postexec\n" unless defined $postexec;
+my ($postexec) = read_file("$root/fish/config.fish") =~ /^(function fish_postexec\b.*?^end\n)/msg;
+die "Missing Fish function fish_postexec\n" unless defined $postexec;
 
 sub setup {
     my ($self) = @_;
@@ -15,8 +15,8 @@ sub setup {
     $self->{target}    = "$self->{temporary}/target space \$cash 'quoted'";
     make_path( $self->{target}, "$self->{temporary}/pushes" );
     for my $directory ( $self->{temporary}, $self->{target} ) {
-        write_file( "$directory/commit", "#!/bin/sh\nexit \"\${TEST_STATUS:-0}\"\n" );
-        chmod 0755, "$directory/commit" or die $!;
+        write_file( "$directory/.commit", "#!/bin/sh\nexit \"\${TEST_STATUS:-0}\"\n" );
+        chmod 0755, "$directory/.commit" or die $!;
     }
     $self->{env} = {
         %ENV,
@@ -62,7 +62,7 @@ while set -q argv[1]
     set -gx TEST_LOG "$TEST_ROOT/pushes/$index"
     set -gx TEST_STATUS "$argv[2]"
     eval "$argv[1]" >/dev/null
-    postexec "$argv[1]" >/dev/null
+    fish_postexec "$argv[1]" >/dev/null
     printf '%s\t%s\n' "$status" "$PWD"
     set index "$(math "$index + 1")"
     set -e argv[1..2]
@@ -99,7 +99,7 @@ sub plain_and_wrapped_commit_forms {
         [ 'gacmp',                        'push' ],
         [ 'gacmp --amend',                'push' ],
         [ 'gcmf HEAD',                    'push' ],
-        [ './commit',                     'push' ],
+        [ './.commit',                    'push' ],
       )
     {
         push @cases, $case, [ 'cdc "$TEST_TARGET" ' . $case->[0], $case->[1], $self->{target} ];

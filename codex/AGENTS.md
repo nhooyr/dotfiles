@@ -8,9 +8,9 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Put follow-up changes I suggest after a commit in a new commit, unless I explicitly ask you to update
   the original commit.
 - Always write `regression test` in full when referring to a test.
-- Unless I explicitly ask you to commit, provide an executable `./commit` at the repository root
+- Unless I explicitly ask you to commit, provide an executable `./.commit` at the repository root
   with suggested short titles and bodies for me to review and edit.
-- Generate `./commit` with the dotfiles checkout's `codex/commitgen`, never from scratch. Locate that
+- Generate `./.commit` with the dotfiles checkout's `codex/commitgen`, never from scratch. Locate that
   checkout by resolving `~/.codex/AGENTS.md`, then run the generator by its absolute path from the
   repository being committed. Supply a JSON plan with ordered groups and suggested messages;
   use `--help` for the plan format.

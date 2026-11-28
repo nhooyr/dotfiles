@@ -15,12 +15,12 @@ my $generated_fingerprint = '000000000000000000000000000000000000000000000000000
 my $script                = abs_path($0);
 my @identity              = stat $script;
 my $usage                 = <<'USAGE';
-Usage: ./commit [-h | --help | --completions fish]
+Usage: ./.commit [-h | --help | --completions fish]
 
 Review and commit the prepared changes, preserving unrelated changes.
 Branches may change when the same prepared patches still apply.
 Rerun after interruption to resume. The helper moves to the Trash on success.
-Load Fish completions on request: ./commit --completions fish | source
+Load Fish completions on request: ./.commit --completions fish | source
 USAGE
 if ( @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
     print $usage;
@@ -28,15 +28,15 @@ if ( @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
 }
 if ( @ARGV == 2 && $ARGV[0] eq '--completions' && $ARGV[1] eq 'fish' ) {
     print <<'FISH';
-complete -c commit -f
-complete -c commit -s h -l help -d 'Show usage'
-complete -c commit -l completions -x -a fish -d 'Print Fish completions'
+complete -c .commit -f
+complete -c .commit -s h -l help -d 'Show usage'
+complete -c .commit -l completions -x -a fish -d 'Print Fish completions'
 FISH
     exit 0;
 }
 die $usage if @ARGV;
 $| = 1;
-$SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./commit to resume.\n" };
+$SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./.commit to resume.\n" };
 
 sysopen my $lock, '/tmp/aqsnow-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
   or die "Cannot open the commit helper lock: $!\n";
@@ -73,13 +73,13 @@ sub capture_result {
 
 sub capture {
     my ( $success, $value ) = capture_result(@_);
-    $success or die "Git failed; rerun ./commit after resolving the error.\n";
+    $success or die "Git failed; rerun ./.commit after resolving the error.\n";
     return $value;
 }
 
 sub run {
     system @_;
-    $? == 0 or die "Command failed; rerun ./commit after resolving the error.\n";
+    $? == 0 or die "Command failed; rerun ./.commit after resolving the error.\n";
 }
 sub git { run( 'git', '--no-pager', @_ ) }
 
@@ -147,7 +147,7 @@ sub finish {
             }
         }
         else {
-            print "Commit sequence complete; moving ./commit to the Trash.\n";
+            print "Commit sequence complete; moving ./.commit to the Trash.\n";
             run( 'trash', $held );
         }
         1;
@@ -431,7 +431,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
     my $head         = capture( 'rev-parse', 'HEAD' );
     my ( $expected, $final ) = prepare_remaining( $i, $head );
     read_file("$git_dir/HEAD") eq $head_content && capture( 'rev-parse', 'HEAD' ) eq $head
-      or die "HEAD changed during preparation; rerun ./commit.\n";
+      or die "HEAD changed during preparation; rerun ./.commit.\n";
     if ( !defined $expected ) {
         record_completion( $group, $head );
         next GROUP;

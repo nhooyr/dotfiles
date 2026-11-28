@@ -51,7 +51,7 @@ if ($ENV{TEST_REPLACE_SCRIPT}) {
     print {$replacement} "#!/bin/sh\nprintf 'replacement\\n'\n";
     close $replacement;
     chmod 0755, "$ENV{TEST_REPO}/replacement" or die $!;
-    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/commit" or die $!;
+    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/.commit" or die $!;
 }
 exit(($ENV{TEST_FAIL_EDITOR} // 0) == $count ? 1 : 0);
 PERL
@@ -62,7 +62,7 @@ if ($ENV{TEST_TRASH_REPLACE}) {
     open my $file, '>', "$ENV{TEST_REPO}/replacement" or die $!;
     print {$file} "late replacement\n";
     close $file or die $!;
-    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/commit" or die $!;
+    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/.commit" or die $!;
 }
 my $destination = "$ENV{TEST_ROOT}/trashed-commit";
 unlink $destination if -e $destination;
@@ -102,7 +102,7 @@ sub generate {
 
 sub run_commit {
     my ( $self, @arguments ) = @_;
-    return run_command( [ "$self->{repo}/commit", @arguments ],
+    return run_command( [ "$self->{repo}/.commit", @arguments ],
         { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
 }
 
@@ -119,7 +119,7 @@ sub prepare_two {
     write_file( "$self->{repo}/two.txt", "two prepared\n" );
     my $result = generate( $self, groups() );
     is( $result->{returncode}, 0, $result->{stderr} );
-    ok( -x "$self->{repo}/commit", 'generator publishes an executable helper' );
+    ok( -x "$self->{repo}/.commit", 'generator publishes an executable helper' );
 }
 
 sub prepare_one {
@@ -213,17 +213,17 @@ sub help_and_completion_are_read_only {
         like( $result->{stdout}, qr/^Usage: commitgen\b/m, 'generator prints usage' );
     }
     prepare_two($self);
-    my $original = read_file("$self->{repo}/commit");
+    my $original = read_file("$self->{repo}/.commit");
     for my $flag (qw(-h --help)) {
         my $result = run_commit( $self, $flag );
         is( $result->{returncode}, 0, 'generated helper help succeeds' );
-        like( $result->{stdout}, qr/^Usage: .*commit\b/m, 'generated helper prints usage' );
+        like( $result->{stdout}, qr{^Usage: \./\.commit\b}m, 'generated helper prints usage' );
     }
     my $completion = run_commit( $self, '--completions', 'fish' );
     is( $completion->{returncode}, 0, 'generated helper prints completions on request' );
-    like( $completion->{stdout}, qr/^complete -c commit -s h -l help\b/m, 'completion offers help' );
-    is( read_file("$self->{repo}/commit"), $original,     'help and completions preserve the helper' );
-    is( git( $self, 'rev-parse', 'HEAD' ), $self->{base}, 'help and completions create no commits' );
+    like( $completion->{stdout}, qr/^complete -c \.commit -s h -l help\b/m, 'completion offers help' );
+    is( read_file("$self->{repo}/.commit"), $original,     'help and completions preserve the helper' );
+    is( git( $self, 'rev-parse', 'HEAD' ),  $self->{base}, 'help and completions create no commits' );
     ok( !-e "$self->{temporary}/editor-calls", 'generation and help do not open the commit editor' );
 }
 
@@ -249,7 +249,7 @@ sub commits_groups_and_cleans_up {
         'each group becomes its own commit'
     );
     is( git( $self, 'status', '--porcelain' ), '', 'prepared changes are fully committed' );
-    ok( !-e "$self->{repo}/commit",             'successful sequence moves the helper to Trash' );
+    ok( !-e "$self->{repo}/.commit",            'successful sequence moves the helper to Trash' );
     ok( -x "$self->{temporary}/trashed-commit", 'trashed helper remains recoverable' );
 }
 
@@ -264,7 +264,7 @@ sub interrupted_sequence_resumes_after_branch_switch {
         'one.txt: Update one',
         'first group stays committed'
     );
-    ok( -x "$self->{repo}/commit", 'failure retains the helper' );
+    ok( -x "$self->{repo}/.commit", 'failure retains the helper' );
     git( $self, 'switch', '--quiet', '-c', 'resumed' );
     delete $self->{env}{TEST_FAIL_EDITOR};
     $result = run_commit($self);
@@ -276,10 +276,10 @@ sub interrupted_sequence_resumes_after_branch_switch {
     );
     my @editors = split /\n/, read_file("$self->{temporary}/editor-calls");
     is( scalar @editors, 3, 'completed group never reopens the editor' );
-    copy_preserve( "$self->{temporary}/trashed-commit", "$self->{repo}/commit" );
+    copy_preserve( "$self->{temporary}/trashed-commit", "$self->{repo}/.commit" );
     $result = run_commit($self);
     is( $result->{returncode}, 0, 'already-complete rerun succeeds' );
-    ok( !-e "$self->{repo}/commit", 'already-complete rerun trashes the helper again' );
+    ok( !-e "$self->{repo}/.commit", 'already-complete rerun trashes the helper again' );
     is( git( $self, 'rev-list', '--count', "$self->{base}..HEAD" ),
         2, 'already-complete rerun creates no commits' );
 }
@@ -407,7 +407,7 @@ sub conflicting_later_group_stops_before_review {
     is( git( $self, 'rev-parse', 'HEAD' ),     $head,            'HEAD is unchanged' );
     is( read_file("$self->{repo}/.git/index"), $index,           'the index is unchanged' );
     is( read_file("$self->{repo}/two.txt"),    "two prepared\n", 'prepared content is unchanged' );
-    ok( -x "$self->{repo}/commit", 'the helper remains available' );
+    ok( -x "$self->{repo}/.commit", 'the helper remains available' );
 }
 
 sub same_file_staged_and_unstaged_changes_survive {
@@ -458,7 +458,7 @@ sub changed_prepared_content_stops_without_staging {
     isnt( $result->{returncode}, 0, 'changed selected content stops the sequence' );
     is( git( $self, 'write-tree' ), $before, 'validation failure preserves the original index' );
     is( git( $self, 'rev-parse', 'HEAD' ), $self->{base}, 'validation failure creates no commit' );
-    ok( -x "$self->{repo}/commit", 'validation failure retains the helper' );
+    ok( -x "$self->{repo}/.commit", 'validation failure retains the helper' );
     is(
         read_file("$self->{repo}/one.txt"),
         "one changed after generation\n",
@@ -475,7 +475,7 @@ sub replaced_running_helper_is_preserved {
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
-        read_file("$self->{repo}/commit"),
+        read_file("$self->{repo}/.commit"),
         "#!/bin/sh\nprintf 'replacement\\n'\n",
         'running helper preserves an atomic replacement'
     );
@@ -492,7 +492,7 @@ sub mode_only_change_commits_once {
     is( $result->{returncode}, 0, $result->{stderr} );
     like( git( $self, 'ls-tree', 'HEAD', 'one.txt' ),
         qr/^100755 /, 'mode-only patch changes the executable bit' );
-    copy_preserve( "$self->{temporary}/trashed-commit", "$self->{repo}/commit" );
+    copy_preserve( "$self->{temporary}/trashed-commit", "$self->{repo}/.commit" );
     $result = run_commit($self);
     is( $result->{returncode}, 0, 'mode-only rerun succeeds' );
     is( git( $self, 'rev-list', '--count', "$self->{base}..HEAD" ),
@@ -552,7 +552,7 @@ PERL
         "Change nearby context\none.txt: Apply first change\none.txt: Apply second change",
         'overlapping commits survive interruption'
     );
-    ok( -x "$self->{repo}/commit", 'interruption preserves the helper' );
+    ok( -x "$self->{repo}/.commit", 'interruption preserves the helper' );
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
@@ -560,7 +560,7 @@ PERL
 "Change nearby context\none.txt: Apply first change\none.txt: Apply second change\ntwo.txt: Update two",
         'journal recovers the completed overlapping group and commits only the remainder'
     );
-    ok( !-e "$self->{repo}/commit", 'recovered sequence trashes the helper' );
+    ok( !-e "$self->{repo}/.commit", 'recovered sequence trashes the helper' );
 }
 
 sub invalid_later_group_preserves_existing_state {
@@ -574,7 +574,7 @@ sub invalid_later_group_preserves_existing_state {
     write_file( "$self->{repo}/one.txt",       "one prepared\n" );
     write_file( "$self->{repo}/unrelated.txt", "unrelated staged\n" );
     git( $self, 'add', 'unrelated.txt' );
-    write_file( "$self->{repo}/commit", "existing helper\n" );
+    write_file( "$self->{repo}/.commit", "existing helper\n" );
     my $staged   = git( $self, 'diff', '--cached', '--binary' );
     my $unstaged = git( $self, 'diff', '--binary' );
     my $result   = generate(
@@ -586,7 +586,7 @@ sub invalid_later_group_preserves_existing_state {
     );
     isnt( $result->{returncode}, 0, 'invalid later group rejects the plan' );
     is(
-        read_file("$self->{repo}/commit"),
+        read_file("$self->{repo}/.commit"),
         "existing helper\n",
         'validation failure preserves existing output'
     );
@@ -611,8 +611,8 @@ sub custom_output_is_standalone_and_wraps_messages {
         '--output', 'review helper' );
     is( $result->{returncode}, 0, $result->{stderr} );
     my $output = "$self->{repo}/review helper";
-    ok( -x $output,                 'custom output path with spaces is executable' );
-    ok( !-e "$self->{repo}/commit", 'custom output leaves the default path untouched' );
+    ok( -x $output,                  'custom output path with spaces is executable' );
+    ok( !-e "$self->{repo}/.commit", 'custom output leaves the default path untouched' );
     remove_tree($installation);
     $result = run_command( [$output], { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
     is( $result->{returncode}, 0, $result->{stderr} );
@@ -684,7 +684,7 @@ sub conflicting_staged_content_preserves_index {
         'rejection leaves index bytes unchanged' );
     is( git( $self, 'rev-parse', 'HEAD' ),  $self->{base}, 'rejection leaves HEAD unchanged' );
     is( read_file("$self->{repo}/one.txt"), "one final\n", 'rejection preserves intended worktree content' );
-    ok( -x "$self->{repo}/commit", 'rejection retains the helper for review' );
+    ok( -x "$self->{repo}/.commit", 'rejection retains the helper for review' );
 }
 
 sub output_outside_repository_is_rejected {
@@ -701,7 +701,7 @@ sub output_outside_repository_is_rejected {
 sub concurrent_review_exits_immediately {
     my ($self) = @_;
     prepare_one($self);
-    my $path      = "$self->{repo}/commit";
+    my $path      = "$self->{repo}/.commit";
     my $lock_path = '/tmp/aqsnow-commit-' . sha256_hex( absolute_path($path) ) . '.lock';
     open my $lock, '>>', $lock_path or die $!;
     flock( $lock, LOCK_EX ) or die $!;
@@ -722,7 +722,7 @@ sub generator_uses_the_runtime_lock {
     my $selected = [ groups()->[0] ];
     my $result   = generate( $self, $selected );
     is( $result->{returncode}, 0, $result->{stderr} );
-    my $path   = "$self->{repo}/commit";
+    my $path   = "$self->{repo}/.commit";
     my $before = read_file($path);
     $selected->[0]{message} = 'one.txt: Revise the suggested message';
     write_file( "$self->{temporary}/plan.json", encode_json( { groups => $selected } ) );
@@ -762,7 +762,7 @@ PERL
         'concurrent committed content survives'
     );
     is( read_file("$self->{repo}/one.txt"), "one prepared\n", 'prepared worktree content is retained' );
-    ok( -x "$self->{repo}/commit", 'contention retains the commit helper' );
+    ok( -x "$self->{repo}/.commit", 'contention retains the commit helper' );
 }
 
 sub concurrent_commit_before_git_starts_is_retained {
@@ -785,7 +785,7 @@ PERL
     );
     is( git( $self, 'show', 'HEAD:one.txt' ),
         'one original', 'prepared commit is not published after contention' );
-    ok( -x "$self->{repo}/commit", 'contention leaves the helper available for review' );
+    ok( -x "$self->{repo}/.commit", 'contention leaves the helper available for review' );
 }
 
 sub concurrent_commit_at_publication_is_retained {
@@ -927,7 +927,7 @@ sub generator_head_change_between_groups_is_rejected {
     my ($self) = @_;
     write_file( "$self->{repo}/one.txt", "one prepared\n" );
     write_file( "$self->{repo}/two.txt", "two prepared\n" );
-    write_file( "$self->{repo}/commit",  "existing output\n" );
+    write_file( "$self->{repo}/.commit", "existing output\n" );
     git_action( $self, 'snapshot', <<'PERL' );
 write_file("$ENV{TEST_REPO}/two.txt", "concurrent base\n");
 git('commit', '--quiet', '--only', '-m', 'Concurrent base', '--', 'two.txt');
@@ -936,7 +936,7 @@ PERL
     my $result = generate( $self, groups() );
     isnt( $result->{returncode}, 0, 'generator rejects HEAD changes between group captures' );
     concurrent_index_preserved($self);
-    is( read_file("$self->{repo}/commit"), "existing output\n", 'generation keeps the previous output' );
+    is( read_file("$self->{repo}/.commit"), "existing output\n", 'generation keeps the previous output' );
     is(
         git( $self, 'rev-parse', 'HEAD' ),
         read_file("$self->{temporary}/concurrent-head"),
@@ -958,15 +958,15 @@ sub generator_concurrent_output_changes_are_preserved {
     my ($self) = @_;
     write_file( "$self->{repo}/one.txt", "one prepared\n" );
     for my $operation (qw(replace remove)) {
-        write_file( "$self->{repo}/commit", "existing output\n" );
+        write_file( "$self->{repo}/.commit", "existing output\n" );
         unlink "$self->{temporary}/git-action-ran";
         $self->{env}{TEST_OUTPUT_OPERATION} = $operation;
         git_action( $self, 'snapshot', <<'PERL' );
 if ($ENV{TEST_OUTPUT_OPERATION} eq 'replace') {
     write_file("$ENV{TEST_REPO}/replacement", "concurrent output\n");
-    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/commit" or die $!;
+    rename "$ENV{TEST_REPO}/replacement", "$ENV{TEST_REPO}/.commit" or die $!;
 } else {
-    unlink "$ENV{TEST_REPO}/commit" or die $!;
+    unlink "$ENV{TEST_REPO}/.commit" or die $!;
 }
 PERL
         my $result = generate( $self, [ groups()->[0] ] );
@@ -974,13 +974,13 @@ PERL
         concurrent_index_preserved($self);
         if ( $operation eq 'replace' ) {
             is(
-                read_file("$self->{repo}/commit"),
+                read_file("$self->{repo}/.commit"),
                 "concurrent output\n",
                 'concurrent replacement is preserved'
             );
         }
         else {
-            ok( !-e "$self->{repo}/commit", 'concurrently removed output is not recreated' );
+            ok( !-e "$self->{repo}/.commit", 'concurrently removed output is not recreated' );
         }
         is( git( $self, 'rev-parse', 'HEAD' ),
             $self->{base}, 'output contention creates no repository commit' );
@@ -990,7 +990,7 @@ PERL
 sub generator_selected_content_change_is_rejected {
     my ($self) = @_;
     write_file( "$self->{repo}/one.txt", "one prepared\n" );
-    write_file( "$self->{repo}/commit",  "existing output\n" );
+    write_file( "$self->{repo}/.commit", "existing output\n" );
     git_action( $self, 'snapshot', <<'PERL' );
 write_file("$ENV{TEST_REPO}/one.txt", "changed during capture\n");
 PERL
@@ -998,7 +998,7 @@ PERL
     isnt( $result->{returncode}, 0, 'generator rejects selected content changed during capture' );
     concurrent_index_preserved($self);
     is(
-        read_file("$self->{repo}/commit"),
+        read_file("$self->{repo}/.commit"),
         "existing output\n",
         'stale capture does not replace existing output'
     );
@@ -1036,7 +1036,7 @@ CommitScript::generate(plan_file => $plan, path => $output);
 PERL
     $self->{env}{TEST_COMMIT_LIB} = "$root/codex/lib";
     for my $existing ( 0, 1 ) {
-        my $output = "$self->{repo}/commit";
+        my $output = "$self->{repo}/.commit";
         unlink $output;
         write_file( $output, "original output\n" ) if $existing;
         my $result = run_command(
@@ -1063,9 +1063,9 @@ sub replacement_created_at_trash_is_preserved {
     $self->{env}{TEST_TRASH_REPLACE} = 1;
     my $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
-    ok( -f "$self->{repo}/commit", 'replacement created at cleanup remains at the original path' );
+    ok( -f "$self->{repo}/.commit", 'replacement created at cleanup remains at the original path' );
     is(
-        read_file("$self->{repo}/commit"),
+        read_file("$self->{repo}/.commit"),
         "late replacement\n",
         'cleanup never trashes a concurrently replaced helper'
     );

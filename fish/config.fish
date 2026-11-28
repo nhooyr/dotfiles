@@ -399,8 +399,8 @@ abbrali grssw git restore -SW
 abbrali gcln git clean -ndX
 abbrali gclx git clean -fdX
 
-abbrali .c 'gcd && ./commit'
-abbrali .co 'gcd && ./commit'
+abbrali .c 'gcd && ./.commit'
+abbrali .co 'gcd && ./.commit'
 abbrali .fmt 'gcd && ./ci/fmt.sh'
 abbrali .lint 'gcd && ./ci/lint.sh'
 abbrali .test 'gcd && ./ci/test.sh'
@@ -482,7 +482,7 @@ function fish_postexec --on-event fish_postexec --argument-names cmdline
     if test "$command[1]" = git; and test "$command[2]" = commit
         set command gcm $command[3..]
     end
-    contains -- "$command[1]" git_commit gcm gacm gcmf gcma gacma ./commit; or return 0
+    contains -- "$command[1]" git_commit gcm gacm gcmf gcma gacma ./.commit; or return 0
     if contains -- "$command[1]" gcma gacma; or contains -- --amend $command[2..]
         set -a push gpf
     else
