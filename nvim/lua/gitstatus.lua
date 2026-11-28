@@ -22,7 +22,7 @@ end
 local function find_root(directory, done)
 	uv.fs_stat(vim.fs.joinpath(directory, '.git'), vim.schedule_wrap(function(_, stat)
 		if stat and (stat.type == 'directory' or stat.type == 'file') then
-			done(directory)
+			done(directory, stat)
 			return
 		end
 		local parent = vim.fs.dirname(directory)
@@ -46,7 +46,7 @@ local function refresh()
 	if loading and loading.directory == directory then return end
 	local request = { directory = directory }
 	loading = request
-	find_root(directory, function(root)
+	find_root(directory, function(root, git_stat)
 		if not active or loading ~= request then return end
 		directories[directory] = root or false
 		if not root then loading = nil display('') return end
@@ -57,7 +57,7 @@ local function refresh()
 			pending[directory] = nil
 		end
 		display(cached.prompt)
-		gitprompt.read_cache(root, cached, function(text, stat)
+		gitprompt.read_cache(root, git_stat, cached, function(text, stat)
 			if not active or loading ~= request then return end
 			loading = nil
 			if text and text ~= '' and not cached.live then cached.prompt, cached.disk = text, stat end

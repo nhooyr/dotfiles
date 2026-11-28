@@ -34,13 +34,14 @@ function git_prompt_restore
     if test "$previous_directory" = "$PWD"; and test "$previous_root" = "$__git_root"
         return
     end
-    if test -z "$__git_root"
+    set -l git_directory "$(git_prompt_directory "$__git_root")"
+    if test -z "$git_directory"
         set -g __git_prompt ''
         return
     end
     set -l cached
-    if test -r "$__git_root/.fish_git_prompt"
-        set cached "$(string collect < "$__git_root/.fish_git_prompt")"
+    if test -r "$git_directory/fish_prompt"
+        set cached "$(string collect < "$git_directory/fish_prompt")"
     end
     if test -n "$cached"
         set -g __git_prompt "$cached"
@@ -50,14 +51,6 @@ function git_prompt_restore
         return
     end
     # Reading HEAD avoids running Git before the first prompt, including in linked worktrees.
-    set -l git_directory "$__git_root/.git"
-    if test -f "$git_directory"
-        read git_directory <"$git_directory"
-        set git_directory "$(string replace -r '^gitdir: ' '' -- "$git_directory")"
-        if not string match -q '/*' -- "$git_directory"
-            set git_directory "$__git_root/$git_directory"
-        end
-    end
     set -l head
     if test -r "$git_directory/HEAD"
         read head <"$git_directory/HEAD"

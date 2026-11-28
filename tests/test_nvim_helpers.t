@@ -1473,7 +1473,7 @@ sub gitstatus_event_queue {
         make_path("$directory/.git");
         write_file( "$directory/file.txt", "content\n" );
     }
-    write_file( "$repo/.fish_git_prompt", 'old cached prompt' );
+    write_file( "$repo/.git/fish_prompt", 'old cached prompt' );
     make_path("$repo-other/nested");
     write_file( "$repo-other/nested/file.txt", "content\n" );
     $self->{env}{TEST_STATUS_REPO}  = $repo;
@@ -1517,7 +1517,7 @@ local function finish(index, result)
     wait_for(function() return done end, 'process completion is handled')
 end
 local function disk_prompt(directory)
-    local path = directory .. '/.fish_git_prompt'
+    local path = directory .. '/.git/fish_prompt'
     return vim.fn.filereadable(path) == 1 and table.concat(vim.fn.readfile(path, 'b'), '\n') or nil
 end
 local function advance(time)
@@ -1538,7 +1538,7 @@ eq(calls[1].env.TERM, nil, 'status inherits terminal capabilities for Fish color
 local colored = '\27[32m (main)\27[0m'
 finish(1, { code = 0, stdout = colored .. '\n' })
 eq(disk_prompt(vim.env.TEST_STATUS_REPO), colored, 'live status preserves colors without a trailing newline')
-local cache_inode = vim.uv.fs_stat(vim.env.TEST_STATUS_REPO .. '/.fish_git_prompt').ino
+local cache_inode = vim.uv.fs_stat(vim.env.TEST_STATUS_REPO .. '/.git/fish_prompt').ino
 eq(timer_count(), 0, 'completion alone does not queue another refresh')
 
 now = 100
@@ -1551,7 +1551,7 @@ eq(#calls, 1, 'the queued refresh waits for the full interval')
 advance(2000)
 wait_for(function() return #calls == 2 end, 'one trailing refresh handles the burst')
 finish(2, { code = 0, stdout = colored })
-eq(vim.uv.fs_stat(vim.env.TEST_STATUS_REPO .. '/.fish_git_prompt').ino, cache_inode,
+eq(vim.uv.fs_stat(vim.env.TEST_STATUS_REPO .. '/.git/fish_prompt').ino, cache_inode,
     'unchanged status does not replace the cache file')
 eq(timer_count(), 0, 'the burst leaves no recurring timer')
 advance(9000)
@@ -1588,7 +1588,7 @@ vim.cmd('edit ' .. vim.fn.fnameescape(vim.env.TEST_STATUS_OTHER .. '/nested/file
 
 now = 14100
 vim.fn.mkdir(vim.env.TEST_STATUS_OTHER .. '/nested/.git')
-vim.fn.writefile({ 'previous nested status' }, vim.env.TEST_STATUS_OTHER .. '/nested/.fish_git_prompt', 'b')
+vim.fn.writefile({ 'previous nested status' }, vim.env.TEST_STATUS_OTHER .. '/nested/.git/fish_prompt', 'b')
 event('ShellCmdPost')
 wait_for(function() return timer_count() == 1 end, 'repository changes queue a refresh')
 advance(16000)
