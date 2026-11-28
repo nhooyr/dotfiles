@@ -241,13 +241,12 @@ abbrali md mkdir -p
 abbrali mcdt 'cd -- "$(mktemp -d)"'
 type -q _cd; or functions -c cd _cd
 function cd --description 'Change directory'
-    set -l paths $argv
-    test "$argv[1]" = --; and set -e paths[1]
-    if test "$(count $paths)" -eq 1 &&
+    test "$argv[1]" = --; and set -e argv[1]
+    if test "$(count $argv)" -eq 1 &&
             not contains -- "$argv[1]" - -h --help &&
-            not test -d "$paths[1]" &&
-            test -e "$paths[1]"
-        CDPATH=. _cd -- "$(path dirname -- "$paths[1]")"
+            not test -d "$argv[1]" &&
+            test -e "$argv[1]"
+        CDPATH=. _cd -- "$(path dirname -- "$argv[1]")"
         return
     end
     _cd $argv
