@@ -8,7 +8,7 @@ case "${1-}" in
 	;;
 esac
 
-if ! sed --version </dev/null >/dev/null 2>&1; then
+if ! sed --version >/dev/null 2>&1; then
 	set -- '' "$@"
 fi
 exec sed -i "$@"
