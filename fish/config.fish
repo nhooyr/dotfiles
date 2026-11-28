@@ -162,8 +162,8 @@ abbrali to touch
 
 abbrali sshak ssh-add --apple-load-keychain
 set -q TMPDIR; or set -gx TMPDIR /tmp
-if not test -f "$TMPDIR/__aqsnow_ssh_keychain_loaded"
-    sshak -q; and touch "$TMPDIR/__aqsnow_ssh_keychain_loaded"
+if not test -f "$TMPDIR/__fish_ssh_keychain_loaded"
+    sshak -q; and touch "$TMPDIR/__fish_ssh_keychain_loaded"
 end
 abbrali sshq ssh -O exit
 abbrali sshu ssh -oControlPath=none
