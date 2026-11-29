@@ -395,7 +395,7 @@ sub unrelated_new_commit_does_not_pin_head {
 }
 
 sub partially_committed_group_commits_only_the_remainder {
-    my ($self) = @_;
+    my ( $self, $next_line ) = @_;
     my @original = map { "line $_\n" } 1 .. 30;
     write_file( "$self->{repo}/one.txt", join '', @original );
     git( $self, 'add', 'one.txt' );
@@ -403,7 +403,7 @@ sub partially_committed_group_commits_only_the_remainder {
     my @partial = @original;
     $partial[2] = "already committed line\n";
     my @prepared = @partial;
-    $prepared[5] = "remaining line\n";
+    $prepared[ $next_line // 5 ] = "remaining line\n";
     write_file( "$self->{repo}/one.txt", join '', @prepared );
     write_file( "$self->{repo}/two.txt", "two prepared\n" );
     my $result = generate( $self, [ { %{ groups()->[0] }, files => [qw(one.txt two.txt)] } ] );
@@ -1252,6 +1252,8 @@ run_cases(
         unrelated_new_commit_does_not_pin_head               => \&unrelated_new_commit_does_not_pin_head,
         partially_committed_group_commits_only_the_remainder =>
           \&partially_committed_group_commits_only_the_remainder,
+        adjacent_committed_lines_merge_with_the_remainder =>
+          sub { partially_committed_group_commits_only_the_remainder( $_[0], 3 ) },
         conflicting_later_group_stops_before_review    => \&conflicting_later_group_stops_before_review,
         same_file_staged_and_unstaged_changes_survive  => \&same_file_staged_and_unstaged_changes_survive,
         changed_prepared_content_stops_without_staging => \&changed_prepared_content_stops_without_staging,
