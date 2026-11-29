@@ -76,7 +76,9 @@ sub substitution {
       $body =~ /\A((?:$brackets|$field_char)*)\Q$delimiter\E((?:$field_char)*)\Q$delimiter\E([giI]*)\z/;
     die "sedp: invalid substitution $script\n" unless defined $pattern;
     $pattern =~ s{\\(.)}{$1 eq $delimiter ? $delimiter : "\\$1"}gse;
-    my $ignore_case = $flags =~ /i/i || $pattern !~ /\p{Uppercase}/;
+
+    # Ripgrep's PCRE2 smart case skips backslash-escaped characters.
+    my $ignore_case = $flags =~ /i/i || ( $pattern =~ s/\\.//gsr ) !~ /\p{Uppercase}/;
     my $regex       = $ignore_case ? qr/(?:$pattern)/i : qr/(?:$pattern)/;
     return [ $regex, $replacement, index( $flags, 'g' ) >= 0 ];
 }

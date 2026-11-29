@@ -467,11 +467,11 @@ sub test_rgrp_passes_only_matching_paths {
     write_file( "$directory/ignored.txt",   "error 5\n" );
     write_file( "$directory/tracked.txt",   "ERROR 17\n" );
     write_file( "$directory/untracked.txt", "error 23\n" );
-    write_file( "$directory/.hidden.txt",   "error 34\n" );
+    write_file( "$directory/.hidden.txt",   "ERROR 34\n" );
     write_file( "$directory/unmatched.txt", "unchanged\n" );
     run_command( [ $GIT, 'add', '--', 'tracked.txt' ], $options );
 
-    my $pattern = '(?<=error)\s+(\d+)';
+    my $pattern = '(?<=error)\D+(\d+)';
     my $command = 'function xargs; tee "$TEST_MATCHED_PATHS" | command xargs $argv; end' . "\nrgrp";
     fish( $self, $command, [ $pattern, ' [\1]', '.', 'untracked.txt' ], undef );
     is_deeply(
@@ -481,8 +481,9 @@ sub test_rgrp_passes_only_matching_paths {
     );
     is( read_file("$directory/untracked.txt"),
         "error [23]\n", 'rgrp searches untracked files using Perl syntax' );
-    is( read_file("$directory/.hidden.txt"), "error [34]\n", 'rgrp inherits rg search options' );
-    is( read_file("$directory/tracked.txt"), "ERROR 17\n",   'rgrp respects .ignore for tracked files' );
+    is( read_file("$directory/.hidden.txt"),
+        "ERROR [34]\n", 'rgrp applies PCRE2 smart case to hidden matches' );
+    is( read_file("$directory/tracked.txt"), "ERROR 17\n", 'rgrp respects .ignore for tracked files' );
     ok( !-e "$directory/untracked.txt.bak", 'rgrp edits without a backup' );
     is( read_file("$directory/ignored.txt"), "error 5\n", 'rgrp respects Git ignore rules' );
 }
