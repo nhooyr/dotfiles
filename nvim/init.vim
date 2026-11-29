@@ -253,15 +253,14 @@ xnoremap <M-d> "+d
 nnoremap <Leader>d <Cmd>execute '.,.+'.(v:count1-1).'t.'<CR>
 
 set completeopt=menuone,noselect,popup
-set complete+=U,kspell,i,d,f,o
+set complete+=U,kspell,i,d,Fv:lua.require'relcxcf'.complete,o
 set complete^=Fv:lua.require'snippets'.complete
 set pumheight=8
 
 inoremap <C-n> <Cmd>set spell<CR><C-n>
 inoremap <C-p> <Cmd>set spell<CR><C-p>
-inoremap <expr> <C-Space> pumvisible() ? '<C-n>' :
-	   \ strpart(getline('.'), 0, col('.') - 1) =~# '\f*/\f*$'
-	   \ ? '<C-x><C-f>' : '<Cmd>set spell<CR><C-n>'
+inoremap <C-x><C-f> <Cmd>lua require('relcxcf').start()<CR>
+inoremap <C-Space> <Cmd>lua require('relcxcf').space()<CR>
 if !exists('g:loaded_copilot')
 	inoremap <expr> <Tab> pumvisible() ? '<C-n>' : '<Tab>'
 endif
