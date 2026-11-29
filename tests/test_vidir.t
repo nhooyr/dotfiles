@@ -24,6 +24,7 @@ sub setup {
     symlink 'absent', "$self->{directory}/broken" or die $!;
     my $editor = "$root/editor bin/editor";
     symlink "$FindBin::Bin/../bin/editor", "$root/bin/editor" or die $!;
+    symlink "$FindBin::Bin/../bin/visual", "$root/bin/visual" or die $!;
     write_file( $editor, '#!' . perl_executable() . "\n" . <<'PERL' );
 use strict;
 use warnings;
