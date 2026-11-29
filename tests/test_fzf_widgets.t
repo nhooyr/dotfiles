@@ -86,6 +86,8 @@ function fzf
     switch "$TEST_SELECTION"
         case empty
             return 0
+        case no_match
+            return 1
         case invalid_options
             printf 'unknown option: --bad-option\n' >&2
             return 2
@@ -154,7 +156,7 @@ sub wrapper_changes_mode_only_after_selection {
       )
     {
         for my $mode (qw(default insert)) {
-            for my $selection (qw(cancelled empty selected)) {
+            for my $selection (qw(cancelled no_match empty selected)) {
                 my $selected = $selection eq 'selected';
                 is(
                     pick( $self, $widget, $selection, $mode, 1 ),
