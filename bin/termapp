@@ -52,7 +52,6 @@ on run argv
     set shellCommand to item 1 of argv
     set readinessCheck to item 2 of argv
     tell application "/System/Applications/Utilities/Terminal.app"
-        # launch
         set newTab to do script ""
         activate
         if shellCommand is not "" then
