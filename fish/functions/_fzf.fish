@@ -66,7 +66,7 @@ function _fzf_exec
     switch "$code"
         case 0
             test -z "$diagnostic"; or printf '%s' "$diagnostic" >&2
-        case 130
+        case 1 130
         case '*'
             set -l message "$(string collect -- "$diagnostic")"
             test -n "$message"; or set message "exited with status $code"
