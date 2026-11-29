@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: nlogin' 'Generate an email alias and a password, then copy both to the clipboard.'
+	exit 0
+	;;
+esac
+
 email="$(PBC_SKIP=1 nemail)"
 pass="$(PBC_SKIP=1 npass)"
 printf '%s\n%s\n' "$email" "$pass" | pbc

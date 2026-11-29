@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: totp [SECRET]' 'Copy a one-time code. With no argument, use the secret on the clipboard.'
+	exit 0
+	;;
+esac
+
 secret="${*:-$(pbpaste)}"
 
 case "$secret" in

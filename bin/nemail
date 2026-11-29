@@ -1,5 +1,12 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: nemail' 'Generate an email alias and copy it to the clipboard.'
+	exit 0
+	;;
+esac
+
 id="$(PBC_SKIP=1 nid)"
 printf 'adam+%s@qsnow.ca\n' "$id" | pbc

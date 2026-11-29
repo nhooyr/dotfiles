@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: nid' 'Generate an eight-character identifier and copy it to the clipboard.'
+	exit 0
+	;;
+esac
+
 id="$(LC_ALL=C tr -dc 'a-z0-9' </dev/urandom | head -c8)"
 if [ "${#id}" -ne 8 ]; then
 	printf '%s: unable to generate enough random characters\n' "${0##*/}" >&2
