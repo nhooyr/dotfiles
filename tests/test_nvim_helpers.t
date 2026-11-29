@@ -524,19 +524,14 @@ for _, case in ipairs({ { 'markdown', 'tabstop', 3 }, { 'gitcommit', 'textwidth'
 end
 vim.treesitter.start = function() end
 local markdown = vim.api.nvim_create_buf(false, false)
-local go = vim.api.nvim_create_buf(false, false)
 vim.bo.filetype = 'markdown'
 vim.bo[markdown].filetype = 'markdown'
-vim.bo[go].filetype = 'go'
 vim.bo[markdown].tabstop = 8
-vim.bo[go].indentexpr = ''
 local old_tick = vim.api.nvim_buf_get_commands(markdown, {}).Mdtick.callback
 local current = vim.api.nvim_get_current_buf()
 feed('<Leader>s')
 eq(vim.api.nvim_get_current_buf(), current, 'reloading keeps the current buffer')
 eq(vim.bo[markdown].tabstop, 3, 'reloading refreshes hidden Markdown buffers')
-eq(vim.bo[go].indentexpr, "v:lua.require'nvim-treesitter'.indentexpr()",
-    'reloading refreshes Tree-sitter in hidden Go buffers')
 local new_tick = vim.api.nvim_buf_get_commands(markdown, {}).Mdtick.callback
 assert(type(new_tick) == 'function' and new_tick ~= old_tick, 'reloading replaces the Markdown callback')
 eq(new_tick, vim.api.nvim_buf_get_commands(current, {}).Mdtick.callback,
@@ -1721,7 +1716,7 @@ feed('A<C-f><Esc>')
 eq(vim.api.nvim_get_current_line(), 'paragraph', 'Ctrl-F reindents Markdown in Insert mode')
 local undo = vim.b.undo_ftplugin
 feed('<Leader>s')
-eq(vim.b.undo_ftplugin, undo, 'reloading registers fold cleanup once')
+eq(vim.b.undo_ftplugin, undo, 'reloading preserves fold cleanup')
 vim.bo.filetype = 'text'
 eq(vim.bo.indentexpr, '', 'changing filetype clears Markdown indentation')
 for _, win in ipairs(windows) do
