@@ -29,6 +29,7 @@ sub setup {
 use strict;
 use warnings;
 use JSON::PP;
+die "editor needs a terminal on stdin\n" if $ENV{TEST_VIDIR_TTY_INPUT} && !-t STDIN;
 open my $clipboard, '<', "$ENV{TEST_VIDIR_ROOT}/clipboard" or die $!;
 open my $saved, '>', "$ENV{TEST_VIDIR_ROOT}/clipboard-at-editor" or die $!;
 print {$saved} do { local $/; <$clipboard> };
@@ -101,18 +102,23 @@ LUA
 
 sub invoke {
     my ( $self, @args ) = @_;
-    my $root   = $self->{root};
+    my $root  = $self->{root};
+    my $shell = <<'SH';
+if [ -n "${TEST_VIDIR_TTY_INPUT-}" ]; then
+    printf '%s\n' "$TEST_VIDIR_TTY_INPUT" | "$@" >"$TEST_VIDIR_OUT" 2>"$TEST_VIDIR_ERR"
+else
+    exec "$@" >"$TEST_VIDIR_OUT" 2>"$TEST_VIDIR_ERR"
+fi
+SH
     my $result = run_command(
         [ 'nvim', '--headless', '-u', 'NONE', '-i', 'NONE', '-l', "$root/terminal.lua" ],
         {
             cwd => $self->{directory},
             env => {
                 %{ $self->{env} },
-                TEST_VIDIR_COMMAND => encode_json(
-                    [ 'sh', '-c', 'exec "$@" >"$TEST_VIDIR_OUT" 2>"$TEST_VIDIR_ERR"', 'sh', $program, @args ]
-                ),
-                TEST_VIDIR_OUT => "$root/stdout",
-                TEST_VIDIR_ERR => "$root/stderr",
+                TEST_VIDIR_COMMAND => encode_json( [ 'sh', '-c', $shell, 'sh', $program, @args ] ),
+                TEST_VIDIR_OUT     => "$root/stdout",
+                TEST_VIDIR_ERR     => "$root/stderr",
             },
         }
     );
@@ -299,6 +305,14 @@ sub piped_paths_do_not_scan_or_filter {
         qr/cannot combine DIR with piped paths/,
         'conflicting directory input is explained'
     );
+}
+
+sub piped_paths_keep_editor_terminal {
+    my ($self) = @_;
+    $self->{env}{TEST_VIDIR_TTY_INPUT} = 'original';
+    my $result = invoke($self);
+    is( $result->{returncode}, 0,  'a terminal editor can open a script made from piped paths' );
+    is( $result->{stderr},     '', 'the editor receives a terminal on stdin' );
 }
 
 sub ordering_matches_ls {
@@ -602,6 +616,7 @@ run_cases(
         directory_markers_keep_move_commands_usable  => \&directory_markers_keep_move_commands_usable,
         piped_paths_preserve_selection_and_order     => \&piped_paths_preserve_selection_and_order,
         piped_paths_do_not_scan_or_filter            => \&piped_paths_do_not_scan_or_filter,
+        piped_paths_keep_editor_terminal             => \&piped_paths_keep_editor_terminal,
         git_ignore_and_override                      => \&git_ignore_and_override,
         persistent_ignore_batches_preserve_rules     => \&persistent_ignore_batches_preserve_rules,
         invalid_ignore_replies_stop_before_editor    => \&invalid_ignore_replies_stop_before_editor,
