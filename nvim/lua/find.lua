@@ -42,11 +42,12 @@ local function run(pattern, mode)
 		if vim.fn.mode(1):match('^nt?$') then
 			vim.cmd.copen()
 		else
+			local id = vim.fn.getqflist({ id = 0 }).id
 			state.show = vim.api.nvim_create_autocmd('SafeState', {
 				callback = function()
 					if not vim.fn.mode(1):match('^nt?$') then return end
 					state.show = nil
-					vim.cmd.copen()
+					if vim.fn.getqflist({ id = 0 }).id == id then vim.cmd.copen() end
 					return true
 				end,
 			})
