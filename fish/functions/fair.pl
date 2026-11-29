@@ -69,12 +69,13 @@ sub main {
         print STDERR "fair: --date1 and --date2 must be provided together\n";
         return 1;
     }
+    my $script = $sort ? abs_path($0) : undef;
     unless ( chdir( $ENV{fair} // '' ) ) {
         print STDERR "fair: cannot enter repository: $!\n";
         return 1;
     }
     if ($sort) {
-        sort_history();
+        sort_history($script);
         return 0;
     }
     my @dates =
@@ -145,6 +146,7 @@ sub git_run {
 }
 
 sub sort_history {
+    my ($script) = @_;
     git_output( 'symbolic-ref', '--quiet', 'HEAD' );
     my @commits;
     my $count = 0;
@@ -209,14 +211,11 @@ sub sort_history {
             print {$order} "pick $commit->{id} $commit->{subject}\n";
             next if $commit->{date} == $commit->{original_date};
             print {$order} 'exec ',
-              join( ' ',
-                map { shell_quote($_) } abs_path($0),
-                '--redate', "\@$commit->{date} $commit->{zone}" ),
+              join( ' ', map { shell_quote($_) } $script, '--redate', "\@$commit->{date} $commit->{zone}" ),
               "\n";
         }
         close $order or die "fair: cannot write rebase order: $!\n";
-        local $ENV{GIT_SEQUENCE_EDITOR} = join ' ', map { shell_quote($_) } abs_path($0), '--todo',
-          $order_path;
+        local $ENV{GIT_SEQUENCE_EDITOR} = join ' ', map { shell_quote($_) } $script, '--todo', $order_path;
         git_run(
             'rebase',          '--interactive',
             '--root',          '--keep-empty',
