@@ -287,8 +287,8 @@ command DiffOrig lua require('diff').orig()
 
 nnoremap <Leader>w <Cmd>%s/\s\+$//<CR>
 nnoremap <Leader>- <Cmd>b#<CR>
-nnoremap <Leader><Tab> <Cmd>lua require('diff').strip()<CR>
-xnoremap <Leader><Tab> :<C-u>lua require('diff').strip("'<,'>")<CR>
+nnoremap <Leader><Tab> <Cmd>execute v:lua.require'diff'.strip_command('%')<CR>
+xnoremap <Leader><Tab> :<C-u>execute v:lua.require'diff'.strip_command("'<,'>")<CR>
 nnoremap <M-w> /^\s\+
 nnoremap <M-n> <Cmd>lua require('notes').jump(false)<CR>
 nnoremap <M-p> <Cmd>lua require('notes').jump(true)<CR>

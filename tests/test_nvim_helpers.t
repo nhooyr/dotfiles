@@ -981,8 +981,15 @@ assert(package.loaded.diff ~= nil, 'the visual mapping loads the diff helper')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', '+three' },
     'the visual mapping only strips markers on selected lines')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unchanged' })
-local ok, err = pcall(require('diff').strip)
-assert(not ok and err:find('E486', 1, true), 'missing markers keep the normal no-match error')
+local message = [=[E486: Pattern not found: ^\s*[+-]]=]
+for _, keys in ipairs({ '<Leader><Tab>', 'V<Leader><Tab>' }) do
+    vim.v.errmsg = ''
+    vim.cmd('messages clear')
+    feed(keys)
+    eq(vim.v.errmsg, message, 'missing markers report the native substitution error')
+    eq(vim.api.nvim_exec2('messages', { output = true }).output, message,
+        'error output contains the native message alone')
+end
 eq(vim.api.nvim_get_current_line(), 'unchanged', 'a failed substitution leaves the text intact')
 
 local first = vim.api.nvim_get_current_buf()
