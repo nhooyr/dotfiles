@@ -1772,21 +1772,38 @@ sub dated_note_navigation {
     make_path("$notes/2026/01/03.md");
     run_script( $self, <<'LUA' );
 local note_root = vim.uv.fs_realpath(vim.env.notes)
+local today = os.date('%Y/%m/%d')
+local today_file = note_root .. '/' .. today .. '.md'
 local error_message
 vim.notify = function(message, level)
     eq(level, vim.log.levels.ERROR, 'note limits are reported as errors')
     error_message = message
 end
 local function expect(date)
-    eq(vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)), note_root .. '/' .. date .. '.md', 'current note')
+    local file = vim.api.nvim_buf_get_name(0)
+    eq(vim.uv.fs_realpath(file) or file, note_root .. '/' .. date .. '.md', 'current note')
 end
 
 eq(vim.fn.maparg('<M-p>', 'i'), '', 'the old Insert mapping is absent')
 eq(vim.fn.maparg('<M-p>', 'c'), '', 'the old command-line mapping is absent')
 feed('<M-n>')
 expect('2026/02/01')
+feed('2<M-n>')
+eq(error_message, 'No next note', 'the count cannot go past today')
+expect('2026/02/01')
 feed('<M-n>')
-eq(error_message, 'No next note', 'the latest note has no next note')
+expect(today)
+eq(vim.api.nvim_buf_get_lines(0, 0, -1, false),
+    { os.date('# %B %d, %Y'), os.date('* %A *'), '', '' }, 'today uses the note template')
+eq(vim.bo.filetype, 'markdown', 'the new note is Markdown')
+eq(vim.fn.line('.'), 4, 'the cursor starts below the heading')
+eq(vim.bo.modified, false, 'the template can be left without saving')
+eq(vim.uv.fs_stat(today_file), nil, 'today is still unsaved')
+error_message = nil
+feed('<M-n>')
+eq(error_message, 'No next note', 'today has no next note')
+expect(today)
+feed('<M-p>')
 expect('2026/02/01')
 feed('<M-p>')
 expect('2026/01/20')
@@ -1802,6 +1819,14 @@ expect('2026/02/01')
 vim.cmd.enew()
 feed('<M-p>')
 expect('2026/02/01')
+
+vim.env.notes = note_root .. '/first note'
+vim.cmd.enew()
+feed('<M-n>')
+eq(vim.api.nvim_buf_get_name(0), vim.env.notes .. '/' .. today .. '.md', 'the first note opens in memory')
+eq(vim.uv.fs_stat(vim.env.notes), nil, 'opening a first note does not create its directory')
+vim.cmd.write()
+eq(vim.uv.fs_stat(vim.api.nvim_buf_get_name(0)).type, 'file', 'saving a first note creates the file')
 LUA
 }
 
