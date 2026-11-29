@@ -24,8 +24,8 @@ local function orig()
 	]])
 end
 
-local function strip(range)
-	vim.cmd((range or '%') .. [[s/^\s*[+-]//]])
+local function strip_command(range)
+	return range .. [[s/^\s*[+-]//]]
 end
 
-return { setup = setup, orig = orig, strip = strip }
+return { setup = setup, orig = orig, strip_command = strip_command }
