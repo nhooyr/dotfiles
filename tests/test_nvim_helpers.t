@@ -337,12 +337,12 @@ local function check(expected, title)
     vim.b.vcs_prompt = ' (main *)'
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
-        local ruler = ('%-14s All'):format('1,1')
-        local right = ' (main *) ' .. ruler
-        eq(display, left .. (' '):rep(width - #left - #right) .. right,
-            'the directory and command stay left while Git status aligns right before the position')
+        local right = ' (main *) 1 '
+        eq(display, ' ' .. left .. (' '):rep(width - 1 - #left - #right) .. right,
+            'the statusline pads the title on the left and the line count on the right')
         local normal = vim.api.nvim_eval_statusline(vim.go.statusline, { maxwidth = width }).str
-        eq(display:sub(-#ruler), normal:sub(-#ruler), 'normal and quickfix rulers align identically')
+        eq(normal:sub(1, 1), ' ', 'the normal statusline has left padding')
+        eq(normal:match('%(main %*%)%s+(.+)$'), '1 ', 'the normal statusline ends with the padded line count')
     end
 end
 vim.cmd.cd(directory)
@@ -359,18 +359,18 @@ vim.fn.setloclist(0, {}, ' ', { title = 'Other list', items = { { filename = dir
 vim.cmd.lopen()
 eq(helper.title(), 'Other list', 'unrelated location lists do not inherit quickfix search context')
 eq(helper.directory(), nil, 'unrelated location lists have no search directory or generic label')
-local position = ('%-14s All'):format('1,1')
+local left, count = ' Other list', '1 '
 eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    'Other list' .. (' '):rep(80 - #'Other list' - #position) .. position,
-    'unrelated location lists show only their title and position')
+    left .. (' '):rep(80 - #left - #count) .. count,
+    'unrelated location lists show only their title and line count')
 local ruler, rulerformat = vim.go.ruler, vim.go.rulerformat
 vim.go.rulerformat = 'row=%l col=%c'
-position = 'row=1 col=1'
+local position = 'row=1 col=1 '
 eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    'Other list' .. (' '):rep(80 - #'Other list' - #position) .. position, 'quickfix honors a custom rulerformat')
+    left .. (' '):rep(80 - #left - #position) .. position, 'quickfix honors a custom rulerformat')
 vim.go.ruler = false
 eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    'Other list' .. (' '):rep(80 - #'Other list'), 'noruler hides the quickfix ruler')
+    left .. (' '):rep(80 - #left), 'noruler hides the quickfix ruler')
 vim.go.ruler, vim.go.rulerformat = ruler, rulerformat
 LUA
 }
@@ -383,7 +383,7 @@ local title = ':vgrep ' .. ('long-pattern-'):rep(12)
 local list = { title = title, context = { cwd = vim.env.HOME }, items = {
     { filename = vim.env.TEST_ORIGINAL, lnum = 1, text = 'match' },
 } }
-local ruler = ('%-14s All'):format('1,1')
+local right = ' (main *) 1 '
 for _, location in ipairs({ false, true }) do
     if location then
         vim.fn.setloclist(0, {}, ' ', list)
@@ -395,8 +395,8 @@ for _, location in ipairs({ false, true }) do
     vim.b.vcs_prompt = ' (main *)'
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
-        eq(display:sub(-#ruler), ruler, 'long list titles preserve the right-aligned ruler')
-        assert(display:find(' (main *) ', 1, true), 'long list titles preserve Git status')
+        eq(display:sub(1, 1), ' ', 'long list titles preserve the left padding')
+        eq(display:sub(-#right), right, 'long list titles preserve Git status and the line count')
     end
     if location then vim.cmd.lclose() else vim.cmd.cclose() end
 end
@@ -647,7 +647,7 @@ eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), {
     '$notes' .. name .. '|1| needle one', '$notes' .. name .. '|3| needle two',
 }, 'an aliased absolute filename appears in the location list')
 local statusline = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 200 }).str
-eq(statusline:sub(1, #first_title), first_title, 'the statusline starts with the actual regex and file')
+eq(statusline:sub(1, #first_title + 1), ' ' .. first_title, 'the statusline starts with the padded regex and file')
 feed('<Leader>l')
 eq(list().winid, 0, 'the toggle closes the list')
 vim.fn.setreg('/', 'other')
