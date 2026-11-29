@@ -1,7 +1,5 @@
 local languages = { 'go', 'markdown' }
 local group = vim.api.nvim_create_augroup('treesitter', { clear = true })
-local foldexpr = 'v:lua.vim.treesitter.foldexpr()'
-local reset_folds = 'setlocal foldmethod< foldexpr<'
 
 local function add_undo(buf, command)
 	local buffer = vim.b[buf]
@@ -13,24 +11,11 @@ end
 
 local function set_folds(win)
 	local options = vim.wo[win][0]
-	options.foldexpr = foldexpr
+	options.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 	options.foldmethod = 'expr'
-	local buf = vim.api.nvim_win_get_buf(win)
-	vim.b[buf].reset_treesitter_folds = nil
-	add_undo(buf, "let b:reset_treesitter_folds = v:true | for win in win_findbuf(bufnr()) | "
-		.. "call win_execute(win, '" .. reset_folds .. "') | endfor")
+	add_undo(vim.api.nvim_win_get_buf(win), "for win in win_findbuf(bufnr()) | "
+		.. "call win_execute(win, 'setlocal foldmethod< foldexpr<') | endfor")
 end
-
-vim.api.nvim_create_autocmd('BufWinEnter', {
-	group = group,
-	callback = function(event)
-		-- Each window can restore its own saved fold options.
-		if vim.wo.foldexpr == foldexpr and vim.wo.foldmethod == 'expr'
-			and vim.b[event.buf].reset_treesitter_folds then
-			vim.cmd(reset_folds)
-		end
-	end,
-})
 
 vim.api.nvim_create_autocmd('FileType', {
 	group = group,
