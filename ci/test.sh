@@ -21,4 +21,4 @@ fi
 
 nvim --headless -u NONE -n -i NONE -l ./nvim/lua/plugins.lua
 
-exec ./ci/test.pl "$@"
+exec ./ci/_test.pl "$@"

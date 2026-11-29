@@ -100,7 +100,7 @@ PERL_TIDY
 sub test_script_fixture {
     my $temporary = absolute_path( tempdir( 'ci-environment-XXXXXX', TMPDIR => 1, CLEANUP => 1 ) );
     make_path( "$temporary/ci", "$temporary/tests", "$temporary/bin", "$temporary/caller-home" );
-    copy_preserve( "$root/ci/$_",                "$temporary/ci/$_" ) for qw(test.sh test.pl);
+    copy_preserve( "$root/ci/$_",                "$temporary/ci/$_" ) for qw(test.sh _test.pl);
     copy_preserve( "$root/tests/TestHelpers.pm", "$temporary/tests/TestHelpers.pm" );
     write_file( "$temporary/bin/nvim",  "#!/bin/sh\nexit 0\n" );
     write_file( "$temporary/bin/cargo", '#!' . perl_executable() . "\n" . <<'PERL_CARGO' );
@@ -155,7 +155,7 @@ sub test_script_cleans_rust_and_perl_environments {
             $env->{CARGO_HOME}  = "$temporary/custom-cargo";
             $env->{RUSTUP_HOME} = "$temporary/custom-rustup";
         }
-        my @command = $direct ? ("$temporary/ci/test.pl") : ("$temporary/ci/test.sh");
+        my @command = $direct ? ("$temporary/ci/_test.pl") : ("$temporary/ci/test.sh");
         my $result  = run_command( \@command, { env => $env } );
         is( $result->{returncode}, 0, $result->{stderr} );
         my %phases =
@@ -209,7 +209,7 @@ sub explicit_selectors_skip_cargo {
     for my $direct ( 0, 1 ) {
         my ( $temporary, $env ) = test_script_fixture();
         write_file( "$temporary/fail-cargo", '' );
-        my @command = $direct ? ("$temporary/ci/test.pl") : ("$temporary/ci/test.sh");
+        my @command = $direct ? ("$temporary/ci/_test.pl") : ("$temporary/ci/test.sh");
         my $result  = run_command( [ @command, 'test_environment.selected' ], { env => $env } );
         is( $result->{returncode}, 0, $result->{stderr} );
         ok( !-e "$temporary/cargo.json",             'a targeted Perl test does not run Cargo' );
@@ -228,7 +228,7 @@ sub rust_selectors_run_only_matching_tests {
     {
         my ( $temporary, $env ) = test_script_fixture();
         my $result =
-          run_command( [ "$temporary/ci/test.pl", @{ $case->[0] } ], { env => $env } );
+          run_command( [ "$temporary/ci/_test.pl", @{ $case->[0] } ], { env => $env } );
         is( $result->{returncode}, 0, $result->{stderr} );
         my $listing = decode_json( read_file("$temporary/cargo-list.json") );
         is_deeply(
@@ -258,7 +258,7 @@ sub rust_selectors_run_only_matching_tests {
 sub unknown_selector_does_not_run_tests {
     my ( $temporary, $env ) = test_script_fixture();
     my $result =
-      run_command( [ "$temporary/ci/test.pl", 'missing_test' ], { env => $env } );
+      run_command( [ "$temporary/ci/_test.pl", 'missing_test' ], { env => $env } );
     isnt( $result->{returncode}, 0, 'an unknown selector fails' );
     like( $result->{stderr}, qr/Unknown test selector: missing_test/, 'reports the unknown selector' );
     ok( -e "$temporary/cargo-list.json",       'checks Rust names before rejecting the selector' );

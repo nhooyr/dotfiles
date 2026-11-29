@@ -13,14 +13,14 @@ sub stops_active_tests {
     my ( $signal, $code, $nested, $stubborn, $fork_gap ) = @_;
     my $temporary = tempdir( 'ci-signal-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     make_path( "$temporary/ci", "$temporary/tests" );
-    copy_preserve( "$root/ci/test.pl",           "$temporary/ci/test.pl" );
+    copy_preserve( "$root/ci/_test.pl",          "$temporary/ci/_test.pl" );
     copy_preserve( "$root/tests/TestHelpers.pm", "$temporary/tests/TestHelpers.pm" );
     if ($fork_gap) {
-        my $runner = read_file("$temporary/ci/test.pl");
+        my $runner = read_file("$temporary/ci/_test.pl");
         $runner =~ s{(        \$active\{\$pid\} = \$log;)}{
         sleep .01 until -e "\$FindBin::Bin/../release";
 $1} or die 'could not hold the fork-registration boundary';
-        write_file( "$temporary/ci/test.pl", $runner );
+        write_file( "$temporary/ci/_test.pl", $runner );
     }
     write_file( "$temporary/tests/test_slow.t", <<'PERL' );
 use strict; use warnings; use FindBin; use lib $FindBin::Bin; use TestHelpers;
@@ -62,7 +62,7 @@ PERL
     if ( !$runner ) {
         open STDOUT, '>',  "$temporary/log" or die $!;
         open STDERR, '>&', \*STDOUT         or die $!;
-        exec "$temporary/ci/test.pl", 'test_slow';
+        exec "$temporary/ci/_test.pl", 'test_slow';
         die $!;
     }
     my $deadline = time + 3;
@@ -97,7 +97,7 @@ PERL
 sub cleans_discovery_and_worker_environments {
     my $temporary = tempdir( 'ci-environment-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     make_path( "$temporary/ci", "$temporary/tests", "$temporary/bin", "$temporary/ambient-home" );
-    copy_preserve( "$root/ci/test.pl",           "$temporary/ci/test.pl" );
+    copy_preserve( "$root/ci/_test.pl",          "$temporary/ci/_test.pl" );
     copy_preserve( "$root/tests/TestHelpers.pm", "$temporary/tests/TestHelpers.pm" );
     write_file( "$temporary/bin/clean-env-tool", "#!/bin/sh\nexit 0\n" );
     chmod 0755, "$temporary/bin/clean-env-tool";
@@ -141,7 +141,7 @@ PERL
         TERM                 => 'unexpected-terminal',
     );
     my $result =
-      run_command( [ "$temporary/ci/test.pl", 'test_environment' ], { env => \%env } );
+      run_command( [ "$temporary/ci/_test.pl", 'test_environment' ], { env => \%env } );
     is( $result->{returncode}, 0, "the runner supplies a clean environment: $result->{stderr}" );
     ok( -s "$temporary/tests/discovery", 'test discovery uses the clean environment' );
     ok( -s "$temporary/tests/worker",    'test execution uses the clean environment' );

@@ -13,7 +13,7 @@ use POSIX       qw(SIG_BLOCK SIG_SETMASK SIGHUP SIGINT SIGTERM sigprocmask);
 
 my $jobs = 8;
 GetOptions( 'jobs|j=i' => \$jobs )
-  or die "Usage: test.pl [-j JOBS] [test_selector ...]\n";
+  or die "Usage: _test.pl [-j JOBS] [test_selector ...]\n";
 die "--jobs must be positive\n" if $jobs < 1;
 my @selectors     = @ARGV;
 my $home          = tempdir( 'dotfiles-test-home-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
