@@ -27,30 +27,47 @@ sub shell_quote {
 
 my $command = @ARGV > 1 ? join( ' ', map { shell_quote($_) } @ARGV ) : ( $ARGV[0] // '' );
 
-exec '/usr/bin/osascript', '-e', <<'APPLESCRIPT', '--', $command;
+my $wait_for_shell = <<'PERL';
+use strict;
+use warnings;
+use POSIX qw(ECHO);
+use Time::HiRes qw(CLOCK_MONOTONIC clock_gettime usleep);
+
+my ($device) = @ARGV;
+open my $tty, '<', $device or die "termapp: $device: $!\n";
+my $fd = fileno $tty;
+my $modes = POSIX::Termios->new;
+my $deadline = clock_gettime(CLOCK_MONOTONIC) + 5;
+while (clock_gettime(CLOCK_MONOTONIC) < $deadline) {
+    defined $modes->getattr($fd) or die "termapp: $device: $!\n";
+    # The shell's line editor disables the terminal's own input echo.
+    exit 0 unless $modes->getlflag & ECHO;
+    usleep(1_000);
+}
+die "termapp: timed out waiting for the shell\n";
+PERL
+
+exec '/usr/bin/osascript', '-e', <<'APPLESCRIPT', '--', $command, $wait_for_shell;
 on run argv
     set shellCommand to item 1 of argv
+    set readinessCheck to item 2 of argv
     tell application "/System/Applications/Utilities/Terminal.app"
-        launch
+        # launch
         set newTab to do script ""
         activate
         if shellCommand is not "" then
             set terminalDevice to (get tty of newTab)
-            my waitForShell(terminalDevice)
+            my waitForShell(readinessCheck, terminalDevice)
             do script shellCommand in newTab
         end if
     end tell
     return
 end run
 
-on waitForShell(terminalDevice)
-    -- The shell's line editor disables the terminal's own input echo.
-    do shell script "for attempt in $(jot 100); do
-        stty -f " & quoted form of terminalDevice & " -a | grep -qw -- -echo && exit 0
-        sleep 0.05
-    done
-    echo 'termapp: timed out waiting for the shell' >&2
-    exit 1"
+on waitForShell(readinessCheck, terminalDevice)
+    set device to quoted form of terminalDevice
+    do shell script "stty -f " & device & " -a | grep -qw -- -echo ||
+        exec /usr/bin/perl -e " & quoted form of readinessCheck & " -- " & device
 end waitForShell
 APPLESCRIPT
 die "termapp: osascript: $!\n";
