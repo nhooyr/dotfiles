@@ -244,14 +244,18 @@ sub stat_paths {
     git( $self, 'mv', 'one.txt', 'zzz.txt' );
     my $unicode = "caf\x{e9}.txt";
     utf8::encode($unicode);
-    my @paths = ( 'two.txt', 'space name.txt', 'quote"name.txt', $unicode, ( 'long-name-' x 12 ) . '.txt' );
+    my @paths = (
+        'two.txt',        'space name.txt',
+        'quote"name.txt', 'arrow -> name.txt',
+        $unicode, ( 'long-name-' x 12 ) . '.txt'
+    );
     put( $self, $_, "changed\n" ) for @paths;
     git( $self, 'add', '.' );
 
     for my $quote (qw(true false)) {
         my $snapshot = edit( $self, '-c', "core.quotePath=$quote", 'commit' );
         my $stat     = stat_lines($snapshot);
-        is( scalar @$stat, 7, 'all status rows remain visible' );
+        is( scalar @$stat, 8, 'all status rows remain visible' );
         like( $_, qr/\|\s+\d/, 'every status row receives its matching stat' ) for @$stat[ 1 .. $#$stat ];
         like(
             $stat->[-1],
