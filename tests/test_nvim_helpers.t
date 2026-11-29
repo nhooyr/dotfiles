@@ -969,14 +969,14 @@ sub diff_strip_mappings {
     run_script( $self, <<'LUA' );
 assert(package.loaded.diff == nil, 'diff stays unloaded before stripping markers')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { ' +one', '\t-two', ' three', '+four' })
-feed('<Leader>-')
+feed('<Leader><Tab>')
 assert(package.loaded.diff ~= nil, 'the normal mapping loads the diff helper')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', ' three', 'four' },
     'the normal mapping strips markers throughout the buffer')
 package.loaded.diff = nil
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '+one', ' -two', '+three' })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
-feed('Vj<Leader>-')
+feed('Vj<Leader><Tab>')
 assert(package.loaded.diff ~= nil, 'the visual mapping loads the diff helper')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', '+three' },
     'the visual mapping only strips markers on selected lines')
@@ -984,6 +984,14 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unchanged' })
 local ok, err = pcall(require('diff').strip)
 assert(not ok and err:find('E486', 1, true), 'missing markers keep the normal no-match error')
 eq(vim.api.nvim_get_current_line(), 'unchanged', 'a failed substitution leaves the text intact')
+
+local first = vim.api.nvim_get_current_buf()
+local second = vim.api.nvim_create_buf(true, false)
+vim.cmd.buffer(second)
+feed('<Leader>-')
+eq(vim.api.nvim_get_current_buf(), first, 'Leader-minus switches to the alternate buffer')
+feed('<Leader>-')
+eq(vim.api.nvim_get_current_buf(), second, 'Leader-minus switches back on a second press')
 LUA
 }
 

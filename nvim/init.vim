@@ -286,8 +286,9 @@ nnoremap <Leader>m <Cmd>Mkdirp<CR>
 command DiffOrig lua require('diff').orig()
 
 nnoremap <Leader>w <Cmd>%s/\s\+$//<CR>
-nnoremap <Leader>- <Cmd>lua require('diff').strip()<CR>
-xnoremap <Leader>- :<C-u>lua require('diff').strip("'<,'>")<CR>
+nnoremap <Leader>- <Cmd>b#<CR>
+nnoremap <Leader><Tab> <Cmd>lua require('diff').strip()<CR>
+xnoremap <Leader><Tab> :<C-u>lua require('diff').strip("'<,'>")<CR>
 nnoremap <M-w> /^\s\+
 nnoremap <M-n> <Cmd>lua require('notes').jump(false)<CR>
 nnoremap <M-p> <Cmd>lua require('notes').jump(true)<CR>
