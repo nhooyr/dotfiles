@@ -969,20 +969,17 @@ sub diff_strip_mappings {
     run_script( $self, <<'LUA' );
 assert(package.loaded.diff == nil, 'diff stays unloaded before stripping markers')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { ' +one', '\t-two', ' three', '+four' })
-feed('<Leader><Tab>')
-assert(package.loaded.diff ~= nil, 'the normal mapping loads the diff helper')
+feed('<Leader>-')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', ' three', 'four' },
     'the normal mapping strips markers throughout the buffer')
-package.loaded.diff = nil
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '+one', ' -two', '+three' })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
-feed('Vj<Leader><Tab>')
-assert(package.loaded.diff ~= nil, 'the visual mapping loads the diff helper')
+feed('Vj<Leader>-')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', '+three' },
     'the visual mapping only strips markers on selected lines')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unchanged' })
 local message = [=[E486: Pattern not found: ^\s*[+-]]=]
-for _, keys in ipairs({ '<Leader><Tab>', 'V<Leader><Tab>' }) do
+for _, keys in ipairs({ '<Leader>-', 'V<Leader>-' }) do
     vim.v.errmsg = ''
     vim.cmd('messages clear')
     feed(keys)
@@ -991,14 +988,15 @@ for _, keys in ipairs({ '<Leader><Tab>', 'V<Leader><Tab>' }) do
         'error output contains the native message alone')
 end
 eq(vim.api.nvim_get_current_line(), 'unchanged', 'a failed substitution leaves the text intact')
+assert(package.loaded.diff == nil, 'stripping markers leaves the Lua diff module unloaded')
 
 local first = vim.api.nvim_get_current_buf()
 local second = vim.api.nvim_create_buf(true, false)
 vim.cmd.buffer(second)
-feed('<Leader>-')
-eq(vim.api.nvim_get_current_buf(), first, 'Leader-minus switches to the alternate buffer')
-feed('<Leader>-')
-eq(vim.api.nvim_get_current_buf(), second, 'Leader-minus switches back on a second press')
+feed('<Leader><Tab>')
+eq(vim.api.nvim_get_current_buf(), first, 'Leader-Tab switches to the alternate buffer')
+feed('<Leader><Tab>')
+eq(vim.api.nvim_get_current_buf(), second, 'Leader-Tab switches back on a second press')
 LUA
 }
 
