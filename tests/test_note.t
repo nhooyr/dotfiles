@@ -44,12 +44,8 @@ sub run_note {
 source "$argv[1]"
 function date
     switch "$argv[1]"
-        case '+%Y/%m/%d'
-            printf '2026/11/25\n'
-        case '+%B %d, %Y'
-            printf 'November 25, 2026\n'
-        case '+%A'
-            printf 'Wednesday\n'
+        case '+%Y/%m/%d.md%n# %B %d, %Y%n* %A *%n%n'
+            printf '2026/11/25.md\n# November 25, 2026\n* Wednesday *\n\n\n'
     end
 end
 note
