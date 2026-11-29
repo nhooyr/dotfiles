@@ -1,8 +1,19 @@
 #!/bin/sh
 set -eu
 
+usage() {
+	printf 'Usage: dotln SRC DST\nLink DST to SRC. Set NO_OVERWRITE to skip existing symbolic links.\n'
+}
+
+case "$#:${1-}" in
+1:-h | 1:--help)
+	usage
+	exit 0
+	;;
+esac
+
 if [ "$#" -ne 2 ]; then
-	printf 'Usage: %s <src> <dst>\n' "${0##*/}" >&2
+	usage >&2
 	exit 1
 fi
 

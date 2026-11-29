@@ -1,5 +1,9 @@
 #!/bin/sh
 
+usage() {
+	printf 'Usage: fmtinv [FILE.tsv|-]\nFormat an invoice from a TSV file, standard input (-), or the clipboard.\n'
+}
+
 format_invoice() {
 	LC_ALL=C FMTINV_NAME="${0##*/}" awk '
         function trim(text) {
@@ -240,10 +244,16 @@ case $# in
 	invoice=$(pbpaste) || exit 1
 	;;
 1)
+	case "$1" in
+	-h | --help)
+		usage
+		exit 0
+		;;
+	esac
 	invoice=$(cat -- "$1") || exit 1
 	;;
 *)
-	printf 'Usage: %s [file.tsv|-]\n' "${0##*/}" >&2
+	usage >&2
 	exit 2
 	;;
 esac
