@@ -1760,6 +1760,36 @@ eq(vim.api.nvim_win_get_cursor(0), { 2, 9 }, 'the cursor follows the nested task
 LUA
 }
 
+sub insert_filename_completion {
+    my ($self)    = @_;
+    my $root      = $self->{temporary};
+    my $directory = "$root/module [draft] \$literal";
+    my $file      = "$directory/document.md";
+    make_path("$directory/subdirectory");
+    write_file( $file,                         '' );
+    write_file( "$directory/relative file.md", '' );
+    write_file( "$root/relative wrong.md",     '' );
+    write_file( "$root/parent.md",             '' );
+
+    run_script( $self, <<'LUA', [$file] );
+local cwd = vim.fn.getcwd()
+local function complete(text, keys)
+    vim.api.nvim_set_current_line('')
+    feed('i' .. text .. keys .. '<C-n><C-y><Esc>')
+    return vim.api.nvim_get_current_line()
+end
+eq(complete('./relativ', '<C-x><C-f>'), './relative file.md', 'filename completion starts beside the buffer')
+eq(complete('../par', '<C-Space>'), '../parent.md', 'Ctrl-Space completes paths relative to the buffer')
+eq(complete('./sub', '<C-x><C-f>'), './subdirectory/', 'directory matches include the slash')
+eq(complete(cwd .. '/par', '<C-x><C-f>'), cwd .. '/parent.md', 'absolute prefixes name their own directory')
+vim.opt_local.complete:remove('kspell')
+vim.api.nvim_set_current_line('')
+feed('irelativ<C-n><C-n><C-y><Esc>')
+eq(vim.api.nvim_get_current_line(), 'relative file.md', 'keyword completion uses the same filename source')
+eq(vim.fn.getcwd(), cwd, 'completion preserves the working directory')
+LUA
+}
+
 sub note_startup_command {
     my ($self) = @_;
     $self->{env}{notes} = "$self->{temporary}/notes ' \$literal; [work]";
@@ -2440,6 +2470,7 @@ run_cases(
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
         markdown_tick                           => \&markdown_tick,
         dated_note_navigation                   => \&dated_note_navigation,
+        insert_filename_completion              => \&insert_filename_completion,
         note_startup_command                    => \&note_startup_command,
         find_files_async_results                => \&find_files_async_results,
         find_files_config_reload                => \&find_files_config_reload,
