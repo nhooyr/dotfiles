@@ -1952,6 +1952,15 @@ for _, keys in ipairs({ 'd', 'i<C-o>' }) do
     vim.cmd.cclose()
 end
 eq(modes, { 'no', 'niI' }, 'the test reaches operator-pending and temporary Normal modes')
+
+finished = false
+require('find').run('deferred')
+feed('i<Cmd>lua finish_find()<CR><Cmd>lua vim.fn.setqflist({}, " ", { title = "Manual results" })<CR><Esc>')
+vim.api.nvim_exec_autocmds('SafeState')
+eq(vim.api.nvim_get_current_buf(), buffer, 'deferred Find does not open another quickfix list')
+eq(vim.fn.getqflist({ title = 0 }).title, 'Manual results', 'the selected list stays current')
+vim.cmd.colder()
+eq(vim.fn.getqflist({ title = 0 }).title, 'Find deferred', 'the deferred result remains in quickfix history')
 LUA
 }
 
