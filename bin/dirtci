@@ -35,12 +35,10 @@ $| = 1;
 sub request {
     my ( $endpoint, @arguments ) = @_;
     open my $pipe, '-|', 'gh', 'api', $endpoint, @arguments or die "dirtci: gh: $!\n";
-    return sub {
-        local $/;
-        my $json = <$pipe>;
-        close $pipe or die "dirtci: GitHub API request failed ($endpoint)\n";
-        return decode_json($json);
-    };
+    local $/;
+    my $json = <$pipe>;
+    close $pipe or die "dirtci: GitHub API request failed ($endpoint)\n";
+    return decode_json($json);
 }
 
 sub branch_run {
@@ -56,7 +54,7 @@ sub previous_run {
     for ( my $page = 1 ; ; $page++ ) {
         my $result = request( "repos/$repository/actions/workflows/$current->{workflow_id}/runs",
             '--method', 'GET',          '-f', "branch=$branch", '-f', 'status=completed',
-            '-F',       'per_page=100', '-F', "page=$page" )->();
+            '-F',       'per_page=100', '-F', "page=$page" );
         for my $run ( @{ $result->{workflow_runs} } ) {
             return $run if $run->{id} != $current->{id} && branch_run($run);
         }
@@ -74,22 +72,34 @@ query($endCursor: String) {
   }
 }
 GRAPHQL
-my $pages        = request( 'graphql', '--paginate', '--slurp', '-f', "query=$query" )->();
+my $pages        = request( 'graphql', '--paginate', '--slurp', '-f', "query=$query" );
 my @repositories = map { @{ $_->{data}{viewer}{repositories}{nodes} } } @$pages;
 my @pending;
 for my $repository ( sort { $a->{nameWithOwner} cmp $b->{nameWithOwner} } @repositories ) {
     my $ref = $repository->{defaultBranchRef} or next;
     my ( $name, $branch, $sha ) = ( $repository->{nameWithOwner}, $ref->{name}, $ref->{target}{oid} );
-    my $request = request( "repos/$name/actions/runs", '--method', 'GET', '-f', "branch=$branch",
-        '-f', "head_sha=$sha", '-F', 'per_page=100', '--paginate', '--slurp' );
-    push @pending, [ $name, $branch, $request ];
-    report( @{ shift @pending } ) if @pending == 8;
+    my $pid = open my $pipe, '-|';
+    defined $pid or die "dirtci: cannot start report for $name: $!\n";
+    if ( !$pid ) {
+        report( $name, $branch, $sha );
+        exit 0;
+    }
+    push @pending, $pipe;
+    print_report( shift @pending ) if @pending == 8;
 }
-report( @{ shift @pending } ) while @pending;
+print_report( shift @pending ) while @pending;
+
+sub print_report {
+    my ($pipe) = @_;
+    binmode $pipe, ':encoding(UTF-8)';
+    print while <$pipe>;
+    close $pipe or die "dirtci: repository report failed\n";
+}
 
 sub report {
-    my ( $name, $branch, $request ) = @_;
-    my $results = $request->();
+    my ( $name, $branch, $sha ) = @_;
+    my $results = request( "repos/$name/actions/runs", '--method', 'GET', '-f', "branch=$branch",
+        '-f', "head_sha=$sha", '-F', 'per_page=100', '--paginate', '--slurp' );
     my %latest;
     for my $run ( sort { $b->{id} <=> $a->{id} } map { @{ $_->{workflow_runs} } } @$results ) {
         next unless branch_run($run);

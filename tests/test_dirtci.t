@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use utf8;
 use FindBin;
 use lib $FindBin::Bin;
 use TestHelpers;
@@ -42,10 +43,11 @@ my $route = $endpoint . (defined $fields{page} ? "#$fields{page}" : '');
 die "unexpected route: $route" unless exists $responses->{$route};
 my $response = $responses->{$route};
 my $barrier;
-if ($ENV{TEST_BARRIER} && $endpoint =~ m{/owner/(alpha|beta)/actions/runs$}) {
+if ($ENV{TEST_BARRIER} && $endpoint =~ m{/owner/(alpha|beta)/actions/(runs|workflows/\d+/runs)$}) {
     my $mode = $1 eq 'alpha' ? '<' : '>';
+    my $fifo = $ENV{TEST_BARRIER} . ($2 eq 'runs' ? '' : '-history');
     alarm 10;
-    open $barrier, $mode, $ENV{TEST_BARRIER} or die $!;
+    open $barrier, $mode, $fifo or die $!;
     if ($mode eq '<') { local $/; <$barrier>; }
     alarm 0;
 }
@@ -82,7 +84,7 @@ sub workflow {
 
 sub responses {
     my ( $self, $routes ) = @_;
-    write_file( "$self->{temporary}/responses.json", encode_json($routes) );
+    write_file( "$self->{temporary}/responses.json", JSON::PP->new->ascii->encode($routes) );
     unlink "$self->{temporary}/calls";
 }
 
@@ -171,24 +173,35 @@ sub selects_latest_workflows_on_default_heads {
 sub repository_requests_overlap {
     my ($self) = @_;
     $self->{env}{TEST_BARRIER} = "$self->{temporary}/barrier";
-    mkfifo( $self->{env}{TEST_BARRIER}, 0600 ) or die $!;
+    mkfifo( $self->{env}{TEST_BARRIER},           0600 ) or die $!;
+    mkfifo( "$self->{env}{TEST_BARRIER}-history", 0600 ) or die $!;
+    my $alpha = { %{ workflow( 11, 1, undef ) }, status => 'queued', name => 'État 1' };
+    my $beta  = { %{ workflow( 22, 2, undef ) }, status => 'queued' };
     responses(
         $self,
         {
             graphql => [
                 page( repository( 'owner/beta', 'main', 'bbb' ), repository( 'owner/alpha', 'main', 'aaa' ) )
             ],
-            'repos/owner/alpha/actions/runs' => [ { workflow_runs => [ workflow( 1, 1, 'failure' ) ] } ],
-            'repos/owner/beta/actions/runs'  => [ { workflow_runs => [ workflow( 2, 2, 'failure' ) ] } ],
+            'repos/owner/alpha/actions/runs'               => [ { workflow_runs => [$alpha] } ],
+            'repos/owner/beta/actions/runs'                => [ { workflow_runs => [$beta] } ],
+            'repos/owner/alpha/actions/workflows/1/runs#1' => {
+                workflow_runs => [ workflow( 1, 1, 'success' ) ],
+            },
+            'repos/owner/beta/actions/workflows/2/runs#1' => {
+                workflow_runs => [ workflow( 2, 2, 'success' ) ],
+            },
         }
     );
     my $result = run($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
         $result->{stdout},
-        "owner/alpha [Workflow 1]: failure https://runs/1\n"
-          . "owner/beta [Workflow 2]: failure https://runs/2\n",
-        'repository requests overlap while output remains sorted'
+        "owner/alpha [État 1]: queued https://runs/11\n"
+          . "      last completed: success\n"
+          . "owner/beta [Workflow 2]: queued https://runs/22\n"
+          . "         last completed: success\n",
+        'current and previous run requests overlap while output remains sorted'
     );
 }
 
