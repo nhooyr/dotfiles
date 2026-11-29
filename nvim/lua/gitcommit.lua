@@ -1,6 +1,5 @@
 local staged_heading = '# Changes to be committed:'
 local scissors_pattern = '^# %-+ >8 %-+$'
-local diff_pattern = '^diff %-%-git '
 
 local function staged_block(preview)
 	local chunk_size = 64
@@ -9,7 +8,7 @@ local function staged_block(preview)
 	if not prefill and not preview then return end
 
 	local original = vim.b.gitcommit_stat_rows or {}
-	local block, saw_cutoff, earlier_diff
+	local block, saw_cutoff
 	for i = 0, vim.api.nvim_buf_line_count(0) - 1 do
 		local offset = i % chunk_size
 		if offset == 0 and i > 0 then
@@ -17,19 +16,12 @@ local function staged_block(preview)
 		end
 		local line = lines[offset + 1]
 		line = original[line] or line
-		if preview and not block and not earlier_diff then
-			-- Git can put the scissors line before the status with --cleanup=scissors.
-			if not saw_cutoff then
-				saw_cutoff = line:find(scissors_pattern) ~= nil
-			elseif line:find(diff_pattern) then
-				earlier_diff = i
-			end
+		-- Git can put the scissors line before the status with --cleanup=scissors.
+		if preview and not block and not saw_cutoff and line:find(scissors_pattern) then
+			saw_cutoff = true
 		end
 		if line == staged_heading then
-			block = block or {
-				header = i + 1, rows = {}, prefill = prefill,
-				saw_cutoff = saw_cutoff, earlier_diff = earlier_diff,
-			}
+			block = block or { header = i + 1, rows = {}, prefill = prefill, saw_cutoff = saw_cutoff }
 		elseif block then
 			if line == '#' then
 				block.finish = i + 1
@@ -59,12 +51,10 @@ local function find_line(lines, pattern, start)
 end
 
 local function add_stat(block)
-	local start, stop = block.finish, -1
-	if block.earlier_diff then start, stop = block.earlier_diff, block.header - 1 end
-	local lines = vim.api.nvim_buf_get_lines(0, start, stop, false)
+	local lines = vim.api.nvim_buf_get_lines(0, block.finish, -1, false)
 	local cutoff = block.saw_cutoff and 0 or find_line(lines, scissors_pattern, 1)
 	if not cutoff then return end
-	local first = find_line(lines, diff_pattern, cutoff + 1)
+	local first = find_line(lines, '^diff %-%-git ', cutoff + 1)
 	if not first then return end
 	local last = find_line(lines, '^#', first + 1)
 	local patch = table.concat(lines, '\n', first, last and last - 1 or #lines) .. '\n'
