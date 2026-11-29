@@ -11,7 +11,7 @@ sub ignored_files_are_not_formatted_or_linted {
     my $temporary = tempdir( 'ci-files-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     make_path( "$temporary/ci", "$temporary/bin", "$temporary/fish", "$temporary/shell",
         "$temporary/.cache" );
-    copy_preserve( "$root/ci/$_", "$temporary/ci/$_" ) for qw(fmt.sh lint.sh);
+    copy_preserve( "$root/ci/$_", "$temporary/ci/$_" ) for qw(fmt.sh lint.sh perl-files.sh);
     write_file( "$temporary/bin/cargo", "#!/bin/sh\nexit 0\n" );
     chmod 0755, "$temporary/bin/cargo";
     my $perltidy = which('perltidy') or die 'perltidy not found';
@@ -36,6 +36,8 @@ PERL_TIDY
     write_file( "$temporary/shell/good.pl",    'my $x=1;' . "\n" );
     write_file( "$temporary/shell/second.pm",  'my $second=2;' . "\n" );
     write_file( "$temporary/shell/third.t",    'my $third=3;' . "\n" );
+    write_file( "$temporary/bin/perl-tool",    "#!/usr/bin/env perl\n" . 'my $tool=4;' . "\n" );
+    chmod 0755, "$temporary/bin/perl-tool";
     write_file( "$temporary/shell/deleted.pl", 'my $x=1;' . "\n" );
     my $invalid_shell = "if then\n";
     write_file( "$temporary/.cache/ignored.sh", $invalid_shell );
@@ -58,6 +60,7 @@ PERL_TIDY
     );
     my $lint = run_command( ["$temporary/ci/lint.sh"], { env => \%env } );
     is( $lint->{returncode}, 0, "lint ignores cached and deleted files: $lint->{stderr}" );
+    like( $lint->{stdout}, qr{\./bin/perl-tool syntax OK}, 'lint checks extensionless Perl scripts' );
     my $fmt = run_command( ["$temporary/ci/fmt.sh"], { env => \%env } );
     is( $fmt->{returncode}, 0, "formatting succeeds: $fmt->{stderr}" );
     is( read_file("$temporary/.cache/ignored.fish"),
@@ -81,6 +84,11 @@ PERL_TIDY
         $invalid_perl, 'symlinked Perl files are neither compiled nor formatted' );
     is( read_file("$temporary/shell/good.pl"),   'my $x = 1;' . "\n", 'regular Perl files are formatted' );
     is( read_file("$temporary/shell/second.pm"), 'my $second = 2;' . "\n", 'Perl modules are formatted' );
+    is(
+        read_file("$temporary/bin/perl-tool"),
+        "#!/usr/bin/env perl\n" . 'my $tool = 4;' . "\n",
+        'extensionless Perl scripts are formatted'
+    );
     is(
         read_file("$temporary/shell/third.t"),
         'my $third = 3;' . "\n",

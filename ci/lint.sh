@@ -11,8 +11,7 @@ fi
 printf '%s\0' \
 	fish 'git ls-files --cached --others --exclude-standard -z -- "*.fish" |
 		perl -0ne "chomp; print qq{./\$_\\0} if -f && !-l" | xargs -0 -n1 fish --no-execute' \
-	perl 'git ls-files --cached --others --exclude-standard -z -- "*.pl" "*.pm" "*.t" |
-		perl -0ne "chomp; print qq{./\$_\\0} if -f && !-l" | xargs -0 -r -n1 perl -c' \
+	perl '. ./ci/perl-files.sh; perl_files | xargs -0 -r -n1 perl -c' \
 	sh 'git ls-files --cached --others --exclude-standard -z |
 		perl -0ne "chomp; print qq{./\$_\\0} if -f && !-l" |
 		xargs -0 shfmt -f=0 | xargs -0 -n1 sh -n' \
