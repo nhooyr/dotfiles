@@ -1,0 +1,56 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+
+if ( @ARGV && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
+    print <<'HELP';
+Usage: termapp [-h|--help] [--] [COMMAND [ARG ...]]
+
+Open a new Terminal.app window. Pass a single shell command string, or
+pass a command and its arguments separately to preserve argument boundaries.
+With no arguments, open an interactive shell.
+
+  -h, --help  Show this help.
+HELP
+    exit 0;
+}
+shift @ARGV if @ARGV && $ARGV[0] eq '--';
+
+sub shell_quote {
+    my ($arg) = @_;
+
+    # Quote apostrophes and backslashes separately for Fish and POSIX shells.
+    $arg =~ s/'/'"'"'/g;
+    $arg =~ s/\\/'"\\\\"'/g;
+    return "'$arg'";
+}
+
+my $command = @ARGV > 1 ? join( ' ', map { shell_quote($_) } @ARGV ) : ( $ARGV[0] // '' );
+
+exec '/usr/bin/osascript', '-e', <<'APPLESCRIPT', '--', $command;
+on run argv
+    set shellCommand to item 1 of argv
+    tell application "/System/Applications/Utilities/Terminal.app"
+        launch
+        set newTab to do script ""
+        activate
+        if shellCommand is not "" then
+            set terminalDevice to (get tty of newTab)
+            my waitForShell(terminalDevice)
+            do script shellCommand in newTab
+        end if
+    end tell
+    return
+end run
+
+on waitForShell(terminalDevice)
+    -- The shell's line editor disables the terminal's own input echo.
+    do shell script "for attempt in $(jot 100); do
+        stty -f " & quoted form of terminalDevice & " -a | grep -qw -- -echo && exit 0
+        sleep 0.05
+    done
+    echo 'termapp: timed out waiting for the shell' >&2
+    exit 1"
+end waitForShell
+APPLESCRIPT
+die "termapp: osascript: $!\n";
