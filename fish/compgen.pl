@@ -54,7 +54,6 @@ sub help_output {
         exec {$script} $script, '--help' or POSIX::_exit(127);
     }
     close $writer;
-    setpgrp( $pid, $pid );
     my $interrupted;
     my $text     = '';
     my $finished = eval {
@@ -71,8 +70,10 @@ sub help_output {
         1;
     };
     alarm 0;
-    kill 'KILL', -$pid;
+
+    # Stop the child first if it has not established its process group yet.
     kill 'KILL', $pid;
+    kill 'KILL', -$pid;
     close $reader;
     waitpid( $pid, 0 );
     exit $interrupted if $interrupted;
