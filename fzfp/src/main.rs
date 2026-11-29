@@ -1202,11 +1202,11 @@ impl Scanner {
                 let parent = absolute.parent()?;
                 let physical = match parents.entry(parent.to_path_buf()) {
                     Entry::Occupied(mut entry) => {
-                        if !parent
+                        if parent
                             .metadata()
                             .ok()
                             .zip(entry.get().metadata().ok())
-                            .is_some_and(|(a, b)| (a.dev(), a.ino()) == (b.dev(), b.ino()))
+                            .is_none_or(|(a, b)| (a.dev(), a.ino()) != (b.dev(), b.ino()))
                         {
                             *entry.get_mut() = parent.canonicalize().ok()?;
                         }
