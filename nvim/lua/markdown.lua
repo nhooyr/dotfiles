@@ -68,9 +68,12 @@ function tick()
 
 	local replacement = vim.list_slice(lines, next_index, last)
 	vim.list_extend(replacement, lines, 1, next_index - 1)
+	local view = vim.fn.winsaveview()
 	api.nvim_buf_set_lines(0, row, row + last, false, replacement)
 	cursor[1] = cursor[1] + last - next_index + 1
 	api.nvim_win_set_cursor(0, cursor)
+	vim.cmd("normal! m'")
+	vim.fn.winrestview(view)
 end
 
 return { setup = setup }
