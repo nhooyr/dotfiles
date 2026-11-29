@@ -3,7 +3,7 @@ set -eu
 cd -- "$(dirname "$0")/.."
 
 if [ "${GITHUB_ACTIONS-}" ]; then
-	./ci/install-fish.sh
+	./ci/_install_fish.sh
 	sudo apt-get update
 	sudo apt-get install --yes shfmt cargo rustfmt cpanminus
 	perl_lib="$PWD/.build/perltidy-20260826-$(perl -e 'print $^V')"
@@ -15,7 +15,7 @@ fi
 
 git ls-files --cached --others --exclude-standard -z -- '*.fish' |
 	perl -0ne 'chomp; print "./$_\0" if -f && !-l' | xargs -0 fish_indent -w
-. ./ci/perl-files.sh
+. ./ci/_perl_files.sh
 perl_files | xargs -0 -r -P 4 -n 16 perltidy -npro -l=110 -conv -b -bext=/
 cargo fmt --quiet --manifest-path fzfp/Cargo.toml
 git ls-files --cached --others --exclude-standard -z |

@@ -11,7 +11,7 @@ sub ignored_files_are_not_formatted_or_linted {
     my $temporary = tempdir( 'ci-files-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     make_path( "$temporary/ci", "$temporary/bin", "$temporary/fish", "$temporary/shell",
         "$temporary/.cache" );
-    copy_preserve( "$root/ci/$_", "$temporary/ci/$_" ) for qw(fmt.sh lint.sh perl-files.sh);
+    copy_preserve( "$root/ci/$_", "$temporary/ci/$_" ) for qw(fmt.sh lint.sh _perl_files.sh);
     write_file( "$temporary/bin/cargo", "#!/bin/sh\nexit 0\n" );
     chmod 0755, "$temporary/bin/cargo";
     my $perltidy = which('perltidy') or die 'perltidy not found';
