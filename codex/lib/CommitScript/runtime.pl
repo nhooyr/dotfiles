@@ -15,9 +15,10 @@ my $generated_fingerprint = '000000000000000000000000000000000000000000000000000
 my $script                = abs_path($0);
 my @identity              = stat $script;
 my $usage                 = <<'USAGE';
-Usage: ./.commit [-h | --help | --completions fish]
+Usage: ./.commit [--skip | -h | --help | --completions fish]
 
 Review and commit the prepared changes, preserving unrelated changes.
+Use --skip to pass over the next pending step and keep its edits in the checkout.
 Branches may change when the same prepared patches still apply.
 Rerun after interruption to resume. The helper moves to the Trash on success.
 Load Fish completions on request: ./.commit --completions fish | source
@@ -30,11 +31,13 @@ if ( @ARGV == 2 && $ARGV[0] eq '--completions' && $ARGV[1] eq 'fish' ) {
     print <<'FISH';
 complete -c .commit -f
 complete -c .commit -s h -l help -d 'Show usage'
+complete -c .commit -l skip -d 'Skip the next pending step'
 complete -c .commit -l completions -x -a fish -d 'Print Fish completions'
 FISH
     exit 0;
 }
-die $usage if @ARGV;
+my $skip = @ARGV == 1 && $ARGV[0] eq '--skip';
+die $usage if @ARGV && !$skip;
 $| = 1;
 $SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./.commit to resume.\n" };
 
@@ -177,6 +180,8 @@ my $index_path = capture( 'rev-parse', '--path-format=absolute', '--git-path', '
 my $progress   = "$git_dir/commitgen";
 my $script_key = sha256_hex($script);
 my $pending    = "$progress/pending-$script_key.json";
+my $skip_path  = "$progress/skipped-$script_key-$generated_fingerprint.json";
+my @skipped    = -f $skip_path ? @{ decode_json( read_file($skip_path) ) } : ();
 make_path("$progress/messages");
 
 sub message_path {
@@ -377,10 +382,23 @@ sub merge_trees {
 recover_pending();
 %completed = ();
 my ( $plan_base, @plan_trees ) = plan_trees();
-my $head_tree = capture( 'rev-parse', 'HEAD^{tree}' );
+my $head_tree     = capture( 'rev-parse', 'HEAD^{tree}' );
+my @receipt_trees = @plan_trees;
+if (@skipped) {
+
+    # Receipts after a skip describe a sequence that omits that edit.
+    my $tree = $plan_base;
+    for my $i ( 0 .. $#groups ) {
+        my ( $before, $after ) = @{ $plan_trees[$i] };
+        my $next = $skipped[$i] ? $tree : merge_trees( $before, $tree, $after );
+        last unless defined $next;
+        $receipt_trees[$i] = [ $tree, $next ];
+        $tree = $next;
+    }
+}
 for my $i ( reverse 0 .. $#groups ) {
-    next unless -f receipt( $groups[$i] );
-    my ( $before, $after ) = @{ $plan_trees[$i] };
+    next if $skipped[$i] || !-f receipt( $groups[$i] );
+    my ( $before, $after ) = @{ $receipt_trees[$i] };
 
     # Check the cumulative result because later groups may edit earlier changes.
     my $base   = $after eq $plan_base ? $before : $plan_base;
@@ -390,6 +408,14 @@ for my $i ( reverse 0 .. $#groups ) {
     last;
 }
 
+sub contains_prepared_changes {
+    my ( $head, $tree ) = @_;
+    my $patch = capture( 'diff', '--binary', '--full-index', '--no-ext-diff', $head, $tree );
+    my $path  = "$work/final.patch";
+    write_file( $path, "$patch\n" );
+    return applies( 0, '--reverse', $path ) || applies( 1, '--reverse', $path );
+}
+
 sub prepare_remaining {
     my ( $start, $head ) = @_;
     my $head_tree = capture( 'rev-parse', "$head^{tree}" );
@@ -397,7 +423,7 @@ sub prepare_remaining {
     my $expected;
     for my $i ( $start .. $#groups ) {
         my $group = $groups[$i];
-        next if completed($group);
+        next if $skipped[$i] || completed($group);
         my ( $before, $after ) = @{ $plan_trees[$i] };
         my $merged = merge_trees( $before, $tree, $after )
           // die "The remaining changes conflict with HEAD in $group->{name}; nothing was staged.\n";
@@ -410,11 +436,13 @@ sub prepare_remaining {
         $expected = $merged if $i == $start && $merged ne $tree;
         $tree     = $merged;
     }
-    if ( $tree ne $head_tree ) {
-        my $net_patch = capture( 'diff', '--binary', '--full-index', '--no-ext-diff', $head_tree, $tree );
-        my $path      = "$work/final.patch";
-        write_file( $path, "$net_patch\n" );
-        ( applies( 0, '--reverse', $path ) || applies( 1, '--reverse', $path ) )
+    if ( $tree ne $head_tree && !contains_prepared_changes( $head_tree, $tree ) ) {
+
+        # Skipped edits can still be present in the context of a remaining patch.
+        my $with_skipped = @skipped ? merge_trees( $plan_base, $head_tree, $plan_trees[-1][1] ) : undef;
+        defined($with_skipped)
+          && ( merge_trees( $head_tree, $with_skipped, $tree ) // '' ) eq $with_skipped
+          && contains_prepared_changes( $head_tree, $with_skipped )
           or die
           "The working tree and index do not contain the final prepared changes; nothing was staged.\n";
     }
@@ -465,7 +493,20 @@ sub publish_commit {
 
 GROUP: for my $i ( 0 .. $#groups ) {
     my $group = $groups[$i];
-    next GROUP if completed($group);
+    next GROUP if $skipped[$i] || completed($group);
+    if ($skip) {
+        my ( $before, $after ) = @{ $plan_trees[$i] };
+        my $merged = merge_trees( $before, $head_tree, $after );
+        next GROUP if defined($merged) && $merged eq $head_tree;
+        capture( 'rev-parse', 'HEAD^{tree}' ) eq $head_tree
+          or die "HEAD changed during preparation; rerun ./.commit --skip.\n";
+        $skipped[$i] = 1;
+        write_file( "$skip_path.tmp", encode_json( \@skipped ) );
+        rename "$skip_path.tmp", $skip_path or die "Cannot record the skipped step: $!\n";
+        printf "Skipped step %d/%d: %s\n", $i + 1, scalar(@groups), $group->{name};
+        exit 0 if $i < $#groups;
+        last GROUP;
+    }
     my $head_content = read_file("$git_dir/HEAD");
     my $head         = capture( 'rev-parse', 'HEAD' );
     my ( $expected, $final ) = prepare_remaining( $i, $head );

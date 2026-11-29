@@ -219,10 +219,12 @@ sub help_and_completion_are_read_only {
         my $result = run_commit( $self, $flag );
         is( $result->{returncode}, 0, 'generated helper help succeeds' );
         like( $result->{stdout}, qr{^Usage: \./\.commit\b}m, 'generated helper prints usage' );
+        like( $result->{stdout}, qr/--skip\b/,               'generated helper documents skipping' );
     }
     my $completion = run_commit( $self, '--completions', 'fish' );
     is( $completion->{returncode}, 0, 'generated helper prints completions on request' );
     like( $completion->{stdout}, qr/^complete -c \.commit -s h -l help\b/m, 'completion offers help' );
+    like( $completion->{stdout}, qr/^complete -c \.commit -l skip\b/m,      'completion offers skipping' );
     is( read_file("$self->{repo}/.commit"), $original,     'help and completions preserve the helper' );
     is( git( $self, 'rev-parse', 'HEAD' ),  $self->{base}, 'help and completions create no commits' );
     ok( !-e "$self->{temporary}/editor-calls", 'generation and help do not open the commit editor' );
@@ -265,6 +267,122 @@ sub captures_selected_paths_literally {
     is( git( $self, 'diff', '--name-only', 'HEAD^', 'HEAD' ),
         'one[1].txt', 'the group captures the literal filename' );
     is( git( $self, 'status', '--porcelain' ), '?? one1.txt', 'the glob match is left unstaged' );
+}
+
+sub skips_one_pending_step_and_resumes {
+    my ($self) = @_;
+    for my $name (qw(one two unrelated last)) {
+        write_file( "$self->{repo}/$name.txt", "$name prepared edit\n" );
+    }
+    my $result = generate(
+        $self,
+        [
+            @{ groups() },
+            { name => '03-unrelated.patch', files => ['unrelated.txt'], message => 'unrelated.txt: Update' },
+            { name => '04-last.patch',      files => ['last.txt'],      message => 'last.txt: Add' },
+        ]
+    );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    $self->{env}{TEST_FAIL_EDITOR} = 2;
+    $result = run_commit($self);
+    isnt( $result->{returncode}, 0, 'cancel the second review' );
+    git( $self, 'add', 'two.txt' );
+    is( git( $self, 'show', ':two.txt' ), 'two prepared edit', 'the next step has staged edits' );
+    my $head   = git( $self, 'rev-parse', 'HEAD' );
+    my $index  = Digest::SHA->new(256)->addfile("$self->{repo}/.git/index")->hexdigest;
+    my $edited = read_file("$self->{temporary}/editor-calls");
+
+    $result = run_commit( $self, '--skip' );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    like( $result->{stdout}, qr/^Skipped step 2\/4: 02-two\.patch$/m, 'skip identifies the next step' );
+    is( git( $self, 'rev-parse', 'HEAD' ), $head, 'skipping creates no commit' );
+    is( Digest::SHA->new(256)->addfile("$self->{repo}/.git/index")->hexdigest,
+        $index, 'skipping preserves the index byte for byte' );
+    is( read_file("$self->{temporary}/editor-calls"), $edited, 'skipping does not open the editor' );
+
+    $self->{env}{TEST_FAIL_EDITOR} = 4;
+    $result = run_commit($self);
+    isnt( $result->{returncode}, 0, 'cancel again after a later step is committed' );
+    delete $self->{env}{TEST_FAIL_EDITOR};
+    $result = run_commit($self);
+    is( $result->{returncode}, 0, $result->{stderr} );
+    is(
+        git( $self, 'log', '--reverse', '--format=%s', "$self->{base}..HEAD" ),
+        "one.txt: Update one\nunrelated.txt: Update\nlast.txt: Add",
+        'only the selected step is omitted'
+    );
+    is( git( $self, 'diff', '--cached', '--name-only' ), 'two.txt', 'the skipped change stays staged' );
+    is( read_file("$self->{repo}/two.txt"), "two prepared edit\n",  'the skipped file keeps its edit' );
+    ok( !-e "$self->{repo}/.commit", 'the completed review archives the helper' );
+    copy_preserve( "$self->{temporary}/trashed-commit", "$self->{repo}/.commit" );
+    $head   = git( $self, 'rev-parse', 'HEAD' );
+    $result = run_commit($self);
+    is( $result->{returncode},             0,     $result->{stderr} );
+    is( git( $self, 'rev-parse', 'HEAD' ), $head, 'the archived helper remembers the skipped step' );
+}
+
+sub skipping_passes_an_already_applied_step {
+    my ($self) = @_;
+    prepare_two($self);
+    git( $self, 'add', 'one.txt' );
+    git( $self, 'commit', '--quiet', '-m', 'Commit first step separately' );
+    my $head   = git( $self, 'rev-parse', 'HEAD' );
+    my $result = run_commit( $self, '--skip' );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    like( $result->{stdout}, qr/^Skipped step 2\/2: 02-two\.patch$/m, 'skip passes edits already in HEAD' );
+    is( git( $self, 'rev-parse', 'HEAD' ),  $head,            'skipping the last step leaves HEAD alone' );
+    is( read_file("$self->{repo}/two.txt"), "two prepared\n", 'the last step keeps its edits' );
+    ok( !-e "$self->{temporary}/editor-calls", 'skipping does not open the editor' );
+    ok( !-e "$self->{repo}/.commit",           'skipping the final step archives the helper' );
+}
+
+sub skipping_preserves_nearby_edits {
+    my ($self) = @_;
+    my $file   = "$self->{repo}/one.txt";
+    my @lines  = map { "line $_\n" } 1 .. 12;
+    write_file( $file, join( '', @lines ) );
+    git( $self, 'add', 'one.txt' );
+    git( $self, 'commit', '--quiet', '-m', 'Numbered lines' );
+    my $head = git( $self, 'rev-parse', 'HEAD' );
+
+    $lines[2] = "skipped edit\n";
+    write_file( $file,                            join( '', @lines ) );
+    write_file( "$self->{temporary}/first.patch", git( $self, 'diff', '--binary' ) . "\n" );
+    git( $self, 'add', 'one.txt' );
+    $lines[4] = "kept edit\n";
+    my $prepared = join( '', @lines );
+    write_file( $file,                             $prepared );
+    write_file( "$self->{temporary}/second.patch", git( $self, 'diff', '--binary' ) . "\n" );
+    my $result = generate(
+        $self,
+        [
+            { patch_file => 'first.patch',  message => 'one.txt: First' },
+            { patch_file => 'second.patch', message => 'one.txt: Second' },
+        ]
+    );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    $result = run_commit( $self, '--skip' );
+    is( $result->{returncode}, 0, $result->{stderr} );
+
+    $lines[4] = "different edit\n";
+    write_file( $file, join( '', @lines ) );
+    $result = run_commit($self);
+    isnt( $result->{returncode}, 0, 'a missing prepared edit still stops review' );
+    is( git( $self, 'rev-parse', 'HEAD' ), $head, 'the mismatch creates no commit' );
+
+    write_file( $file, $prepared );
+    git( $self, 'add', 'one.txt' );
+    $result = run_commit($self);
+    is( $result->{returncode}, 0, $result->{stderr} );
+    $lines[2] = "line 3\n";
+    $lines[4] = "kept edit\n";
+    is(
+        git( $self, 'show', 'HEAD:one.txt' ),
+        trim( join( '', @lines ) ),
+        'the commit includes only the kept line'
+    );
+    is( git( $self, 'show', ':one.txt' ), trim($prepared), 'the skipped line stays staged' );
+    is( read_file($file),                 $prepared,       'both edits remain in the working file' );
 }
 
 sub preserves_utf8_commit_messages {
@@ -1243,6 +1361,9 @@ run_cases(
         staged_final_state_allows_overlapping_groups     => \&staged_final_state_allows_overlapping_groups,
         help_and_completion_are_read_only                => \&help_and_completion_are_read_only,
         commits_groups_and_cleans_up                     => \&commits_groups_and_cleans_up,
+        skips_one_pending_step_and_resumes               => \&skips_one_pending_step_and_resumes,
+        skipping_passes_an_already_applied_step          => \&skipping_passes_an_already_applied_step,
+        skipping_preserves_nearby_edits                  => \&skipping_preserves_nearby_edits,
         captures_selected_paths_literally                => \&captures_selected_paths_literally,
         preserves_utf8_commit_messages                   => \&preserves_utf8_commit_messages,
         preserves_utf8_inline_patches                    => \&preserves_utf8_inline_patches,
