@@ -280,6 +280,19 @@ sub preserves_utf8_commit_messages {
     is( git( $self, 'log', '-1', '--format=%B' ), $message, 'the commit retains the proposed message' );
 }
 
+sub preserves_utf8_inline_patches {
+    my ($self) = @_;
+    my $content = "one café 新\n";
+    write_file( "$self->{repo}/one.txt", $content );
+    my $patch  = git( $self, 'diff', '--binary', '--full-index', '--', 'one.txt' ) . "\n";
+    my $result = generate( $self, [ { patch => $patch, message => 'one.txt: Apply the inline patch' } ] );
+    is( $result->{returncode}, 0,  $result->{stderr} );
+    is( $result->{stderr},     '', 'inline UTF-8 patch generates without encoding warnings' );
+    my $review = run_commit($self);
+    is( $review->{returncode},                0,              $review->{stderr} );
+    is( git( $self, 'show', 'HEAD:one.txt' ), trim($content), 'review preserves the inline patch bytes' );
+}
+
 sub interrupted_sequence_resumes_after_branch_switch {
     my ($self) = @_;
     prepare_two($self);
@@ -1232,6 +1245,7 @@ run_cases(
         commits_groups_and_cleans_up                     => \&commits_groups_and_cleans_up,
         captures_selected_paths_literally                => \&captures_selected_paths_literally,
         preserves_utf8_commit_messages                   => \&preserves_utf8_commit_messages,
+        preserves_utf8_inline_patches                    => \&preserves_utf8_inline_patches,
         interrupted_sequence_resumes_after_branch_switch =>
           \&interrupted_sequence_resumes_after_branch_switch,
         retry_restores_only_the_commit_message               => \&retry_restores_only_the_commit_message,

@@ -229,6 +229,7 @@ sub generate {
         if ( exists $group->{patch} ) {
             !exists $group->{patch_file} or die "A group cannot contain patch and patch_file.\n";
             $patch = $group->{patch};
+            $patch = encode_utf8($patch) if defined($patch) && defined($plan_directory);
         }
         elsif ( exists $group->{patch_file} ) {
             !exists $group->{files} or die "Each group needs either files or patch_file.\n";
