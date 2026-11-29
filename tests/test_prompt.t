@@ -1033,7 +1033,7 @@ FISH
     printf '\n'
 end
 FISH
-    my $expected = join '', map { "login $_->[1] =0\n[\$] \neditor $_->[1]\n" } @cases;
+    my $expected = join '', map { "login $_->[1]\n[\$] \neditor $_->[1]\n" } @cases;
     is( output( shell( $self, $body ) ),
         $expected, 'prompt and title share longest directory aliases and home fallback' );
 }
@@ -1068,7 +1068,7 @@ end
 FISH
     is(
         output( shell( $self, $body ) ),
-        "login \$TMPDIR/child =0\n[\$] \neditor \$TMPDIR/child\n" x 2,
+        "login \$TMPDIR/child\n[\$] \neditor \$TMPDIR/child\n" x 2,
         'logical and resolved directories use the same alias in prompts and titles'
     );
 }
