@@ -1,5 +1,6 @@
 use strict;
 use warnings;
+use utf8;
 use FindBin;
 use lib $FindBin::Bin;
 use TestHelpers;
@@ -94,7 +95,7 @@ sub git {
 
 sub generate {
     my ( $self, $groups, @arguments ) = @_;
-    write_file( "$self->{temporary}/plan.json", encode_json( { groups => $groups } ) );
+    write_file( "$self->{temporary}/plan.json", JSON::PP->new->ascii->encode( { groups => $groups } ) );
     return run_command(
         [ $self->{generator} // "$root/codex/commitgen", @arguments, "$self->{temporary}/plan.json" ],
         { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
@@ -264,6 +265,19 @@ sub captures_selected_paths_literally {
     is( git( $self, 'diff', '--name-only', 'HEAD^', 'HEAD' ),
         'one[1].txt', 'the group captures the literal filename' );
     is( git( $self, 'status', '--porcelain' ), '?? one1.txt', 'the glob match is left unstaged' );
+}
+
+sub preserves_utf8_commit_messages {
+    my ($self) = @_;
+    write_file( "$self->{repo}/one.txt", "selected\n" );
+    my $message   = "one.txt: Préparer le café\n\nGarder les accents.";
+    my $generated = generate( $self, [ { files => ['one.txt'], message => $message } ] );
+    is( $generated->{returncode}, 0,  $generated->{stderr} );
+    is( $generated->{stderr},     '', 'validation accepts the UTF-8 commit message' );
+    my $result = run_commit($self);
+    is( $result->{returncode},                    0,        $result->{stderr} );
+    is( $result->{stderr},                        '',       'review and commit preserve the UTF-8 encoding' );
+    is( git( $self, 'log', '-1', '--format=%B' ), $message, 'the commit retains the proposed message' );
 }
 
 sub interrupted_sequence_resumes_after_branch_switch {
@@ -1217,6 +1231,7 @@ run_cases(
         help_and_completion_are_read_only                => \&help_and_completion_are_read_only,
         commits_groups_and_cleans_up                     => \&commits_groups_and_cleans_up,
         captures_selected_paths_literally                => \&captures_selected_paths_literally,
+        preserves_utf8_commit_messages                   => \&preserves_utf8_commit_messages,
         interrupted_sequence_resumes_after_branch_switch =>
           \&interrupted_sequence_resumes_after_branch_switch,
         retry_restores_only_the_commit_message               => \&retry_restores_only_the_commit_message,
