@@ -4,7 +4,6 @@ function fish_prompt
     git_prompt_ensure
     set -l normal "$(set_color --reset)"
     set -l cwd_color "$(set_color $fish_color_cwd)"
-    set -l prompt_status_color "$(set_color cyan)"
     set -l suffix_color "$(set_color --bold)"
 
     set -l suffix '$'
@@ -14,7 +13,7 @@ function fish_prompt
 
     set -l prompt_status
     if test "$last_status" -ne 0
-        set prompt_status_color "$(set_color --underline --italics yellow)"
+        set -l prompt_status_color "$(set_color --underline --italics yellow)"
         set suffix "$(set_color --underline yellow)$suffix$normal"
         set prompt_status " =$prompt_status_color$last_status$normal"
     end
