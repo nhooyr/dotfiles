@@ -234,7 +234,7 @@ package.preload['nvim-treesitter'] = function()
     assert(require('after_update'), 'plugin updates refresh the module index before loading parser helpers')
     local function task(kind)
         return function(languages)
-            assert(vim.deep_equal(languages, { 'go' }))
+            assert(vim.deep_equal(languages, { 'go', 'markdown' }))
             calls[#calls + 1] = kind
             return { wait = function(_, timeout)
                 assert(timeout == 300000)
