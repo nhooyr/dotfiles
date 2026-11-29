@@ -1731,6 +1731,31 @@ end
 LUA
 }
 
+sub hidden_markdown_fold_undo {
+    my ($self) = @_;
+    run_script( $self, <<'LUA' );
+local buf = vim.api.nvim_create_buf(true, false)
+vim.api.nvim_set_current_buf(buf)
+vim.bo.filetype = 'markdown'
+vim.cmd.vsplit()
+local windows = vim.fn.win_findbuf(buf)
+local other = vim.api.nvim_create_buf(false, true)
+for _, win in ipairs(windows) do
+    eq(vim.wo[win].foldmethod, 'expr', 'each split caches the Tree-sitter folds')
+    vim.api.nvim_win_set_buf(win, other)
+end
+eq(vim.fn.win_findbuf(buf), {}, 'the Markdown buffer is hidden')
+vim.bo[buf].filetype = 'text'
+feed('<Leader>s')
+for _, win in ipairs(windows) do
+    vim.api.nvim_set_current_win(win)
+    vim.api.nvim_set_current_buf(buf)
+    eq({ vim.wo.foldmethod, vim.wo.foldexpr }, { 'indent', '0' },
+        'reopening restores fold defaults in each split')
+end
+LUA
+}
+
 sub markdown_tick {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2511,6 +2536,7 @@ run_cases(
         find_files_quickfix                     => \&find_files_quickfix,
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
         markdown_reindent                       => \&markdown_reindent,
+        hidden_markdown_fold_undo               => \&hidden_markdown_fold_undo,
         markdown_tick                           => \&markdown_tick,
         dated_note_navigation                   => \&dated_note_navigation,
         insert_filename_completion              => \&insert_filename_completion,
