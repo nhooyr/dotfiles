@@ -26,22 +26,10 @@
 function __fzf_defaults
     # $argv[1]: Prepend to FZF_DEFAULT_OPTS_FILE and FZF_DEFAULT_OPTS
     # $argv[2..]: Append to FZF_DEFAULT_OPTS_FILE and FZF_DEFAULT_OPTS
-    test -n "$FZF_TMUX_HEIGHT"; or set -l FZF_TMUX_HEIGHT 40%
     string join ' ' -- \
-        "--height $FZF_TMUX_HEIGHT --min-height=20+ --bind=ctrl-z:ignore" $argv[1] \
+        --bind=ctrl-z:ignore $argv[1] \
         (test -r "$FZF_DEFAULT_OPTS_FILE"; and string join -- ' ' <$FZF_DEFAULT_OPTS_FILE) \
         $FZF_DEFAULT_OPTS $argv[2..]
-end
-
-function __fzfcmd
-    test -n "$FZF_TMUX_HEIGHT"; or set -l FZF_TMUX_HEIGHT 40%
-    if test -n "$FZF_TMUX_OPTS"
-        echo "fzf-tmux $FZF_TMUX_OPTS -- "
-    else if test "$FZF_TMUX" = 1
-        echo "fzf-tmux -d$FZF_TMUX_HEIGHT -- "
-    else
-        echo fzf
-    end
 end
 
 function __fzf_parse_commandline -d 'Return the directory, query and option prefix as NUL-separated fields'
@@ -81,26 +69,19 @@ function fzf-history-widget -d "Show command history"
     set -l -- command_line (commandline)
     set -l -- current_line (commandline -L)
     set -l -- total_lines (count $command_line)
-    set -l -- fzf_query (string escape -- $command_line[$current_line])
+    set -l -- fzf_query "$command_line[$current_line]"
     # Pass the current colors to the preview's fish_indent builtin.
     set -l -- color_init "$(for name in $(set --names | string match -- 'fish_color_*')
         string join ' ' -- set -g -- "$name" $(string escape -- $$name)
     end)"
     set -l -- fzf_shell $(string join ' ' -- $(string escape -- $(status fish-path) -C "$color_init" -c))
 
-    set -lx -- FZF_DEFAULT_COMMAND "builtin history -z --show-time=(set_color $fish_color_comment 2>/dev/null; or set_color normal)\"%F %a %T%t%s%t\"(set_color normal)"
-
-    # Enable syntax highlighting colors on fish v4.3.3 and newer
-    if string match -qr -- '^\\d\\d+|^4\\.[4-9]|^4\\.3\\.[3-9]' $version
-        set -a -- FZF_DEFAULT_COMMAND "--color=always"
-    end
+    set -l history_command "builtin history -z --color=always --show-time=(set_color $fish_color_comment 2>/dev/null; or set_color normal)\"%F %a %T%t%s%t\"(set_color normal)"
 
     set -lx -- FZF_DEFAULT_OPTS (__fzf_defaults '' \
-    '--with-nth=2.. --nth=2..,.. --scheme=history --multi --no-multi-line' \
+    '--nth=2..,.. --scheme=history --multi --no-multi-line' \
     '--no-wrap --wrap-sign="\t\t\t↳ " --preview-wrap-sign="↳ " --freeze-left=1' \
-    '--bind="alt-enter:become(set -g fzf_temp {+sf3..}; string join0 -- (string split0 -- <$fzf_temp | fish_indent -i); unlink $fzf_temp &>/dev/null)"' \
-    '--bind="alt-t:change-with-nth(1,3..|3..|2..)"' \
-    "--bind='shift-delete:execute-silent(eval builtin history delete -Ce -- (string escape -n -- (string split0 -- <{+sf3..})))+reload($FZF_DEFAULT_COMMAND)'" \
+    "--bind='shift-delete:execute-silent(eval builtin history delete -Ce -- (string escape -n -- (string split0 -- <{+sf3..})))+reload($history_command)'" \
     "--bind=ctrl-r:toggle-sort,alt-r:toggle-raw --highlight-line $FZF_CTRL_R_OPTS" \
     '--accept-nth=3.. --delimiter="\t" --tabstop=4 --ansi --read0 --print0 --with-shell='$(string escape -n -- "$fzf_shell"))
 
@@ -109,7 +90,7 @@ function fzf-history-widget -d "Show command history"
         # Prepend the options to allow user overrides
         set -p -- FZF_DEFAULT_OPTS \
             '--bind="focus,multi,resize:bg-transform:if test \\"$FZF_COLUMNS\\" -gt 100 -a \\\\( \\"$FZF_SELECT_COUNT\\" -gt 0 -o \\\\( -z \\"$FZF_WRAP\\" -a (string join0 -- <{f3..} | string length) -gt (math $FZF_COLUMNS - (switch $FZF_WITH_NTH; case 2..; echo 13; case 1,3..; echo 25; case 3..; echo 1; end)) \\\\) -o (string split0 -- <{sf3..} | fish_indent | count) -gt 1 \\\\); echo show-preview; else; echo hide-preview; end"' \
-            '--preview="test \\"$FZF_SELECT_COUNT\\" -gt 0; and string split0 -- <{+sf3..} | fish_indent (string match -q -- 3.\\\\* $version; or echo -- --only-indent) --ansi; and echo -n \\\\n; string collect -- \\\\#\\\\ {1} (string split0 -- <{sf3..}) | fish_indent --ansi"' \
+            '--preview="test \\"$FZF_SELECT_COUNT\\" -gt 0; and string split0 -- <{+sf3..} | fish_indent --only-indent --ansi; and echo -n \\\\n; string collect -- \\\\#\\\\ {1} (string split0 -- <{sf3..}) | fish_indent --ansi"' \
             '--preview-window="right,50%,wrap-word,follow,info,hidden"'
     end
 
@@ -118,11 +99,9 @@ function fzf-history-widget -d "Show command history"
     # Merge history from other sessions before searching
     test -z "$fish_private_mode"; and builtin history merge
 
-    set -l finder "_fzf_exec $(__fzfcmd) --query=$fzf_query"
-    if test "$argv[1]" = --first
-        set finder "_fzf_select fzf-history-first-widget $fzf_query"
-    end
-    set -l result $(eval $FZF_DEFAULT_COMMAND \| "$finder" | string split0)
+    set -l widget fzf-history-widget
+    test "$argv[1]" = --first; and set widget fzf-history-first-widget
+    set -l result $(eval "$history_command" | _fzf_select "$widget" "$fzf_query" | string split0)
     set -q __fzf_error[1]; and return 1
     if set -q result[1]
         if test "$total_lines" -eq 1
@@ -166,77 +145,25 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
     # The expansion pattern is the token with any open quote closed, or is empty.
     set -l -- glob_pattern (string match -r -- $r_glob $token | string collect)(string match -r -- $r_quote $token | string collect -a)
 
-    set -l -- cl_tokenize_opt --tokens-expanded
-    string match -q -- '3.*' $version
-    and set -- cl_tokenize_opt --tokenize
-
-    # Set command line tokens without any leading variable definitions or launcher
-    # commands (including their options, but not any option arguments).
-    set -l -- r_cmd '^(?:(?:builtin|command|doas|env|sudo|\\w+=\\S*|-\\S+)\\s+)*\\K[\\s\\S]+'
-    set -l -- cmd (commandline $cl_tokenize_opt --input=(commandline -pc | string match -r $r_cmd))
-    test -z "$token"
-    and set -a -- cmd ''
-
-    # Set fzf options
-    test -z "$FZF_TMUX_HEIGHT"
-    and set -l -- FZF_TMUX_HEIGHT 40%
-
-    set -lax -- FZF_DEFAULT_OPTS \
-        "--height=$FZF_TMUX_HEIGHT --min-height=20+ --bind=ctrl-z:ignore" \
-        (test -r "$FZF_DEFAULT_OPTS_FILE"; and string join -- ' ' <$FZF_DEFAULT_OPTS_FILE) \
-        $FZF_DEFAULT_OPTS '--bind=alt-r:toggle-raw --multi --wrap=word --reverse' \
-        (if test -n "$glob_pattern"; string collect -- $FZF_EXPANSION_OPTS; else;
-      string collect -- $FZF_COMPLETION_OPTS; end; string escape -n -- $argv) \
-        --with-shell=(status fish-path)\\ -c
+    set -l opts "$FZF_COMPLETION_OPTS"
+    test -z "$glob_pattern"; or set opts "$FZF_EXPANSION_OPTS"
+    set -lx FZF_DEFAULT_OPTS $(__fzf_defaults '' \
+        '--bind=alt-r:toggle-raw --multi --wrap=word --reverse' \
+        "$opts --with-shell=$(string escape -- "$(status fish-path) -c")")
 
     set -lx FZF_DEFAULT_OPTS_FILE
-
-    set -l -- fzf_cmd _fzf_exec fzf
-    test "$FZF_TMUX" = 1
-    and set -- fzf_cmd _fzf_exec fzf-tmux $FZF_TMUX_OPTS -d$FZF_TMUX_HEIGHT --
-
     set -l result
 
-    # Get the completion list from stdin when it's not a tty
-    if not isatty stdin
-        set -l -- custom_post_func _fzf_post_complete_$cmd[1]
-        functions -q $custom_post_func
-        or set -- custom_post_func _fzf_complete_$cmd[1]_post
-
-        if functions -q $custom_post_func
-            $fzf_cmd | $custom_post_func $cmd | while read -l r
-                set -a -- result $r
-            end
-        else if string match -q -- '*--print0*' "$FZF_DEFAULT_OPTS"
-            $fzf_cmd | while read -lz r
-                set -a -- result $r
-            end
-        else
-            $fzf_cmd | while read -l r
-                set -a -- result $r
-            end
-        end
-
-        # Wildcard expansion
-    else if test -n "$glob_pattern"
+    if test -n "$glob_pattern"
         # Set the command to be run by fzf, so there is a visual indicator and an
         # easy way to abort on long recursive searches.
         set -lx -- FZF_DEFAULT_COMMAND "for i in $glob_pattern;" \
             'test -d "$i"; and string match -qv -- "*/" $i; and set -- i $i/;' \
             'string join0 -- $i; end'
 
-        set -- result (string escape -n -- ($fzf_cmd --read0 --print0 --scheme=path --no-multi-line | string split0))
+        set result $(string escape -n -- $(_fzf_exec --read0 --print0 --scheme=path --no-multi-line | string split0))
 
-        # Command completion
     else
-        # Call custom function if defined
-        set -l -- custom_func _fzf_complete_$cmd[1]
-        if functions -q $custom_func; and not set -q __fzf_no_custom_complete
-            set -lx __fzf_no_custom_complete
-            $custom_func $cmd
-            return
-        end
-
         # Workaround for complete not having newlines in results
         if string match -qr -- '\\n' $token
             set -- token (string replace -ra -- '(?<!\\\\)(?:\\\\\\\\)*\\K\\\\\$' '\\\\\\\\\$' $token | string collect)
@@ -244,7 +171,7 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
             set -- token (string replace -ra -- '\\n' '\\\\n' $token | string collect)
         end
 
-        set -l -- prefix_tokens $(string escape -n -- $(commandline -pc $cl_tokenize_opt))
+        set -l prefix_tokens $(string escape -n -- $(commandline -pc --tokens-expanded))
         set -l -- list $(complete -C --escape -- "$(string join ' ' -- $prefix_tokens "$token")")
         if test -n "$list"
             # Get the initial tabstop value
@@ -262,7 +189,7 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
             end
             set -- tabstop (math $tabstop + 4)
 
-            set -- result (string collect -- $list | $fzf_cmd --delimiter="\t" --tabstop=$tabstop --wrap-sign=\t"↳ " --accept-nth=1)
+            set result $(string collect -- $list | _fzf_exec --delimiter="\t" --tabstop="$tabstop" --wrap-sign=\t"↳ " --accept-nth=1)
         end
     end
 
@@ -280,13 +207,4 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
 
     commandline -f repaint
     test -n "$result"
-end
-
-function _fzf_complete
-    set -l fzf_args
-    for i in $argv
-        string match -q -- -- $i; and break
-        set -a -- fzf_args $i
-    end
-    fzf_complete $fzf_args
 end

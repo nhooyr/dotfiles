@@ -56,12 +56,12 @@ end
 
 function _fzf_exec
     if not set -q __fzf_error
-        $argv
+        fzf $argv
         return
     end
 
     set -l diagnostic
-    $argv 2>| read --null diagnostic
+    fzf $argv 2>| read --null diagnostic
     set -l code "$pipestatus[1]"
     switch "$code"
         case 0
@@ -77,7 +77,7 @@ end
 
 function _fzf_select --argument-names widget query
     if contains -- "$widget" fzf-path-first-widget fzf-history-first-widget
-        _fzf_exec fzf --filter="$query" | read --null --local result
+        _fzf_exec --filter="$query" | read --null --local result
         or return 1
         if test "$__fzf_error[1]" = 141
             # Reading only the first match intentionally closes fzf's pipe.
@@ -85,7 +85,7 @@ function _fzf_select --argument-names widget query
         end
         not set -q __fzf_error[1]; and printf '%s\0' "$result"
     else
-        _fzf_exec fzf --query="$query"
+        _fzf_exec --query="$query"
     end
 end
 
