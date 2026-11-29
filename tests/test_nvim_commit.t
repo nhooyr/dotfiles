@@ -196,11 +196,13 @@ sub unstaged_verbose_diff {
     put( $self, 'one.txt', "staged\n" );
     put( $self, 'two.txt', "unstaged\n" );
     git( $self, 'add', 'one.txt' );
-    my $snapshot = edit( $self, 'commit', '-vv' );
-    prefixed( $snapshot, 'one.txt' );
-    my $stat = join( "\n", @{ stat_lines($snapshot) } );
-    like( $stat, qr/one\.txt.*\|.*2.*\+-/, 'the stat describes the staged edit' );
-    unlike( $stat, qr/two\.txt/, 'the stat excludes unstaged changes with -vv' );
+    for my $args ( [], ['--cleanup=scissors'] ) {
+        my $snapshot = edit( $self, 'commit', '-vv', @$args );
+        prefixed( $snapshot, 'one.txt' );
+        my $stat = join( "\n", @{ stat_lines($snapshot) } );
+        like( $stat, qr/one\.txt.*\|.*2.*\+-/, 'the stat describes the staged edit' );
+        unlike( $stat, qr/two\.txt/, 'the stat excludes unstaged changes with -vv' );
+    }
 }
 
 sub preview_stat_is_once_and_not_committed {
