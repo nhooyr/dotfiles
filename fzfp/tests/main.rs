@@ -3190,6 +3190,20 @@ fn local_directory_version_sort_places_directories_first() {
 }
 
 #[test]
+fn git_metadata_directory_skips_worktree_priorities() {
+    let fixture = Fixture::new();
+    let metadata = fixture.repo.join(".git");
+    let paths = from_input(
+        fixture
+            .command(&metadata, Path::new(""), "-fd", &[])
+            .current_dir(&metadata)
+            .env("FZFP_PREFER", "1"),
+        &[],
+    );
+    assert!(paths.contains(&OsString::from("HEAD")));
+}
+
+#[test]
 fn deleted_git_files_do_not_promote_parent_directories() {
     let fixture = Fixture::new();
     for name in [

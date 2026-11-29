@@ -259,7 +259,7 @@ pub(super) fn start_changes<'a>(
 fn worktree_root(directory: &Path) -> Option<&Path> {
     directory.ancestors().find(|ancestor| {
         let git = ancestor.join(".git");
-        git.is_file() || git.join("HEAD").is_file()
+        !directory.starts_with(&git) && (git.is_file() || git.join("HEAD").is_file())
     })
 }
 
