@@ -176,6 +176,9 @@ close $file or die "$name: $script: $!\n";
 chmod 0700, $script or die "$name: $script: $!\n";
 my $command = path_quote( abs_path($script) );
 copy_command( 'pbcopy', $command );
+if ( $from_stdin && open my $terminal, '<', '/dev/tty' ) {
+    open STDIN, '<&', $terminal or die "$name: cannot attach the editor to the terminal: $!\n";
+}
 my $status = system 'editor', $script;
 die "$name: could not run editor: $!\n" if $status == -1;
 
