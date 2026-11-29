@@ -79,8 +79,8 @@ end
 LUA
     my $result = run_command(
         [
-            $nvim, '--headless', '-n', '-i', 'NONE', '-u', "$self->{temporary}/init.vim",
-            '--',  @{ $arguments // [ $self->{env}{TEST_ORIGINAL} ] }
+            $nvim, '--headless', '-n', '-i', 'NONE', '-u',
+            "$self->{temporary}/init.vim", '--', @{ $arguments // [ $self->{env}{TEST_ORIGINAL} ] }
         ],
         { env => $self->{env}, cwd => $self->{temporary}, timeout => 15 }
     );
@@ -283,8 +283,9 @@ sub quickfix_title_directory_aliases {
     my ($self) = @_;
     $self->{env}{HOME} = absolute_path( $self->{env}{HOME} );
     make_path("$self->{env}{HOME}/project space");
-    $self->{env}{TEST_PROJECT} = absolute_path("$self->{env}{HOME}/project space");
-    $self->{env}{DIRALIS}      = 'HOME:TEST_PROJECT';
+    $self->{env}{TEST_PROJECT} =
+      absolute_path("$self->{env}{HOME}/project space");
+    $self->{env}{DIRALIS} = 'HOME:TEST_PROJECT';
     run_script( $self, <<'LUA' );
 local home, project = vim.env.HOME, vim.env.TEST_PROJECT
 local outside = vim.fn.resolve(vim.env.TEST_ORIGINAL)
@@ -313,7 +314,8 @@ LUA
 
 sub quickfix_search_directory {
     my ($self) = @_;
-    plan skip_all => 'ripgrep and fd are needed to test search titles' unless which('rg') && which('fd');
+    plan skip_all => 'ripgrep and fd are needed to test search titles'
+      unless which('rg') && which('fd');
     my $directory = "$self->{env}{HOME}/search";
     make_path( $directory, "$self->{temporary}/other" );
     write_file( "$directory/match.txt", "needle\n" );
@@ -780,7 +782,8 @@ sub nested_module_reload {
     my ($self) = @_;
     my $copy = "$self->{temporary}/config-copy";
     make_path("$copy/nvim/lua/nested");
-    copy_preserve( "$root/nvim/$_", "$copy/nvim/$_" ) for qw(init.vim highlights.vim pack-lock.json);
+    copy_preserve( "$root/nvim/$_", "$copy/nvim/$_" )
+      for qw(init.vim highlights.vim pack-lock.json);
     for my $source ( grep { /\.lua$/ } @{ directory_entries("$root/nvim/lua") } ) {
         copy_preserve( $source, "$copy/nvim/lua/" . basename($source) );
     }
@@ -1625,7 +1628,8 @@ LUA
 
 sub ripgrep_quickfix {
     my ($self) = @_;
-    plan skip_all => 'ripgrep is needed to test quickfix search' unless which('rg');
+    plan skip_all => 'ripgrep is needed to test quickfix search'
+      unless which('rg');
     my $directory = "$self->{temporary}/search";
     make_path($directory);
     write_file( "$directory/visible.txt", "header\nprefix Needle value\nprefix needle value\n" );
@@ -1740,6 +1744,51 @@ eq(get_lines(), {
     '- 1. [ ] next', '  1. [x] first', '     details', '- other parent',
 }, 'a nested ordered list keeps its parent marker on the first line')
 eq(vim.api.nvim_win_get_cursor(0), { 2, 9 }, 'the cursor follows the nested task')
+LUA
+}
+
+sub dated_note_navigation {
+    my ($self) = @_;
+    my $notes = "$self->{temporary}/dated notes";
+    $self->{env}{notes} = $notes;
+    make_path( map { "$notes/$_" } qw(2025/12 2026/01 2026/02) );
+    for my $date ( '2025/12/31', '2026/01/02', '2026/01/20', '2026/02/01' ) {
+        write_file( "$notes/$date.md", "# $date\n" );
+    }
+    write_file( "$notes/2026/01/README.md", "# Month\n" );
+    make_path("$notes/2026/01/03.md");
+    run_script( $self, <<'LUA' );
+local note_root = vim.uv.fs_realpath(vim.env.notes)
+local error_message
+vim.notify = function(message, level)
+    eq(level, vim.log.levels.ERROR, 'note limits are reported as errors')
+    error_message = message
+end
+local function expect(date)
+    eq(vim.uv.fs_realpath(vim.api.nvim_buf_get_name(0)), note_root .. '/' .. date .. '.md', 'current note')
+end
+
+eq(vim.fn.maparg('<M-p>', 'i'), '', 'the old Insert mapping is absent')
+eq(vim.fn.maparg('<M-p>', 'c'), '', 'the old command-line mapping is absent')
+feed('<M-n>')
+expect('2026/02/01')
+feed('<M-n>')
+eq(error_message, 'No next note', 'the latest note has no next note')
+expect('2026/02/01')
+feed('<M-p>')
+expect('2026/01/20')
+feed('2<M-p>')
+expect('2025/12/31')
+feed('<M-p>')
+eq(error_message, 'No previous note', 'the earliest note has no previous note')
+expect('2025/12/31')
+feed('<M-n>')
+expect('2026/01/02')
+feed('2<M-n>')
+expect('2026/02/01')
+vim.cmd.enew()
+feed('<M-p>')
+expect('2026/02/01')
 LUA
 }
 
@@ -2099,11 +2148,6 @@ for _, case in ipairs({
         eq(vim.api.nvim_win_get_cursor(0), { 1, 2 }, case[1] .. ' preserves the original cursor')
     end
 end
-vim.fn.setreg('+', 'Z', 'v')
-vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'abc' })
-vim.api.nvim_win_set_cursor(0, { 1, 0 })
-feed('A<M-p>x<Esc>')
-eq(vim.api.nvim_get_current_line(), 'abcZx', 'Insert Alt-p preserves the insertion point at end of line')
 LUA
 }
 
@@ -2326,6 +2370,7 @@ run_cases(
         find_files_quickfix                     => \&find_files_quickfix,
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
         markdown_tick                           => \&markdown_tick,
+        dated_note_navigation                   => \&dated_note_navigation,
         find_files_async_results                => \&find_files_async_results,
         find_files_config_reload                => \&find_files_config_reload,
         find_files_preserve_insert_mode         => \&find_files_preserve_insert_mode,
