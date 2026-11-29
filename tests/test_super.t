@@ -204,6 +204,13 @@ sub parent_exit_cleans_descendants {
     wait_for_cleanup($job);
 }
 
+sub orphaned_start_is_hup {
+    my $script = 'BEGIN { *CORE::GLOBAL::getppid = sub { 1 } } do shift; die $@ || $!;';
+    my $result = run_command( [ $perl, '-e', $script, $super, $perl, '-e', 'print "started\n"' ] );
+    is( $result->{returncode}, 129, 'a supervisor already reparented to PID 1 returns HUP status' );
+    is( $result->{stdout},     '',  'the command never starts' );
+}
+
 run_cases(
     {
         help_and_errors                           => \&help_and_errors,
@@ -212,6 +219,7 @@ run_cases(
         completion_cleans_descendants             => \&completion_cleans_descendants,
         signals_clean_descendants                 => \&signals_clean_descendants,
         parent_exit_cleans_descendants            => \&parent_exit_cleans_descendants,
+        orphaned_start_is_hup                     => \&orphaned_start_is_hup,
     },
     \&setup
 );

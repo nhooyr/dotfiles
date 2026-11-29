@@ -28,6 +28,7 @@ shift @ARGV if @ARGV && $ARGV[0] eq '--';
 @ARGV or die $usage;
 
 my $parent = getppid();
+exit 129 if $parent == 1;    # The caller exited before startup.
 my ( $child, $reaped );
 
 END {
