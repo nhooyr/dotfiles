@@ -15,16 +15,24 @@ local function unquote_path(path)
 	if path:gsub('\\.', ''):match('^"[^"]*"$') then return vim.fn.eval(path) end
 end
 
+local function find_line(lines, pattern, start)
+	for i = start, #lines do
+		if lines[i]:find(pattern) then return i end
+	end
+end
+
 function add_stat()
 	if vim.b.gitcommit_stat_rows then return end
 	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
-	local header = vim.fn.match(lines, '^# Changes to be committed:$')
-	local finish = vim.fn.match(lines, '^#$', header + 1)
-	local cutoff = vim.fn.match(lines, '^# -\\+ >8 -\\+$')
-	local first = vim.fn.match(lines, '^diff --git ', cutoff + 1)
-	if header < 0 or finish < 0 or cutoff < 0 or first < 0 then return end
-	local last = vim.fn.match(lines, '^#', first + 1)
-	local patch = table.concat(lines, '\n', first + 1, last < 0 and #lines or last) .. '\n'
+	local header = find_line(lines, '^# Changes to be committed:$', 1)
+	if not header then return end
+	local finish = find_line(lines, '^#$', header + 1)
+	local cutoff = find_line(lines, '^# %-+ >8 %-+$', 1)
+	if not finish or not cutoff then return end
+	local first = find_line(lines, '^diff %-%-git ', cutoff + 1)
+	if not first then return end
+	local last = find_line(lines, '^#', first + 1)
+	local patch = table.concat(lines, '\n', first, last and last - 1 or #lines) .. '\n'
 	local result
 	local unprefixed = ('\n' .. patch):find('\ndiff %-%-git ([^\n]+) %1\n')
 	for _, strip in ipairs(unprefixed and { 0, 1 } or { 1, 0 }) do
@@ -47,7 +55,7 @@ function add_stat()
 		if decoded then tails[decoded], tails[vim.json.encode(decoded)] = tail, tail end
 	end
 	local rows, width = {}, 0
-	for i = header + 2, finish do
+	for i = header + 1, finish - 1 do
 		local row = lines[i]
 		local status, path = row:match('^#\t([^:]+):%s+(.+)$')
 		if not path then return end
@@ -56,24 +64,30 @@ function add_stat()
 		width = math.max(width, vim.fn.strdisplaywidth(row))
 	end
 	local output = { '#\tstat:       ' .. stat[count + 1]:gsub('^%s+', '') }
-	local original = { [output[1]] = lines[header + 1] }
+	local original = { [output[1]] = lines[header] }
 	for _, row in ipairs(rows) do
 		local padding = string.rep(' ', width - vim.fn.strdisplaywidth(row[1]))
 		output[#output + 1] = row[1] .. (row[2] and padding .. ' |' .. row[2] or '')
 		original[output[#output]] = row[1]
 	end
-	vim.api.nvim_buf_set_lines(0, header + 1, finish, false, output)
+	vim.api.nvim_buf_set_lines(0, header, finish - 1, false, output)
 	vim.b.gitcommit_stat_rows = original
 end
 
 function prefill_title()
 	if vim.fs.basename(vim.api.nvim_buf_get_name(0)) ~= 'COMMIT_EDITMSG' then return end
-	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
+	local chunk_size = 64
+	local lines = vim.api.nvim_buf_get_lines(0, 0, chunk_size, false)
 	if lines[1] ~= '' then return end
 
 	local files, non_test_files, staged = {}, {}, false
 	local original = vim.b.gitcommit_stat_rows or {}
-	for _, line in ipairs(lines) do
+	for i = 0, vim.api.nvim_buf_line_count(0) - 1 do
+		local offset = i % chunk_size
+		if offset == 0 and i > 0 then
+			lines = vim.api.nvim_buf_get_lines(0, i, i + chunk_size, false)
+		end
+		local line = lines[offset + 1]
 		line = original[line] or line
 		if line == '# Changes to be committed:' then
 			staged = true

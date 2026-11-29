@@ -422,6 +422,15 @@ sub prefer_paths_without_test {
     prefixed( edit( $self, 'commit' ), 'tests' );
 }
 
+sub large_staged_list {
+    my ($self) = @_;
+    seed($self);
+    put( $self, "tests/case-$_.t",  "new\n" ) for 1 .. 64;
+    put( $self, 'tools/editor.lua', "new\n" );
+    git( $self, 'add', '.' );
+    prefixed( edit( $self, 'commit' ), 'tools/editor.lua' );
+}
+
 sub most_common_word {
     my ($self) = @_;
     seed($self);
@@ -633,6 +642,7 @@ run_cases(
         directory_without_majority             => \&directory_without_majority,
         shared_word                            => \&shared_word,
         prefer_paths_without_test              => \&prefer_paths_without_test,
+        large_staged_list                      => \&large_staged_list,
         most_common_word                       => \&most_common_word,
         underscores_stay_within_words          => \&underscores_stay_within_words,
         shared_underscore_chunk                => \&shared_underscore_chunk,
