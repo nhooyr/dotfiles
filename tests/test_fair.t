@@ -452,6 +452,19 @@ sub test_sort_orders_entire_branch {
         'count: 100', 'ordinary fair continues from the maximum counter' );
 }
 
+sub test_sort_invoked_with_relative_path {
+    my ($self) = @_;
+    commit_at( $self, iso_epoch('2024-01-01T00:00:00Z'), 'earlier commit' );
+    my $result = run_command( [ './fish/functions/fair.pl', '--sort' ],
+        { cwd => $DOTFILES, env => { %{ $self->{env} }, fair => $self->{repo} }, timeout => 10 } );
+    assert_success( $self, $result );
+    is_deeply(
+        [ map { $_->[0] } @{ all_commit_metadata($self) } ],
+        [ "earlier commit\n", "count: 40\n", "count: 40\n" ],
+        'a relative script path works in the sequence editor'
+    );
+}
+
 sub test_sort_initializes_counter_and_preserves_index {
     my ($self) = @_;
     my $future = time + 3600;
@@ -828,6 +841,7 @@ run_cases(
         'test_sort_rejects_count_and_date_flags'            => \&test_sort_rejects_count_and_date_flags,
         'test_sort_stays_in_repository'                     => \&test_sort_stays_in_repository,
         'test_sort_orders_entire_branch'                    => \&test_sort_orders_entire_branch,
+        test_sort_invoked_with_relative_path                => \&test_sort_invoked_with_relative_path,
         'test_sort_initializes_counter_and_preserves_index' =>
           \&test_sort_initializes_counter_and_preserves_index,
         'test_sort_rejects_merge_history'              => \&test_sort_rejects_merge_history,
