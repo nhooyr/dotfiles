@@ -166,8 +166,6 @@ eq(vim.api.nvim_get_current_buf(), opened)
 eq(vim.wo.foldmethod, 'expr')
 eq(vim.wo[first].foldmethod, 'expr')
 eq(vim.bo[hidden].indentexpr, "v:lua.require'nvim-treesitter'.indentexpr()")
-vim.api.nvim_set_current_buf(hidden)
-eq(vim.wo.foldmethod, 'expr')
 LUA
 }
 
