@@ -1268,7 +1268,7 @@ impl Scanner {
             .ancestors()
             .find(|parent| parent.join(".git").exists());
         let root = git_root.unwrap_or(directory);
-        let case_insensitive = self.git_output(
+        let mut case_output = self.spawn_git(
             root,
             [
                 "config",
@@ -1279,11 +1279,7 @@ impl Scanner {
                 "--get",
                 "core.ignorecase",
             ],
-        )? == b"true\0";
-        let mut ignores = LocalIgnores {
-            matchers: Vec::new(),
-            case_insensitive,
-        };
+        )?;
         let default = config_home()
             .map(|config| config.join("git/ignore"))
             .unwrap_or_default();
@@ -1293,6 +1289,12 @@ impl Scanner {
         args.push(default.into_os_string());
         args.extend(["--get", "core.excludesFile"].map(OsString::from));
         let mut global = self.git_output(root, args)?;
+        let mut case = Vec::new();
+        case_output.read_to_end(&mut case)?;
+        let mut ignores = LocalIgnores {
+            matchers: Vec::new(),
+            case_insensitive: case == b"true\0",
+        };
         global.pop(); // Git terminates the path with NUL, even when explicitly empty.
         if !global.is_empty() {
             add_excludes(root, &root.join(OsString::from_vec(global)), &mut ignores);
