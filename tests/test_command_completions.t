@@ -92,12 +92,42 @@ sub wrappers_inherit_native_completions {
         qr/^--fixture-option\t/m, 'vgrep inherits installed rg completions' );
 }
 
+sub clipboard_commands_show_help_without_side_effects {
+    my ($self) = @_;
+    my $mock   = "$self->{root}/mock";
+    my $log    = "$self->{root}/clipboard-calls";
+    make_path($mock);
+    for my $command (qw(pbc pbcopy pbpaste oathtool)) {
+        write_file( "$mock/$command", <<'SH' );
+#!/bin/sh
+printf '%s\n' "${0##*/}" >>"$TEST_CLIPBOARD_LOG"
+SH
+        chmod 0755, "$mock/$command";
+    }
+    my %env = (
+        %{ $self->{env} },
+        PATH               => "$mock:$self->{env}{PATH}",
+        TEST_CLIPBOARD_LOG => $log,
+    );
+    for my $name (qw(nid nemail nlogin npass totp pbc)) {
+        for my $flag (qw(-h --help)) {
+            my $result = run_command( [ "$root/bin/$name", $flag ], { env => \%env } );
+            is( $result->{returncode}, 0, "$name $flag succeeds" );
+            like( $result->{stdout}, qr/^Usage: \Q$name\E\b/, "$name $flag prints help" );
+        }
+        like( complete( $self, "$name --he" ), qr/^--help\t/m, "$name completes the help option" );
+    }
+    ok( !-e $log, 'help does not generate or copy secret values' );
+}
+
 run_cases(
     {
-        sshf_delegates_after_forwarding_arguments => \&sshf_delegates_after_forwarding_arguments,
-        fzfp_tracks_two_argument_alias_options    => \&fzfp_tracks_two_argument_alias_options,
-        vidir_completes_flags_and_one_directory   => \&vidir_completes_flags_and_one_directory,
-        wrappers_inherit_native_completions       => \&wrappers_inherit_native_completions,
+        sshf_delegates_after_forwarding_arguments         => \&sshf_delegates_after_forwarding_arguments,
+        fzfp_tracks_two_argument_alias_options            => \&fzfp_tracks_two_argument_alias_options,
+        vidir_completes_flags_and_one_directory           => \&vidir_completes_flags_and_one_directory,
+        wrappers_inherit_native_completions               => \&wrappers_inherit_native_completions,
+        clipboard_commands_show_help_without_side_effects =>
+          \&clipboard_commands_show_help_without_side_effects,
     },
     \&setup
 );

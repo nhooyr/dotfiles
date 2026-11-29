@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf '%s\n' 'Usage: pbc' 'Print stdin and copy it to the clipboard, trimming one final newline from the copy.'
+	exit 0
+	;;
+esac
+
 # Nested helpers set PBC_SKIP so only the outermost result reaches the clipboard.
 if [ -n "${PBC_SKIP-}" ]; then
 	exec cat
