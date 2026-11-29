@@ -1,6 +1,13 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf 'Usage: lscolors\nShow examples of ls file and directory colors.\n'
+	exit 0
+	;;
+esac
+
 dir="$(mktemp -d "${TMPDIR:-/tmp}/lscolors.XXXXXX")"
 trap 'rm -rf "$dir"' 0
 trap 'exit 129' HUP

@@ -1,4 +1,11 @@
 #!/bin/sh
 set -eu
 
+case "${1-}" in
+-h | --help)
+	printf 'Usage: hpath\nRead standard input and abbreviate paths under HOME with ~.\n'
+	exit 0
+	;;
+esac
+
 exec perl -pe 's/(^|[\s"\x27(=:,\[<])\K\Q$ENV{HOME}\E(?=\/|$)/~/g'
