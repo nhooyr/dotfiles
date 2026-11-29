@@ -138,7 +138,7 @@ end
 assert(remote, 'netrw keeps the scp handler for sshv')
 assert(package.loaded.rendezvous == nil, 'rendezvous stays unloaded at startup')
 assert(package.loaded.snippets == nil, 'snippets stay unloaded until completion or expansion')
-assert(package.loaded.filelinecol == nil, 'file locations stay unloaded for ordinary files')
+assert(package.loaded['file:n:c'] == nil, 'file locations stay unloaded for ordinary files')
 assert(package.loaded.grep == nil, 'startup does not load a grep module')
 local grepprg = 'vgrep'
 eq(vim.o.grepprg, grepprg, 'grep resolves vgrep through PATH')
