@@ -52,7 +52,7 @@ PERL
 
 sub install_fish {
     my ( $self, @args ) = @_;
-    return run_command( [ "$root/ci/install-fish.sh", @args ], { env => $self->{env} } );
+    return run_command( [ "$root/ci/_install_fish.sh", @args ], { env => $self->{env} } );
 }
 
 sub installs_pinned_standalone_tools {
@@ -84,7 +84,7 @@ sub help_and_invalid_arguments_do_not_install {
     for my $option (qw(-h --help)) {
         my $result = install_fish( $self, $option );
         is( $result->{returncode}, 0, "$option succeeds" );
-        like( $result->{stdout}, qr/^Usage: install-fish\.sh\n/, 'prints usage' );
+        like( $result->{stdout}, qr/^Usage: _install_fish\.sh\n/, 'prints usage' );
     }
     is( install_fish( $self, '--invalid' )->{returncode}, 2, 'unknown arguments are rejected' );
     ok( !-e $self->{env}{TEST_LOG}, 'argument handling performs no download or installation' );
@@ -117,7 +117,7 @@ sub all_ci_entrypoints_use_the_shared_installer {
         my $text = read_file("$root/ci/$name");
         like(
             $text,
-            qr/if \[ "\$\{GITHUB_ACTIONS-\}" \]; then\n\t\.\/ci\/install-fish\.sh\n\tsudo apt-get update\n/,
+            qr{if \[ "\$\{GITHUB_ACTIONS-\}" \]; then\n\t\./ci/_install_fish\.sh\n\tsudo apt-get update\n},
             "$name installs Fish only in GitHub Actions"
         );
         like(

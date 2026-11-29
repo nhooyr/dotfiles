@@ -3,7 +3,7 @@ set -eu
 cd -- "$(dirname "$0")/.."
 
 if [ "${GITHUB_ACTIONS-}" ]; then
-	./ci/install-fish.sh
+	./ci/_install_fish.sh
 	sudo apt-get update
 	sudo apt-get install --yes shfmt cargo rust-clippy parallel
 fi
@@ -11,7 +11,7 @@ fi
 printf '%s\0' \
 	fish 'git ls-files --cached --others --exclude-standard -z -- "*.fish" |
 		perl -0ne "chomp; print qq{./\$_\\0} if -f && !-l" | xargs -0 -n1 fish --no-execute' \
-	perl '. ./ci/perl-files.sh; perl_files | xargs -0 -r -n1 perl -c' \
+	perl '. ./ci/_perl_files.sh; perl_files | xargs -0 -r -n1 perl -c' \
 	sh 'git ls-files --cached --others --exclude-standard -z |
 		perl -0ne "chomp; print qq{./\$_\\0} if -f && !-l" |
 		xargs -0 shfmt -f=0 | xargs -0 -n1 sh -n' \
