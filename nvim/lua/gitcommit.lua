@@ -49,9 +49,10 @@ function add_stat()
 	local rows, width = {}, 0
 	for i = header + 2, finish do
 		local row = lines[i]
-		local path = row:match('^#\t[^:]+:%s+(.+)$')
+		local status, path = row:match('^#\t([^:]+):%s+(.+)$')
 		if not path then return end
-		rows[#rows + 1] = { row, tails[path:match('.* %-> (.+)$') or path] }
+		if status == 'renamed' or status == 'copied' then path = path:match('.* %-> (.+)$') or path end
+		rows[#rows + 1] = { row, tails[path] }
 		width = math.max(width, vim.fn.strdisplaywidth(row))
 	end
 	local output = { '#\tstat:       ' .. stat[count + 1]:gsub('^%s+', '') }
