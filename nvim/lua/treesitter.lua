@@ -9,14 +9,6 @@ local function add_undo(buf, command)
 	end
 end
 
-local function set_folds(win)
-	local options = vim.wo[win][0]
-	options.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
-	options.foldmethod = 'expr'
-	add_undo(vim.api.nvim_win_get_buf(win), "for win in win_findbuf(bufnr()) | "
-		.. "call win_execute(win, 'setlocal foldmethod< foldexpr<') | endfor")
-end
-
 vim.api.nvim_create_autocmd('FileType', {
 	group = group,
 	pattern = languages,
@@ -28,17 +20,12 @@ vim.api.nvim_create_autocmd('FileType', {
 		vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
 		vim.b[event.buf].undo_indent = vim.b[event.buf].undo_indent or 'setlocal indentexpr<'
 		for _, win in ipairs(vim.fn.win_findbuf(event.buf)) do
-			set_folds(win)
+			local options = vim.wo[win][0]
+			options.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
+			options.foldmethod = 'expr'
+			add_undo(event.buf, "for win in win_findbuf(bufnr()) | "
+				.. "call win_execute(win, 'setlocal foldmethod< foldexpr<') | endfor")
 		end
-		-- doautoall uses a temporary window to reach hidden buffers.
-		if vim.fn.win_gettype() ~= 'autocmd' then return end
-		vim.api.nvim_clear_autocmds({ group = group, event = 'BufWinEnter', buffer = event.buf })
-		vim.api.nvim_create_autocmd('BufWinEnter', {
-			group = group, buffer = event.buf, once = true,
-			callback = function()
-				if vim.tbl_contains(languages, vim.bo.filetype) then set_folds(0) end
-			end,
-		})
 	end,
 })
 
