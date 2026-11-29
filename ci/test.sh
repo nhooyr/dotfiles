@@ -5,7 +5,7 @@ cd -- "$(dirname "$0")/.."
 if [ "${GITHUB_ACTIONS-}" ]; then
 	./ci/install-fish.sh
 	sudo apt-get update
-	sudo apt-get install --yes cargo zsh fd-find ripgrep shfmt perltidy
+	sudo apt-get install --yes cargo zsh fd-find ripgrep shfmt perltidy parallel
 	sudo install "$(command -v fdfind)" /usr/local/bin/fd
 	sudo install "$(command -v ls)" /usr/local/bin/gls
 	# packlockfile and the native directory browser require Neovim 0.13.
