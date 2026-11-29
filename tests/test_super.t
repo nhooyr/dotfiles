@@ -4,6 +4,7 @@ use FindBin;
 use lib $FindBin::Bin;
 use TestHelpers;
 use Test::More;
+use IO::Select;
 use POSIX       qw(WNOHANG);
 use Time::HiRes qw(time sleep);
 
@@ -115,39 +116,38 @@ my $child = fork();
 defined $child or die $!;
 if (!$child) {
     $SIG{TERM} = sub {};
-    my $count = 0;
-    while (1) {
-        open my $beat, '>', "$root/beat" or die $!;
-        print {$beat} ++$count;
-        close $beat;
-        sleep 0.02;
-    }
+    open my $ready, '>', "$root/ready" or die $!;
+    print {$ready} "ready\n";
+    close $ready;
+    sleep 60 while 1;
 }
-until (-s "$root/beat") { sleep 0.01 }
+until (-s "$root/ready") { sleep 0.01 }
 exit 7 if $finish;
 waitpid($child, 0);
 CHILD
+    pipe my $output, my $writer or die $!;
     my $pid = fork();
     die $! unless defined $pid;
     if ( !$pid ) {
+        close $output;
         if ($orphan) {
             my $supervisor = fork();
             die $! unless defined $supervisor;
             if ($supervisor) {
-                open my $file, '>', "$self->{root}/supervisor" or die $!;
-                print {$file} $supervisor;
-                close $file;
+                close $writer;
                 sleep 60;
                 POSIX::_exit(0);
             }
         }
-        open STDIN,  '<', '/dev/null'            or die $!;
-        open STDOUT, '>', "$self->{root}/stdout" or die $!;
+        open STDIN,  '<',  '/dev/null' or die $!;
+        open STDOUT, '>&', $writer     or die $!;
+        close $writer;
         open STDERR, '>', "$self->{root}/stderr" or die $!;
         exec {$super} $super, $perl, '-e', $script, $self->{root}, $finish or POSIX::_exit(127);
     }
-    my $job = bless { pid => $pid, root => $self->{root} }, 'SuperTestJob';
-    ok( wait_until( sub { -s "$self->{root}/beat" }, 2 ), 'command and stubborn descendant start' )
+    close $writer;
+    my $job = bless { pid => $pid, root => $self->{root}, output => $output }, 'SuperTestJob';
+    ok( wait_until( sub { -s "$self->{root}/ready" }, 2 ), 'command and stubborn descendant start' )
       or die 'command did not start';
     return $job;
 }
@@ -172,20 +172,19 @@ sub wait_job {
     return $status >> 8;
 }
 
-sub heartbeat_stops {
-    my ($self) = @_;
-    my $path = "$self->{root}/beat";
-    sleep 0.1;
-    my $before = read_file($path);
-    sleep 0.15;
-    is( read_file($path), $before, 'stubborn descendant stops writing' );
+sub wait_for_cleanup {
+    my ($job) = @_;
+
+    # EOF requires the supervisor, its command, and the stubborn child to close stdout.
+    my ($output) = IO::Select->new( $job->{output} )->can_read(5);
+    is( $output ? sysread( $output, my $byte, 1 ) : undef, 0, 'the entire supervised job exits' );
 }
 
 sub completion_cleans_descendants {
     my ($self) = @_;
     my $job = start_job( $self, 1, 0 );
     is( wait_job( $job, 1 ), 7, 'completion retains command status' );
-    heartbeat_stops($self);
+    wait_for_cleanup($job);
 }
 
 sub signals_clean_descendants {
@@ -193,7 +192,7 @@ sub signals_clean_descendants {
     my $job = start_job( $self, 0, 0 );
     kill 'TERM', $job->{pid};
     is( wait_job( $job, 1 ), 143, 'termination returns signal status' );
-    heartbeat_stops($self);
+    wait_for_cleanup($job);
 }
 
 sub parent_exit_cleans_descendants {
@@ -202,21 +201,7 @@ sub parent_exit_cleans_descendants {
     kill 'KILL', $job->{pid};
     waitpid( $job->{pid}, 0 );
     delete $job->{pid};
-    my $before = read_file("$self->{root}/beat");
-    ok(
-        wait_until(
-            sub {
-                sleep 0.15;
-                my $after   = read_file("$self->{root}/beat");
-                my $stopped = $after eq $before;
-                $before = $after;
-                return $stopped;
-            },
-            3
-        ),
-        'parent death stops the command and descendant'
-    );
-    heartbeat_stops($self);
+    wait_for_cleanup($job);
 }
 
 run_cases(
