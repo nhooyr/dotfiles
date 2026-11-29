@@ -2,5 +2,4 @@
 set -eu
 cd -- "$(dirname "$0")/.."
 
-./ci/fmt.sh
-./ci/lint.sh
+exec parallel --jobs 2 --line-buffer --tagstring '[{/}]' ::: ./ci/fmt.sh ./ci/lint.sh
