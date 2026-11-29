@@ -34,4 +34,7 @@ local function jump(backward)
 	end
 end
 
-return { jump = jump }
+return {
+	next = function() jump(false) end,
+	prev = function() jump(true) end,
+}
