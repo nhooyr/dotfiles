@@ -3,7 +3,7 @@ function git_prompt
     if set -l worktree "$(string replace -r -- '/\.git(/.*)?$' / "$PWD")"
         cd -- "$worktree"; or return
     end
-    fish_git_prompt
+    fish_git_prompt $argv
 end
 
 set -g __fish_git_prompt_showdirtystate 1

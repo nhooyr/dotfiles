@@ -92,6 +92,17 @@ FISH
     is( $result->{stderr}, '', 'an empty repository set is valid' );
 }
 
+sub dirt_finds_changes_in_a_fresh_shell {
+    my ($self) = @_;
+    my $dirty = repository( $self, 'team/dirty', 'text', "tracked\n" );
+    repository( $self, 'team/clean', 'text', "tracked\n" );
+    write_file( "$dirty/text",      "modified\n" );
+    write_file( "$dirty/untracked", "untracked\n" );
+    my $result = fish( $self, 'dirt' );
+    my $output = $result->{stdout} =~ s/\e\[[0-9;]*m//gr;
+    is( $output, "team/dirty\t*%\n", 'dirt reports modified and untracked files without prompt setup' );
+}
+
 sub help_does_not_scan_or_format {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
@@ -119,6 +130,7 @@ run_cases(
     {
         lists_indexed_binaries_and_restores_cwd => \&lists_indexed_binaries_and_restores_cwd,
         empty_scan_and_completions              => \&empty_scan_and_completions,
+        dirt_finds_changes_in_a_fresh_shell     => \&dirt_finds_changes_in_a_fresh_shell,
         help_does_not_scan_or_format            => \&help_does_not_scan_or_format,
     },
     \&setup
