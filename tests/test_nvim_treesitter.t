@@ -133,8 +133,8 @@ sub reload_keeps_one_handler {
     run_script(<<'LUA');
 dofile(source)
 local events = vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })
-eq(#events, 1)
-eq(events[1].pattern, 'go')
+eq(vim.tbl_map(function(event) return event.pattern end, events), { 'go', 'markdown' })
+eq(events[1].id, events[2].id)
 eq(#vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'PackChanged' }), 0)
 existing.go = true
 local buf = buffer('go')
@@ -145,15 +145,15 @@ LUA
 sub explicit_install_and_update {
     run_script(<<'LUA');
 local opened = buffer('go')
-local hidden = buffer('go')
+local hidden = buffer('markdown')
 vim.api.nvim_set_current_buf(opened)
 local first = vim.api.nvim_get_current_win()
 vim.cmd.vsplit()
 eq(starts, {})
-on_wait = function() existing.go = true end
+on_wait = function() existing.go, existing.markdown = true, true end
 install()
-eq(installs, { { 'go' } })
-eq(updates, { { 'go' } })
+eq(installs, { { 'go', 'markdown' } })
+eq(updates, { { 'go', 'markdown' } })
 eq(waits, { 300000, 300000 })
 eq(runtimepath_sets, 1)
 table.sort(starts)

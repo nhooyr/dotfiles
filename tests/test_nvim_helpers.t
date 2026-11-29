@@ -40,9 +40,9 @@ lua << EOF
 vim.pack.add = function() error('startup must not install plugins') end
 package.preload['nvim-treesitter'] = function()
     return {
-        get_installed = function() return { 'go' } end,
+        get_installed = function() return { 'go', 'markdown' } end,
         install = function(parsers)
-            assert(vim.deep_equal(parsers, { 'go' }))
+            assert(vim.deep_equal(parsers, { 'go', 'markdown' }))
             return { wait = function(_, timeout) assert(timeout == 300000); return true end }
         end,
     }
@@ -1698,6 +1698,28 @@ eq(vim.api.nvim_get_current_line(), '-[ ', 'other filetypes keep the literal tex
 LUA
 }
 
+sub markdown_reindent {
+    my ($self) = @_;
+    my $plugin = "$self->{env}{XDG_DATA_HOME}/nvim/site/pack/core/opt/nvim-treesitter/plugin";
+    make_path($plugin);
+    write_file( "$plugin/nvim-treesitter.lua", "vim.g.loaded_nvim_treesitter = true\n" );
+    run_script( $self, <<'LUA' );
+vim.cmd.enew()
+eq(vim.g.loaded_nvim_treesitter, nil, 'ordinary buffers leave the indentation plugin unloaded')
+vim.bo.filetype = 'markdown'
+eq(vim.g.loaded_nvim_treesitter, true, 'opening Markdown loads the indentation plugin')
+eq(vim.wo.foldmethod, 'expr', 'Markdown uses Tree-sitter folds')
+package.preload['nvim-treesitter'] = function()
+    return { indentexpr = function() return 0 end }
+end
+vim.api.nvim_set_current_line('   paragraph')
+feed('A<C-f><Esc>')
+eq(vim.api.nvim_get_current_line(), 'paragraph', 'Ctrl-F reindents Markdown in Insert mode')
+vim.bo.filetype = 'text'
+eq(vim.bo.indentexpr, '', 'changing filetype clears Markdown indentation')
+LUA
+}
+
 sub markdown_tick {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2477,6 +2499,7 @@ run_cases(
         ripgrep_quickfix                        => \&ripgrep_quickfix,
         find_files_quickfix                     => \&find_files_quickfix,
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
+        markdown_reindent                       => \&markdown_reindent,
         markdown_tick                           => \&markdown_tick,
         dated_note_navigation                   => \&dated_note_navigation,
         insert_filename_completion              => \&insert_filename_completion,

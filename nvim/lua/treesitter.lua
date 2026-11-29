@@ -1,4 +1,4 @@
-local languages = { 'go' }
+local languages = { 'go', 'markdown' }
 local group = vim.api.nvim_create_augroup('treesitter', { clear = true })
 
 local function set_folds(win)
@@ -15,6 +15,7 @@ vim.api.nvim_create_autocmd('FileType', {
 		if not vim.treesitter.language.add(event.match) then return end
 		vim.treesitter.start(event.buf)
 		vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+		vim.b[event.buf].undo_indent = vim.b[event.buf].undo_indent or 'setlocal indentexpr<'
 		for _, win in ipairs(vim.fn.win_findbuf(event.buf)) do
 			set_folds(win)
 		end
