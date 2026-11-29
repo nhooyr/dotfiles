@@ -4,6 +4,7 @@ use warnings;
 use Exporter 'import';
 use Cwd            qw(abs_path);
 use Digest::SHA    qw(sha256_hex);
+use Encode         qw(encode_utf8);
 use Fcntl          qw(:flock);
 use File::Basename qw(dirname);
 use File::Spec;
@@ -242,7 +243,7 @@ sub generate {
             push @snapshots, { files => [ @{ $group->{files} } ], patch => $patch };
         }
         defined($patch) && $patch =~ /\S/ or die "Commit group " . ( $i + 1 ) . " has no changes.\n";
-        my $message    = message( $group->{message} );
+        my $message    = encode_utf8( message( $group->{message} ) );
         my $name       = $group->{name} // sprintf( '%02d-change.patch', $i + 1 );
         my $patch_path = "$temporary/group.patch";
         open my $file, '>:raw', $patch_path or die $!;
