@@ -147,6 +147,7 @@ abbrali o. open .
 abbrali of finder
 abbrali fi finder
 abbrali finder open -R
+abbrali tapp termapp
 abbrali safari open -a Safari
 abbrali chrome open -a '"Google Chrome"'
 abbrali t time
