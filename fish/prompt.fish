@@ -12,13 +12,14 @@ function fish_prompt
         set suffix '#'
     end
 
+    set -l prompt_status
     if test "$last_status" -ne 0
         set prompt_status_color "$(set_color --underline --italics yellow)"
         set suffix "$(set_color --underline yellow)$suffix$normal"
+        set prompt_status " =$prompt_status_color$last_status$normal"
     end
-    set prompt_status "=$prompt_status_color$last_status$normal"
 
-    printf '%s %s%s %s\n' "$(prompt_login)" "$cwd_color$(prompt_dirali)$normal" \
+    printf '%s %s%s%s\n' "$(prompt_login)" "$cwd_color$(prompt_dirali)$normal" \
         "$__git_prompt" "$prompt_status"
     printf '%s[%s%s]%s ' "$suffix_color" "$suffix" "$suffix_color" "$normal"
 end
