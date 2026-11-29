@@ -44,8 +44,11 @@ sub installs_and_refreshes_ignore {
     is( $result->{returncode}, 0, "installation succeeds from another directory: $result->{stderr}" );
     is_deeply(
         decode_json( read_file( $self->{env}{TEST_CALLS} ) ),
-        [ "$root/fzfp", 'install', '--path', '.', '--root', "$self->{env}{HOME}/.local/share", '--quiet' ],
-        'Cargo runs from fzfp with the original installation arguments'
+        [
+            "$root/fzfp", 'install', '--locked', '--path', '.', '--root', "$self->{env}{HOME}/.local/share",
+            '--quiet'
+        ],
+        'Cargo installs fzfp using the checked-in lockfile'
     );
     my $link = "$self->{env}{HOME}/.config/fzfp/ignore";
     is( readlink($link), "$root/fzfp/ignore", 'installs the ignore link' );
