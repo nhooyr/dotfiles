@@ -14,6 +14,7 @@ sub setup {
     my $bin       = "$temporary/bin";
     make_path($bin);
     symlink "$FindBin::Bin/../bin/editor", "$bin/editor" or die $!;
+    symlink "$FindBin::Bin/../bin/visual", "$bin/visual" or die $!;
     $self->{note} = "$temporary/notes ' \$literal; [work]/2026/11/25.md";
     $self->{log}  = "$temporary/editor.json";
     $self->{env}  = {
@@ -90,10 +91,29 @@ sub new_note_preserves_editor_arguments_and_input {
     ok( !-e $self->{note}, 'the mock editor does not create the note' );
 }
 
+sub editor_command_accepts_options {
+    my ($self) = @_;
+    my $editor = delete $self->{env}{VISUAL};
+    $self->{env}{EDITOR} = shell_quote($editor) . q{ -u 'a config with spaces'};
+    make_path( dirname( $self->{note} ) );
+    write_file( $self->{note}, "Existing note\n" );
+
+    my $result = run_note($self);
+    is( $result->{returncode}, 23, 'the configured editor command runs and returns its status' );
+    is( $result->{stderr},     '', 'editor options are parsed without diagnostics' );
+    my $record = decode_json( read_file( $self->{log} ) );
+    is_deeply(
+        $record->{args},
+        [ '-u', 'a config with spaces', $self->{note} ],
+        'configured flags and the note path are passed as separate arguments'
+    );
+}
+
 run_cases(
     {
         existing_note_preserves_literal_paths         => \&existing_note_preserves_literal_paths,
         new_note_preserves_editor_arguments_and_input => \&new_note_preserves_editor_arguments_and_input,
+        editor_command_accepts_options                => \&editor_command_accepts_options,
     },
     \&setup
 );
