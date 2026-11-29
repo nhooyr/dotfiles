@@ -15,3 +15,5 @@ dotln ./tmux/tmux.conf ~/.tmux.conf
 ./codex/install.sh
 ./vscode/install.sh
 ./bat/install.sh
+
+touch ~/.parallel/will-cite
