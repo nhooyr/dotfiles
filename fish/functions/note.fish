@@ -11,5 +11,6 @@ function note --description 'editor $notes/YYYY/MM/DD.md'
     printf '# %s\n* %s *\n\n\n' "$(date '+%B %d, %Y')" "$(date '+%A')" | note="$note" command editor - \
         '+execute "file " . fnameescape($note)' \
         '+filetype detect' \
-        '+normal! G'
+        '+normal! G' \
+        '+setlocal nomodified'
 end

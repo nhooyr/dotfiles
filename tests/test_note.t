@@ -79,7 +79,12 @@ sub new_note_preserves_editor_arguments_and_input {
     my $record = decode_json( read_file( $self->{log} ) );
     is_deeply(
         $record->{args},
-        [ '-', '+execute "file " . fnameescape($note)', '+filetype detect', '+normal! G' ],
+        [
+            '-',
+            '+execute "file " . fnameescape($note)',
+            '+filetype detect',
+            '+normal! G', '+setlocal nomodified'
+        ],
         'preserves stdin and the fixed Vim commands as separate arguments'
     );
     is( $record->{note}, $self->{note}, 'exports the literal note filename for the Vim command' );
