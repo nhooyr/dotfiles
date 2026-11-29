@@ -71,7 +71,7 @@ function fzfp
 end
 function fzf
     cat >/dev/null
-    if test "$TEST_SELECTION" = selected
+    if contains -- "$TEST_SELECTION" selected pipe_closed
         if test "$TEST_EXECUTE" = 1
             printf exec > "$RENDEZVOUS_FISH"
         end
@@ -80,10 +80,20 @@ function fzf
         else
             printf 'picked.txt\0'
         end
+        test "$TEST_SELECTION" = pipe_closed; and return 141
         return 0
     end
-    test "$TEST_SELECTION" = empty; and return 0
-    return 130
+    switch "$TEST_SELECTION"
+        case empty
+            return 0
+        case invalid_options
+            printf 'unknown option: --bad-option\n' >&2
+            return 2
+        case failed
+            return 7
+        case '*'
+            return 130
+    end
 end
 if test "$TEST_WRAPPED" = 1
     _fzf "$TEST_WIDGET"
@@ -115,7 +125,11 @@ FISH
             check => 1,
         }
     );
-    is( $result->{stderr}, '', "$widget has no diagnostics" );
+    my %diagnostics = (
+        invalid_options => "fzf: unknown option: --bad-option\n",
+        failed          => "fzf: exited with status 7\n",
+    );
+    is( $result->{stderr}, $diagnostics{$selection} // '', "$widget reports diagnostics for $selection" );
     return $result->{stdout};
 }
 
@@ -158,6 +172,24 @@ sub selected_execution_request_runs_once {
         "0:insert:yes:1\n", 'Alt-Enter selection queues execution and enters Insert mode' );
 }
 
+sub wrapper_reports_fzf_errors {
+    my ($self) = @_;
+    for my $widget (
+        qw(fzf-path-widget fzf-path-first-widget fzf-history-widget fzf-history-first-widget fzf_complete))
+    {
+        is( pick( $self, $widget, 'invalid_options', 'default', 1 ),
+            "2:default:no:0\n", "$widget preserves the fzf error status and input mode" );
+    }
+    is( pick( $self, 'fzf-path-widget', 'failed', 'insert', 1 ),
+        "7:insert:no:0\n", 'a nonzero status is an error even with no diagnostic' );
+}
+
+sub first_match_can_close_the_pipe {
+    my ($self) = @_;
+    is( pick( $self, 'fzf-path-first-widget', 'pipe_closed', 'default', 1 ),
+        "0:insert:yes:0\n", 'keep the first match when closing the pipe signals fzf' );
+}
+
 sub mode_assignments_only_run_for_changes {
     my ($self) = @_;
     for my $mode (qw(default insert)) {
@@ -194,6 +226,8 @@ run_cases(
         picker_loads_fzf_defaults                 => \&picker_loads_fzf_defaults,
         widgets_report_selection                  => \&widgets_report_selection,
         wrapper_changes_mode_only_after_selection => \&wrapper_changes_mode_only_after_selection,
+        wrapper_reports_fzf_errors                => \&wrapper_reports_fzf_errors,
+        first_match_can_close_the_pipe            => \&first_match_can_close_the_pipe,
         selected_execution_request_runs_once      => \&selected_execution_request_runs_once,
         mode_assignments_only_run_for_changes     => \&mode_assignments_only_run_for_changes,
     },
