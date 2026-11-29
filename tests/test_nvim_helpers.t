@@ -1714,18 +1714,23 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {
     '# Example', '```', '- [ ] example', '```',
 })
 vim.api.nvim_win_set_cursor(0, { 3, 6 })
+vim.cmd.clearjumps()
 feed('<Leader>x')
 eq(get_lines(), {
     '# Tasks', '', '- [ ] next', '- [x] done', '- [x] first',
     '  details', '', '  ```', '  first', '', '  second', '  ```', '  - [ ] child',
     '  \t', '- [x] separate', '', '# Example', '```', '- [ ] example', '```',
 }, 'the task moves with its code and stops before the next blank-line group')
-eq(vim.api.nvim_win_get_cursor(0), { 5, 6 }, 'the cursor follows the moved task')
+eq(vim.api.nvim_win_get_cursor(0), { 3, 6 }, 'moving the task preserves the cursor position')
+feed('<C-o>')
+eq(vim.api.nvim_win_get_cursor(0), { 5, 6 }, 'Ctrl-O jumps to the moved task')
 local after = get_lines()
 after[5] = '- [ ] first'
+local jumps = vim.fn.getjumplist()
 feed('<Leader>x')
 eq(get_lines(), after, 'the mapping reopens a checked task in place')
 eq(vim.api.nvim_win_get_cursor(0), { 5, 6 }, 'reopening keeps the cursor position')
+eq(vim.fn.getjumplist(), jumps, 'reopening in place preserves the jump list')
 vim.api.nvim_win_set_cursor(0, { 19, 0 })
 vim.cmd.Mdtick()
 eq(get_lines(), after, 'a checkbox inside a code fence is left alone')
@@ -1740,6 +1745,7 @@ eq(get_lines(), {
     '> - [ ] parent', '>   - [ ] second', '>   - [x] first',
     '>', '>   - [ ] separate', '> - [ ] other parent',
 }, 'a nested task stops at the blank line inside a block quote')
+vim.api.nvim_win_set_cursor(0, { 3, 0 })
 vim.api.nvim_set_current_line('>   - [ ]')
 vim.cmd.Mdtick()
 eq(vim.api.nvim_get_current_line(), '>   - [x]', 'the last task can be checked in place without a label')
@@ -1752,11 +1758,14 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {
     '- 1. [ ] first', '     details', '  1. [ ] next', '- other parent',
 })
 vim.api.nvim_win_set_cursor(0, { 1, 9 })
+vim.cmd.clearjumps()
 vim.cmd.Mdtick()
 eq(get_lines(), {
     '- 1. [ ] next', '  1. [x] first', '     details', '- other parent',
 }, 'a nested ordered list keeps its parent marker on the first line')
-eq(vim.api.nvim_win_get_cursor(0), { 2, 9 }, 'the cursor follows the nested task')
+eq(vim.api.nvim_win_get_cursor(0), { 1, 9 }, 'moving a nested task preserves the cursor position')
+feed('<C-o>')
+eq(vim.api.nvim_win_get_cursor(0), { 2, 9 }, 'Ctrl-O jumps to the moved nested task')
 LUA
 }
 
