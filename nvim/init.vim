@@ -52,6 +52,7 @@ endif
 set ignorecase
 set smartcase
 set laststatus=3
+set rulerformat=%L
 set title
 set titlestring=%{v:lua.require'dirali'.filename()}%(\ %M%)%a\ -\ nvim
 let &g:statusline = substitute(&g:statusline, '%f', "%{v:lua.require'dirali'.filename()}", '')
@@ -63,6 +64,7 @@ if exists('s:vcs_statusline')
 endif
 let s:vcs_statusline = "%{get(b:,'vcs_prompt','')} "
 let &g:statusline = substitute(&g:statusline, '%=', '%=' . s:vcs_statusline, '')
+let &g:statusline = ' ' . trim(&g:statusline) . ' '
 let g:gitcommit_summary_length = 80
 set foldlevelstart=999
 set shortmess+=I
@@ -349,7 +351,8 @@ augroup aqsnow
 	autocmd ModeChanged,RecordingEnter * call <SID>set_mode_highlight(v:true)
 	autocmd RecordingLeave * call <SID>set_mode_highlight(v:false)
 	autocmd QuickFixCmdPost grep ++nested call setqflist([], 'a', {'context': {'cwd': getcwd()}}) | copen
-	autocmd FileType qf let &l:statusline = "%<%{v:lua.require'quickfix'.title()} %=%{get(b:,'vcs_prompt','')} %{% &ruler ? &rulerformat : '' %}"
+	autocmd FileType qf let &l:statusline = " %<%{v:lua.require'quickfix'.title()} %="
+			\ . s:vcs_statusline . "%{% &ruler ? &rulerformat : '' %} "
 	autocmd FocusLost,BufLeave * nested if !empty(getbufinfo({'bufmodified': 1})) | doautoall <nomodeline> aqsnow User Autosave | endif
 	" New files wait for an explicit save.
 	autocmd User Autosave nested if &modified && !&readonly && filereadable(expand('%:p')) | silent update | endif
