@@ -1,43 +1,39 @@
 local date_path = '%d%d%d%d/%d%d/%d%d%.md'
+local date_format = '%Y/%m/%d.md'
 
-local function edit_today(notes, date)
-	local file = notes .. '/' .. date
-	if vim.uv.fs_lstat(file) or vim.fn.bufloaded(file) == 1 then
-		vim.cmd.edit(vim.fn.fnameescape(file))
+local function notes_directory()
+	local notes = vim.env.notes
+	if notes and notes ~= '' then
+		return vim.uv.fs_realpath(notes) or vim.fs.abspath(notes)
+	end
+	vim.notify('No dated notes found', vim.log.levels.ERROR)
+end
+
+local function edit_today(notes, now)
+	local file = notes .. '/' .. os.date(date_format, now)
+	local buf = vim.fn.bufnr(file)
+	if buf ~= -1 and vim.api.nvim_buf_is_loaded(buf) then
+		vim.api.nvim_set_current_buf(buf)
 		return
 	end
-
-	local result = vim.system({
-		'fish', '--no-config', '-c', 'source "$argv[1]/fish/functions/note.fish"; and _note_template', vim.env.dotfiles,
-	}, { text = true }):wait()
-	if result.code ~= 0 then
-		vim.notify("Could not generate today's note: " .. vim.trim(result.stderr), vim.log.levels.ERROR)
-		return
-	end
-
-	local lines = vim.split(result.stdout, '\n', { plain = true })
-	file = notes .. '/' .. table.remove(lines, 1)
-	table.remove(lines)
-	local loaded = vim.fn.bufloaded(file) == 1
 	vim.cmd.edit(vim.fn.fnameescape(file))
-	if loaded or vim.uv.fs_lstat(file) then return end
+	if vim.uv.fs_lstat(file) then return end
+
+	local lines = { os.date('# %B %d, %Y', now), os.date('* %A *', now), '', '' }
 	vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
 	vim.api.nvim_win_set_cursor(0, { #lines, 0 })
 	vim.bo.modified = false
 end
 
 local function jump(backward)
-	local notes = vim.env.notes
-	if not notes or notes == '' then
-		vim.notify('No dated notes found', vim.log.levels.ERROR)
-		return
-	end
-	notes = vim.uv.fs_realpath(notes) or vim.fs.abspath(notes)
+	local notes = notes_directory()
+	if not notes then return end
 
 	local root, current = vim.api.nvim_buf_get_name(0):match('^(.*)/(' .. date_path .. ')$')
 	if root and root ~= notes and vim.uv.fs_realpath(root) ~= notes then current = nil end
-	local today = not backward and os.date('%Y/%m/%d.md')
-	if today and not current then return edit_today(notes, today) end
+	local now = not backward and os.time()
+	local today = now and os.date(date_format, now)
+	if today and not current then return edit_today(notes, now) end
 
 	local paths = {}
 	for path, kind in vim.fs.dir(notes, {
@@ -59,7 +55,7 @@ local function jump(backward)
 	local count = current and vim.v.count1 or 1
 	local target = paths[backward and #paths + 1 - count or count]
 	if target and target == today then
-		edit_today(notes, today)
+		edit_today(notes, now)
 	elseif target then
 		vim.cmd.edit(vim.fn.fnameescape(notes .. '/' .. target))
 	else
@@ -69,6 +65,10 @@ local function jump(backward)
 end
 
 return {
+	today = function()
+		local notes = notes_directory()
+		if notes then edit_today(notes, os.time()) end
+	end,
 	next = function() jump(false) end,
 	prev = function() jump(true) end,
 }

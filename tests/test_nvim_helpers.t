@@ -67,7 +67,7 @@ VIM
 }
 
 sub run_script {
-    my ( $self, $body, $arguments ) = @_;
+    my ( $self, $body, $arguments, @startup ) = @_;
     write_file( $self->{env}{TEST_SCRIPT}, <<'LUA' . $body );
 local function eq(actual, expected, message)
     assert(vim.deep_equal(actual, expected), message .. '\nexpected: '
@@ -80,7 +80,7 @@ LUA
     my $result = run_command(
         [
             $nvim, '--headless', '-n', '-i', 'NONE', '-u',
-            "$self->{temporary}/init.vim", '--', @{ $arguments // [ $self->{env}{TEST_ORIGINAL} ] }
+            "$self->{temporary}/init.vim", @startup, '--', @{ $arguments // [ $self->{env}{TEST_ORIGINAL} ] }
         ],
         { env => $self->{env}, cwd => $self->{temporary}, timeout => 15 }
     );
@@ -1760,6 +1760,31 @@ eq(vim.api.nvim_win_get_cursor(0), { 2, 9 }, 'the cursor follows the nested task
 LUA
 }
 
+sub note_startup_command {
+    my ($self) = @_;
+    $self->{env}{notes} = "$self->{temporary}/notes ' \$literal; [work]";
+    run_script( $self, <<'LUA', [], '+Note' );
+local now = os.time()
+local file = vim.env.notes .. '/' .. os.date('%Y/%m/%d.md', now)
+eq(vim.api.nvim_buf_get_name(0), file, '+Note opens the literal note path')
+eq(vim.api.nvim_buf_get_lines(0, 0, -1, false),
+    { os.date('# %B %d, %Y', now), os.date('* %A *', now), '', '' }, '+Note uses the dated template')
+eq(vim.fn.line('.'), 4, 'the cursor starts after the heading')
+eq(vim.bo.filetype, 'markdown', 'the new note is Markdown')
+eq(vim.bo.modified, false, 'the template starts unmodified')
+eq(vim.uv.fs_stat(vim.env.notes), nil, 'opening the note leaves its directory absent')
+
+vim.api.nvim_set_current_line('A draft')
+vim.cmd.Note()
+eq(vim.api.nvim_get_current_line(), 'A draft', ':Note preserves the current draft')
+eq(vim.bo.modified, true, 'the draft remains modified')
+vim.cmd.write()
+vim.cmd.bwipeout()
+vim.cmd.Note()
+eq(vim.fn.getline(4), 'A draft', ':Note opens the saved text')
+LUA
+}
+
 sub dated_note_navigation {
     my ($self) = @_;
     my $notes = "$self->{temporary}/dated notes";
@@ -2415,6 +2440,7 @@ run_cases(
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
         markdown_tick                           => \&markdown_tick,
         dated_note_navigation                   => \&dated_note_navigation,
+        note_startup_command                    => \&note_startup_command,
         find_files_async_results                => \&find_files_async_results,
         find_files_config_reload                => \&find_files_config_reload,
         find_files_preserve_insert_mode         => \&find_files_preserve_insert_mode,
