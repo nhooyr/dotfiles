@@ -118,11 +118,12 @@ function fzf-history-widget -d "Show command history"
     # Merge history from other sessions before searching
     test -z "$fish_private_mode"; and builtin history merge
 
-    set -l finder "$(__fzfcmd) --query=$fzf_query"
+    set -l finder "_fzf_exec $(__fzfcmd) --query=$fzf_query"
     if test "$argv[1]" = --first
         set finder "_fzf_select fzf-history-first-widget $fzf_query"
     end
     set -l result $(eval $FZF_DEFAULT_COMMAND \| "$finder" | string split0)
+    set -q __fzf_error[1]; and return 1
     if set -q result[1]
         if test "$total_lines" -eq 1
             commandline -- $result
@@ -190,9 +191,9 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
 
     set -lx FZF_DEFAULT_OPTS_FILE
 
-    set -l -- fzf_cmd fzf
+    set -l -- fzf_cmd _fzf_exec fzf
     test "$FZF_TMUX" = 1
-    and set -- fzf_cmd fzf-tmux $FZF_TMUX_OPTS -d$FZF_TMUX_HEIGHT --
+    and set -- fzf_cmd _fzf_exec fzf-tmux $FZF_TMUX_OPTS -d$FZF_TMUX_HEIGHT --
 
     set -l result
 
@@ -265,6 +266,7 @@ function fzf_complete -w fzf -d 'fzf command completion and wildcard expansion s
         end
     end
 
+    set -q __fzf_error[1]; and return 1
     # Update command line
     if test -n "$result"
         # No extra space after single selection that ends with path separator

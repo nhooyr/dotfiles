@@ -6,6 +6,29 @@ source "$(status dirname)/../fzf_upstream.fish"; or return
 set -gx FZF_CTRL_R_OPTS '--with-nth 3.. --bind "alt-t:change-with-nth(2..|1,3..|3..),ctrl-x:trigger(shift-delete)"'
 
 function _fzf --argument-names widget
+    # An empty value marks an active widget. A failure stores the status and message.
+    set -g __fzf_error
+    _fzf_widget "$widget"
+    set -l code "$status"
+    if set -q __fzf_error[1]
+        set code "$__fzf_error[1]"
+        set -l diagnostic "$__fzf_error[2]"
+        if status is-interactive; and isatty stderr
+            # Let Fish finish the current prompt before printing the diagnostic.
+            function _fzf_report_error --on-event fish_prompt --inherit-variable diagnostic
+                printf 'fzf: %s\n' "$diagnostic" >&2
+                functions -e _fzf_report_error
+            end
+            commandline -r ''; and commandline -f execute
+        else
+            printf 'fzf: %s\n' "$diagnostic" >&2
+        end
+    end
+    set -e __fzf_error
+    return "$code"
+end
+
+function _fzf_widget --argument-names widget
     if test "$widget" = fzf-path-first-widget
         fzf_path_widget "$widget"; or return 1
     else if test "$widget" = fzf-history-first-widget
@@ -31,12 +54,38 @@ function _fzf --argument-names widget
     return 0
 end
 
+function _fzf_exec
+    if not set -q __fzf_error
+        $argv
+        return
+    end
+
+    set -l diagnostic
+    $argv 2>| read --null diagnostic
+    set -l code "$pipestatus[1]"
+    switch "$code"
+        case 0
+            test -z "$diagnostic"; or printf '%s' "$diagnostic" >&2
+        case 130
+        case '*'
+            set -l message "$(string collect -- "$diagnostic")"
+            test -n "$message"; or set message "exited with status $code"
+            set -g __fzf_error "$code" "$message"
+    end
+    return "$code"
+end
+
 function _fzf_select --argument-names widget query
     if contains -- "$widget" fzf-path-first-widget fzf-history-first-widget
-        fzf --filter="$query" | read --null --local result
-        and printf '%s\0' "$result"
+        _fzf_exec fzf --filter="$query" | read --null --local result
+        or return 1
+        if test "$__fzf_error[1]" = 141
+            # Reading only the first match intentionally closes fzf's pipe.
+            set -g __fzf_error
+        end
+        not set -q __fzf_error[1]; and printf '%s\0' "$result"
     else
-        fzf --query="$query"
+        _fzf_exec fzf --query="$query"
     end
 end
 
@@ -113,6 +162,7 @@ function fzf_path_widget --argument-names widget
     else
         set result $(fzfp --color --classify $flags $dirs -- "$dir" "$global_alias" "$type" | _fzf_select "$widget" "$query" | string split0)
     end
+    set -q __fzf_error[1]; and return 1
     if set -q result[1]
         set -l resolve_cdpath 1
         if contains -- "$tokens[1]" cd cdc
