@@ -325,14 +325,53 @@ sub plan_trees {
     return ( $plan_base, @trees );
 }
 
+sub blob_lines {
+    open my $pipe, '-|', 'git', '--no-pager', 'cat-file', 'blob', $_[0] or return;
+    local $/;
+    my $text = <$pipe> // '';
+    return unless close($pipe) && index( $text, "\0" ) == -1;
+    return [ split /(?<=\n)/, $text ];
+}
+
+sub complete_partial_files {
+    my ( $merged, $trees, @entries ) = @_;
+    return unless @entries && @entries % 3 == 0;
+    my @resolved;
+    while (@entries) {
+        my ( $base, $current, $target ) = splice @entries, 0, 3;
+        my ( $mode, $old, $path ) = $base =~ /\A(100644|100755) ([a-f0-9]+) 1\t(.+)\z/;
+        return unless defined $path;
+        my ($partial)  = $current =~ /\A\Q$mode\E ([a-f0-9]+) 2\t\Q$path\E\z/;
+        my ($prepared) = $target  =~ /\A\Q$mode\E ([a-f0-9]+) 3\t\Q$path\E\z/;
+        return unless defined($partial) && defined($prepared);
+        my @oids = ( $old, $partial, $prepared );
+        for my $i ( 0 .. 2 ) {
+            my ( $exists, $oid ) = capture_result( 'rev-parse', '--verify', '--quiet', "$trees->[$i]:$path" );
+            return unless $exists && $oid eq $oids[$i];
+        }
+        my ( $before, $now, $after ) = map { scalar blob_lines($_) } @oids;
+        return unless $before && $now && $after && @$before == @$now && @$now == @$after;
+
+        # Adjacent replacements can conflict in Git even when HEAD contains only planned lines.
+        return if grep { $now->[$_] ne $before->[$_] && $now->[$_] ne $after->[$_] } 0 .. $#$now;
+        push @resolved, "$mode,$prepared,$path";
+    }
+    local $ENV{GIT_INDEX_FILE} = "$work/partial-index";
+    git( 'read-tree', $merged );
+    git( 'update-index', '--cacheinfo', $_ ) for @resolved;
+    return capture('write-tree');
+}
+
 sub merge_trees {
     my ( $base, $current, $target ) = @_;
     return $target  if $current eq $base;
     return $current if $current eq $target || $base eq $target;
-    my ( $clean, $merged ) =
-      capture_result( 'merge-tree', '--write-tree', '--no-messages', "--merge-base=$base", $current,
+    my ( $clean, $output ) =
+      capture_result( 'merge-tree', '--write-tree', '--no-messages', '-z', "--merge-base=$base", $current,
         $target );
-    return $clean ? $merged : undef;
+    my ( $merged, @entries ) = split /\0/, $output;
+    return $merged if $clean;
+    return complete_partial_files( $merged, [ $base, $current, $target ], @entries );
 }
 
 recover_pending();
