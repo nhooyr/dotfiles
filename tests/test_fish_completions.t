@@ -108,7 +108,7 @@ sub typed_files_and_stdin {
 sub no_arguments_or_pattern {
     my ($self) = @_;
     is_deeply( completions( $self, "$_ " ), [], "$_ does not suggest unrelated files" )
-      for qw(note scd reload colors watchbell);
+      for qw(scd reload colors watchbell);
 }
 
 sub custom_argument_types {

@@ -32,6 +32,7 @@ set -gx dotfiles "$(path resolve -- "$(status filename)/../..")"
 set -g nhooyr ~/code/nhooyr
 set -g notes "$nhooyr/notes"
 abbrali noisep 'cdc "$noise" gacmp'
+abbrali note 'nvim +Note'
 abbrali notep 'cdc "$notes" gacm'
 source "$dotfiles/fish/prompt.fish"
 
