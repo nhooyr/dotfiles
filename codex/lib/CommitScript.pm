@@ -43,7 +43,7 @@ sub snapshot_patch {
     $ENV{GIT_WORK_TREE}  = $root;
     $ENV{GIT_INDEX_FILE} = $index;
     git( '-C', $root, 'read-tree', $head );
-    git( '-C', $root, 'add', '--all', '--', @$files );
+    git( '-C', $root, '--literal-pathspecs', 'add', '--all', '--', @$files );
     return git( '-C', $root, 'diff', '--cached', '--binary', '--full-index', '--no-ext-diff', $head, '--' );
 }
 

@@ -253,6 +253,19 @@ sub commits_groups_and_cleans_up {
     ok( -x "$self->{temporary}/trashed-commit", 'trashed helper remains recoverable' );
 }
 
+sub captures_selected_paths_literally {
+    my ($self) = @_;
+    write_file( "$self->{repo}/one[1].txt", "selected\n" );
+    write_file( "$self->{repo}/one1.txt",   "unrelated\n" );
+    my $generated = generate( $self, [ { files => ['one[1].txt'], message => 'Add selected file' } ] );
+    is( $generated->{returncode}, 0, $generated->{stderr} );
+    my $result = run_commit($self);
+    is( $result->{returncode}, 0, $result->{stderr} );
+    is( git( $self, 'diff', '--name-only', 'HEAD^', 'HEAD' ),
+        'one[1].txt', 'the group captures the literal filename' );
+    is( git( $self, 'status', '--porcelain' ), '?? one1.txt', 'the glob match is left unstaged' );
+}
+
 sub interrupted_sequence_resumes_after_branch_switch {
     my ($self) = @_;
     prepare_two($self);
@@ -1203,6 +1216,7 @@ run_cases(
         staged_final_state_allows_overlapping_groups     => \&staged_final_state_allows_overlapping_groups,
         help_and_completion_are_read_only                => \&help_and_completion_are_read_only,
         commits_groups_and_cleans_up                     => \&commits_groups_and_cleans_up,
+        captures_selected_paths_literally                => \&captures_selected_paths_literally,
         interrupted_sequence_resumes_after_branch_switch =>
           \&interrupted_sequence_resumes_after_branch_switch,
         retry_restores_only_the_commit_message               => \&retry_restores_only_the_commit_message,
