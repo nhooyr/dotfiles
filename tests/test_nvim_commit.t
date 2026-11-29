@@ -559,6 +559,17 @@ sub path_spelling {
     prefixed( edit( $self, 'commit' ), 'nested/with space/name.txt' );
 }
 
+sub quoted_path_spelling {
+    my ($self) = @_;
+    seed($self);
+    my $path = 'nested/Été "one".txt';
+    put( $self, $path, "new\n" );
+    git( $self, 'add', '--', $path );
+    for my $quote (qw(true false)) {
+        prefixed( edit( $self, '-c', "core.quotePath=$quote", 'commit' ), $path );
+    }
+}
+
 sub description_replacement {
     my ($self) = @_;
     seed($self);
@@ -630,6 +641,7 @@ run_cases(
         existing_titles                        => \&existing_titles,
         rename_and_delete                      => \&rename_and_delete,
         path_spelling                          => \&path_spelling,
+        quoted_path_spelling                   => \&quoted_path_spelling,
         description_replacement                => \&description_replacement,
         linked_worktree                        => \&linked_worktree,
         tag_message                            => \&tag_message,

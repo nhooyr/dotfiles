@@ -9,6 +9,12 @@ local function setup()
 	add_stat()
 end
 
+local function unquote_path(path)
+	if path:sub(1, 1) ~= '"' then return path end
+	-- Vim can decode Git's octal escapes after checking for a single quoted string.
+	if path:gsub('\\.', ''):match('^"[^"]*"$') then return vim.fn.eval(path) end
+end
+
 function add_stat()
 	if vim.b.gitcommit_stat_rows then return end
 	local lines = vim.api.nvim_buf_get_lines(0, 0, -1, false)
@@ -37,8 +43,8 @@ function add_stat()
 		local path = stat[count + 1 + i]:match('^[^\t]+\t[^\t]+\t(.+)$')
 		local tail = stat[i]:match('.* |(.-)%s*$')
 		tails[path] = tail
-		if path:sub(1, 1) == '"' then path = vim.fn.eval(path) end
-		tails[path], tails[vim.json.encode(path)] = tail, tail
+		local decoded = unquote_path(path)
+		if decoded then tails[decoded], tails[vim.json.encode(decoded)] = tail, tail end
 	end
 	local rows, width = {}, 0
 	for i = header + 2, finish do
@@ -73,12 +79,14 @@ function prefill_title()
 		elseif staged then
 			if line == '#' then break end
 			local status, path = line:match('^#\t([^:]+):%s+(.+)$')
-			if not path or path:find('"', 1, true) then return end
+			if not path then return end
 			if status == 'renamed' or status == 'copied' then
 				local target = path:match('^.- %-> (.+)$')
 				if not target or target:find(' -> ', 1, true) then return end
 				path = target
 			end
+			path = unquote_path(path)
+			if not path then return end
 			files[#files + 1] = path
 			if not path:find('test', 1, true) then
 				non_test_files[#non_test_files + 1] = path
