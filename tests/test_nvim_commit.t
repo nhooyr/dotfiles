@@ -210,7 +210,8 @@ sub preview_stat_is_once_and_not_committed {
     git( $self, 'add', 'one.txt' );
     $self->{env}{TEST_REPEAT_SETUP} = 1;
     my $snapshot = edit( $self, 'commit' );
-    my $stat     = join( "\n", @{ stat_lines($snapshot) } );
+    is( $snapshot->{lines}[0], 'one.txt: Update', 'repeated setup uses the original staged paths' );
+    my $stat = join( "\n", @{ stat_lines($snapshot) } );
     is( scalar( () = $stat =~ /1 file changed/g ), 1, 'repeated setup does not duplicate the stat' );
     $self->{env}{TEST_SAVE} = 'Committed message';
     git( $self, 'commit' );
