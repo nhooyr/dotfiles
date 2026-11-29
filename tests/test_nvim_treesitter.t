@@ -149,23 +149,14 @@ LUA
 sub explicit_install_and_update {
     run_script(<<'LUA');
 local opened = buffer('go')
-local hidden = buffer('markdown')
-vim.api.nvim_set_current_buf(opened)
-local first = vim.api.nvim_get_current_win()
-vim.cmd.vsplit()
-eq(starts, {})
-on_wait = function() existing.go, existing.markdown = true, true end
+on_wait = function() existing.go = true end
 install()
 eq(installs, { { 'go', 'markdown' } })
 eq(updates, { { 'go', 'markdown' } })
 eq(waits, { 300000, 300000 })
 eq(runtimepath_sets, 1)
-table.sort(starts)
-eq(starts, { opened, hidden })
+eq(starts, {})
 eq(vim.api.nvim_get_current_buf(), opened)
-eq(vim.wo.foldmethod, 'expr')
-eq(vim.wo[first].foldmethod, 'expr')
-eq(vim.bo[hidden].indentexpr, "v:lua.require'nvim-treesitter'.indentexpr()")
 LUA
 }
 

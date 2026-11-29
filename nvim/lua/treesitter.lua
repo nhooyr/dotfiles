@@ -35,7 +35,6 @@ local function install()
 	assert(treesitter.update(languages):wait(300000), 'Parser update failed')
 	-- A first install can create a runtime directory that was cached as absent.
 	vim.o.runtimepath = vim.o.runtimepath
-	vim.cmd('silent doautoall <nomodeline> treesitter FileType')
 end
 
 return install
