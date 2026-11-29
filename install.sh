@@ -16,4 +16,5 @@ dotln ./tmux/tmux.conf ~/.tmux.conf
 ./vscode/install.sh
 ./bat/install.sh
 
+mkdir -p ~/.parallel
 touch ~/.parallel/will-cite
