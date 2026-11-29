@@ -1705,18 +1705,29 @@ sub markdown_reindent {
     write_file( "$plugin/nvim-treesitter.lua", "vim.g.loaded_nvim_treesitter = true\n" );
     run_script( $self, <<'LUA' );
 vim.cmd.enew()
+vim.cmd.vsplit()
 eq(vim.g.loaded_nvim_treesitter, nil, 'ordinary buffers leave the indentation plugin unloaded')
 vim.bo.filetype = 'markdown'
 eq(vim.g.loaded_nvim_treesitter, true, 'opening Markdown loads the indentation plugin')
-eq(vim.wo.foldmethod, 'expr', 'Markdown uses Tree-sitter folds')
+local windows = vim.fn.win_findbuf(vim.api.nvim_get_current_buf())
+for _, win in ipairs(windows) do
+    eq(vim.wo[win].foldmethod, 'expr', 'Markdown uses Tree-sitter folds in both splits')
+end
 package.preload['nvim-treesitter'] = function()
     return { indentexpr = function() return 0 end }
 end
 vim.api.nvim_set_current_line('   paragraph')
 feed('A<C-f><Esc>')
 eq(vim.api.nvim_get_current_line(), 'paragraph', 'Ctrl-F reindents Markdown in Insert mode')
+local undo = vim.b.undo_ftplugin
+feed('<Leader>s')
+eq(vim.b.undo_ftplugin, undo, 'reloading registers fold cleanup once')
 vim.bo.filetype = 'text'
 eq(vim.bo.indentexpr, '', 'changing filetype clears Markdown indentation')
+for _, win in ipairs(windows) do
+    eq({ vim.wo[win].foldmethod, vim.wo[win].foldexpr }, { 'indent', '0' },
+        'changing filetype restores fold options in both splits')
+end
 LUA
 }
 

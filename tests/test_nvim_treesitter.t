@@ -103,6 +103,10 @@ eq(vim.wo.foldlevel, 999)
 eq(vim.bo.indentexpr, "v:lua.require'nvim-treesitter'.indentexpr()")
 eq(vim.go.foldmethod, 'indent')
 eq(vim.go.foldexpr, '0')
+local stopped
+vim.treesitter.stop = function() stopped = vim.api.nvim_get_current_buf() end
+vim.cmd(vim.b.undo_ftplugin)
+eq(stopped, buf)
 buffer('lua')
 buffer('rust')
 eq(vim.wo.foldmethod, 'indent')

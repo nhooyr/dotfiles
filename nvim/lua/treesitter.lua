@@ -1,10 +1,20 @@
 local languages = { 'go', 'markdown' }
 local group = vim.api.nvim_create_augroup('treesitter', { clear = true })
 
+local function add_undo(buf, command)
+	local buffer = vim.b[buf]
+	local undo = buffer.undo_ftplugin or ''
+	if not undo:find(command, 1, true) then
+		buffer.undo_ftplugin = (undo == '' and '' or undo .. ' | ') .. command
+	end
+end
+
 local function set_folds(win)
 	local options = vim.wo[win][0]
 	options.foldexpr = 'v:lua.vim.treesitter.foldexpr()'
 	options.foldmethod = 'expr'
+	add_undo(vim.api.nvim_win_get_buf(win), "for win in win_findbuf(bufnr()) | "
+		.. "call win_execute(win, 'setlocal foldmethod< foldexpr<') | endfor")
 end
 
 vim.api.nvim_create_autocmd('FileType', {
@@ -14,6 +24,7 @@ vim.api.nvim_create_autocmd('FileType', {
 		if not vim.g.loaded_nvim_treesitter then vim.cmd.packadd('nvim-treesitter') end
 		if not vim.treesitter.language.add(event.match) then return end
 		vim.treesitter.start(event.buf)
+		add_undo(event.buf, 'call v:lua.vim.treesitter.stop()')
 		vim.bo[event.buf].indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
 		vim.b[event.buf].undo_indent = vim.b[event.buf].undo_indent or 'setlocal indentexpr<'
 		for _, win in ipairs(vim.fn.win_findbuf(event.buf)) do
