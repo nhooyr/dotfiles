@@ -157,7 +157,6 @@ xnoremap % o
 inoremap <M-BS> <C-w>
 cnoremap <M-BS> <C-w>
 cnoremap <M-v> <C-r>"
-cnoremap <M-p> <C-r>+
 cnoremap <M-f> \V
 cnoremap <M-e> \v
 nnoremap <Leader>s <Cmd>if <SID>is_config_file(expand('%:p')) \| silent update \| endif
@@ -236,7 +235,6 @@ xnoremap <BS> "_d
 nnoremap gp `[v`]
 nnoremap <Leader>p "+p
 nnoremap <Leader>P "+P
-inoremap <M-p> <C-\><C-o>"+P
 nnoremap Y "+y
 nnoremap YY "+yy
 xnoremap Y "+y
@@ -291,8 +289,8 @@ nnoremap <Leader>w <Cmd>%s/\s\+$//<CR>
 nnoremap <Leader>- <Cmd>lua require('diff').strip()<CR>
 xnoremap <Leader>- :<C-u>lua require('diff').strip("'<,'>")<CR>
 nnoremap <M-w> /^\s\+
-nnoremap <M-n> <Cmd>execute v:count1.'next'<CR>
-nnoremap <M-p> <Cmd>execute v:count1.'prev'<CR>
+nnoremap <M-n> <Cmd>lua require('notes').jump(false)<CR>
+nnoremap <M-p> <Cmd>lua require('notes').jump(true)<CR>
 nnoremap Z zz
 
 nnoremap <Leader>e <Cmd>terminal<CR><Cmd>startinsert<CR>
