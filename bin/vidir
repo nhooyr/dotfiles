@@ -48,9 +48,21 @@ die "$name: not a directory: " . ( $ARGV[0] // '.' ) . "\n" unless defined($dire
 my $git_check  = 'git -C ' . quote($directory) . ' rev-parse --is-inside-work-tree 2>/dev/null';
 my $use_ignore = !$from_stdin && !$no_ignore && `$git_check` eq "true\n";
 
+sub escape_double_quoted {
+    my ($value) = @_;
+    $value =~ s/([\\\"\$])/\\$1/g;
+
+    # A single-quoted backtick is literal in both POSIX sh and Fish.
+    $value =~ s/`/"'`'"/g;
+    return $value;
+}
+
 sub quote {
     my ($value) = @_;
     return $value if $value =~ m{\A[A-Za-z0-9_./-]+\z};
+
+    # Fish consumes doubled backslashes inside single quotes.
+    return '"' . escape_double_quoted($value) . '"' if index( $value, '\\' ) >= 0;
     $value =~ s/'/'\\''/g;
     return "'$value'";
 }
@@ -70,8 +82,7 @@ sub path_quote {
     $suffix = "/$suffix" if $prefix eq '/' && length($suffix);
     return $label . $suffix if $label eq '~' && $path =~ m{\A[A-Za-z0-9_./-]+\z};
     return $suffix eq '' ? '~' : '~/' . quote( substr( $suffix, 1 ) ) if $label eq '~';
-    $suffix =~ s/([\\"\$`])/\\$1/g;
-    return '"' . $label . $suffix . '"';
+    return '"' . $label . escape_double_quoted($suffix) . '"';
 }
 
 sub copy_command {

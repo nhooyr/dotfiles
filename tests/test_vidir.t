@@ -158,6 +158,25 @@ sub script_path {
     return $command[0];
 }
 
+sub printed_path_works_in_fish {
+    my ($self) = @_;
+    my $directory = "$self->{root}/" . q{a`b} . ( '\\' x 2 ) . 'c';
+    make_path($directory);
+    $self->{env}{VIDIR_TEMP} = $self->{env}{TMPDIR};
+    for my $aliases ( 'VIDIR_TEMP', '' ) {
+        $self->{env}{DIRALIS} = $aliases;
+        my $result = invoke( $self, $directory );
+        my $path   = script_path( $self, $result );
+        my $fish   = run_command(
+            [ 'fish', '--no-config', '-c', q{printf '%s\0' } . $result->{stdout} ],
+            { cwd => $self->{root}, env => $self->{env}, check => 1 }
+        );
+        is( $fish->{stdout}, "$path\0",
+            'Fish and POSIX sh resolve the same script with or without an alias' );
+        run_command( [$path], { cwd => $self->{root}, env => $self->{env}, check => 1 } );
+    }
+}
+
 sub lists_immediate_entries_and_quotes_names {
     my ($self) = @_;
     my $path = script_path( $self, invoke($self) );
@@ -600,6 +619,7 @@ sub usage_and_invalid_directory {
 run_cases(
     {
         lists_immediate_entries_and_quotes_names         => \&lists_immediate_entries_and_quotes_names,
+        printed_path_works_in_fish                       => \&printed_path_works_in_fish,
         quotes_ascii_directory_aliases                   => \&quotes_ascii_directory_aliases,
         printed_script_uses_directory_aliases            => \&printed_script_uses_directory_aliases,
         recursion_keeps_parents_before_children          => \&recursion_keeps_parents_before_children,
