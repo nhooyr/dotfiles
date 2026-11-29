@@ -348,6 +348,19 @@ FISH
     );
 }
 
+sub outside_repository_skips_worker {
+    my ($self) = @_;
+    my $result = shell( $self, <<'FISH', $self->{plain} );
+function mktemp
+    printf 'unexpected worker directory\n' >&2
+    return 3
+end
+git_prompt_ensure; or exit
+test -z "$__git_prompt"
+FISH
+    is( output($result), '', 'a non-repository prompt does not start a Git worker' );
+}
+
 sub initialized_repository_in_same_directory {
     my ($self) = @_;
     my $result = shell( $self, <<'FISH' . wait_for_refresh() . <<'FISH', $self->{plain} );
@@ -1074,6 +1087,7 @@ run_cases(
           \&symlink_into_a_subdirectory_uses_the_physical_repository,
         directory_switch_while_pending                => \&directory_switch_while_pending,
         initialized_repository_in_same_directory      => \&initialized_repository_in_same_directory,
+        outside_repository_skips_worker               => \&outside_repository_skips_worker,
         nested_repository_during_refresh              => \&nested_repository_during_refresh,
         removed_repository_during_refresh             => \&removed_repository_during_refresh,
         replaced_repository_during_foreground_command => \&replaced_repository_during_foreground_command,

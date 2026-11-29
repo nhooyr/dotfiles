@@ -133,8 +133,6 @@ function git_prompt_done
         else if test "$__git_request_root" = "$__git_root"; and test "$__git_request_directory" = "$PWD"
             set -g __git_prompt "$value"
         end
-    else if test "$code" = 0; and test -z "$__git_root"; and test "$__git_request_directory" = "$PWD"
-        set -g __git_prompt ''
     end
     git_prompt_cleanup
     if status is-interactive; and test "$__git_prompt_active" = 1
@@ -158,6 +156,7 @@ function git_prompt_ensure
             return
         end
     end
+    test -n "$__git_root"; or return 0
     set -q __git_dirty; or return
     set -g __git_dir "$(mktemp -d)"; or return
     set -g __git_file "$__git_dir/result"
