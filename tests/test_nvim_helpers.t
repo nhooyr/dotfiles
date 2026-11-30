@@ -1466,6 +1466,15 @@ eq(#calls, count, 'rendering the statusline starts no Git processes')
 vim.fn.setloclist(0, {}, ' ', { title = 'Other list', items = list(second).items })
 wait_for('')
 eq(require('quickfix').title(), 'Other list', 'unrelated lists have no directory prefix or Git status')
+vim.cmd.lclose()
+vim.api.nvim_set_current_win(owner)
+vim.cmd.edit(first .. '/file')
+vim.fn.setreg('/', 'contents')
+vim.cmd.Lvim()
+wait_for(' (first)')
+local right = ' (first) '
+local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str
+eq(display:sub(-#right), right, 'Lvim shows the Git status of the searched file')
 LUA
 }
 
