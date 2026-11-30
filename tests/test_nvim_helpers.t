@@ -337,12 +337,12 @@ local function check(expected, title)
     vim.b.vcs_prompt = ' (main *)'
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
-        local right = ' (main *) 1 '
+        local right = ' (main *) '
         eq(display, ' ' .. left .. (' '):rep(width - 1 - #left - #right) .. right,
-            'the statusline pads the title on the left and the line count on the right')
+            'the statusline pads the title on the left and Git status on the right')
         local normal = vim.api.nvim_eval_statusline(vim.go.statusline, { maxwidth = width }).str
         eq(normal:sub(1, 1), ' ', 'the normal statusline has left padding')
-        eq(normal:match('%(main %*%)%s+(.+)$'), '1 ', 'the normal statusline ends with the padded line count')
+        eq(normal:sub(-#right), right, 'the normal statusline has the same padding after Git status')
     end
 end
 vim.cmd.cd(directory)
@@ -359,19 +359,10 @@ vim.fn.setloclist(0, {}, ' ', { title = 'Other list', items = { { filename = dir
 vim.cmd.lopen()
 eq(helper.title(), 'Other list', 'unrelated location lists do not inherit quickfix search context')
 eq(helper.directory(), nil, 'unrelated location lists have no search directory or generic label')
-local left, count = ' Other list', '1 '
+local left = ' Other list'
+vim.go.ruler = true
 eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    left .. (' '):rep(80 - #left - #count) .. count,
-    'unrelated location lists show only their title and line count')
-local ruler, rulerformat = vim.go.ruler, vim.go.rulerformat
-vim.go.rulerformat = 'row=%l col=%c'
-local position = 'row=1 col=1 '
-eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    left .. (' '):rep(80 - #left - #position) .. position, 'quickfix honors a custom rulerformat')
-vim.go.ruler = false
-eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    left .. (' '):rep(80 - #left), 'noruler hides the quickfix ruler')
-vim.go.ruler, vim.go.rulerformat = ruler, rulerformat
+    left .. (' '):rep(80 - #left), 'the location list shows only its title even with the ruler enabled')
 LUA
 }
 
@@ -383,7 +374,7 @@ local title = ':vgrep ' .. ('long-pattern-'):rep(12)
 local list = { title = title, context = { cwd = vim.env.HOME }, items = {
     { filename = vim.env.TEST_ORIGINAL, lnum = 1, text = 'match' },
 } }
-local right = ' (main *) 1 '
+local right = ' (main *) '
 for _, location in ipairs({ false, true }) do
     if location then
         vim.fn.setloclist(0, {}, ' ', list)
@@ -396,7 +387,7 @@ for _, location in ipairs({ false, true }) do
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
         eq(display:sub(1, 1), ' ', 'long list titles preserve the left padding')
-        eq(display:sub(-#right), right, 'long list titles preserve Git status and the line count')
+        eq(display:sub(-#right), right, 'long list titles preserve the padded Git status')
     end
     if location then vim.cmd.lclose() else vim.cmd.cclose() end
 end
