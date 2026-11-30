@@ -7,7 +7,7 @@ endif
 lua vim.loader.enable()
 
 " Git's editor inherits repository-local settings that should not follow us between buffers.
-if !empty(filter(keys(environ()), {_, name -> name =~# '^GIT_'}))
+if exists('$GIT_INDEX_FILE')
 	for s:name in systemlist(['git', 'rev-parse', '--local-env-vars'])
 		call setenv(s:name, v:null)
 	endfor
