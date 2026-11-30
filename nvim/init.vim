@@ -55,16 +55,13 @@ set laststatus=3
 set rulerformat=%L
 set title
 set titlestring=%{v:lua.require'dirali'.filename()}%(\ %M%)%a\ -\ nvim
+setglobal statusline&
 let &g:statusline = substitute(&g:statusline, '%f', "%{v:lua.require'dirali'.filename()}", '')
 " File-watcher activity should not flash a busy symbol beside the Git prompt.
 let &g:statusline = substitute(&g:statusline, "%{ &busy > 0 ? '[^']*' : '' }", '', 'g')
-" Remove our previous VCS field before rebuilding the status line.
-if exists('s:vcs_statusline')
-	let &g:statusline = substitute(&g:statusline, '\V' . s:vcs_statusline, '', 'g')
-endif
 let s:vcs_statusline = "%{get(b:,'vcs_prompt','')} "
 let &g:statusline = substitute(&g:statusline, '%=', '%=' . s:vcs_statusline, '')
-let &g:statusline = ' ' . trim(&g:statusline) . ' '
+let &g:statusline = ' ' . &g:statusline . ' '
 let g:gitcommit_summary_length = 80
 set foldlevelstart=999
 set shortmess+=I
