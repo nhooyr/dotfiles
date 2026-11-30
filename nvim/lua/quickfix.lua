@@ -10,7 +10,8 @@ end
 
 local function lvim()
 	vim.cmd.lclose()
-	local file = require('dirali').shorten(vim.api.nvim_buf_get_name(0))
+	local path = vim.api.nvim_buf_get_name(0)
+	local file = require('dirali').shorten(path)
 	local pattern = fn.getreg('/')
 	-- lvimgrep creates a list even on failure. Search with a separate window's list.
 	local win = vim.api.nvim_open_win(0, false, {
@@ -28,7 +29,8 @@ local function lvim()
 		return
 	end
 	local title = (':lvim /%s/ %s'):format(pattern, file)
-	fn.setloclist(0, {}, ' ', { items = result, title = title })
+	local context = path:sub(1, 1) == '/' and { cwd = vim.fs.dirname(path) } or nil
+	fn.setloclist(0, {}, ' ', { items = result, title = title, context = context })
 	vim.cmd('silent lfirst')
 	vim.cmd.lopen()
 end
