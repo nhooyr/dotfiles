@@ -5,13 +5,14 @@ cd -- "$(dirname "$0")/.."
 if [ "${GITHUB_ACTIONS-}" ]; then
 	./ci/_install_fish.sh
 	sudo apt-get update
-	sudo apt-get install --yes shfmt cargo rustfmt cpanminus
+	sudo apt-get install --yes cargo rustfmt cpanminus
 	perl_lib="$PWD/.build/perltidy-20260826-$(perl -e 'print $^V')"
 	export PERL_CPANM_HOME="$PWD/.build/cpanm"
 	export PERL5LIB="$perl_lib/lib/perl5"
 	export PATH="$perl_lib/bin:$PATH"
 	cpanm --notest --local-lib-contained "$perl_lib" 'Perl::Tidy@20260826'
 fi
+PATH="$(./ci/_install_shfmt.sh):$PATH"
 
 git ls-files --cached --others --exclude-standard -z -- '*.fish' |
 	perl -0ne 'chomp; print "./$_\0" if -f && !-l' | xargs -0 fish_indent -w

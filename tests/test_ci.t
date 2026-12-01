@@ -12,8 +12,14 @@ sub ignored_files_are_not_formatted_or_linted {
     make_path( "$temporary/ci", "$temporary/bin", "$temporary/fish", "$temporary/shell",
         "$temporary/.cache" );
     copy_preserve( "$root/ci/$_", "$temporary/ci/$_" ) for qw(fmt.sh lint.sh _perl_files.sh);
+    my $shfmt = run_command( ["$root/ci/_install_shfmt.sh"], { check => 1 } );
+    write_file( "$temporary/ci/_install_shfmt.sh", <<'SH' );
+#!/bin/sh
+printf '%s\n' "$TEST_SHFMT_DIR"
+SH
+    write_file( "$temporary/bin/shfmt", "#!/bin/sh\nexit 9\n" );
     write_file( "$temporary/bin/cargo", "#!/bin/sh\nexit 0\n" );
-    chmod 0755, "$temporary/bin/cargo";
+    chmod 0755, "$temporary/ci/_install_shfmt.sh", "$temporary/bin/shfmt", "$temporary/bin/cargo";
     my $perltidy = which('perltidy') or die 'perltidy not found';
     write_file( "$temporary/bin/perltidy", '#!' . perl_executable() . "\n" . <<'PERL_TIDY' );
 use strict; use warnings; use FindBin;
@@ -56,6 +62,7 @@ PERL_TIDY
         PATH           => "$temporary/bin:$ENV{PATH}",
         GITHUB_ACTIONS => '',
         CI             => '',
+        TEST_SHFMT_DIR => trim( $shfmt->{stdout} ),
         TEST_PERLTIDY  => $perltidy
     );
     my $lint = run_command( ["$temporary/ci/lint.sh"], { env => \%env } );

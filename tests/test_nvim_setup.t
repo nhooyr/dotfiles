@@ -157,15 +157,18 @@ sub ci_installs_neovim_before_plugin_setup {
     write_file( "$bundle/fzf", "#!/bin/sh\nexit 0\n" );
     chmod 0755, "$bundle/fzf";
     run_command( [ 'tar', '-czf', "$runner/fzf-download.tar.gz", '-C', $bundle, 'fzf' ], { check => 1 } );
-    write_file( "$self->{bin}/sudo", '#!' . perl_executable() . "\n" . <<'PERL' );
-use FindBin;
-if ($ARGV[0] eq 'apt-get' && grep { $_ eq 'shfmt' } @ARGV) {
-    open my $tool, '>', "$FindBin::Bin/shfmt" or die $!;
-    print {$tool} "#!/bin/sh\nexit 0\n";
-    close $tool or die $!;
-    chmod 0755, "$FindBin::Bin/shfmt" or die $!;
-}
-PERL
+    write_file( "$self->{bin}/sudo", "#!/bin/sh\nexit 0\n" );
+    my $install_shfmt = "$self->{temporary}/source tree/ci/_install_shfmt.sh";
+    write_file( $install_shfmt, <<'SH' );
+#!/bin/sh
+set -eu
+directory="$RUNNER_TEMP/shfmt"
+mkdir -p "$directory"
+printf '#!/bin/sh\nexit 0\n' > "$directory/shfmt"
+chmod +x "$directory/shfmt"
+printf '%s\n' "$directory"
+SH
+    chmod 0755, $install_shfmt;
     write_file( "$self->{bin}/curl", '#!' . perl_executable() . "\n" . <<'PERL' );
 use File::Copy qw(copy);
 my %archives = (
@@ -184,8 +187,8 @@ PERL
     my $result = run_command( ["$self->{temporary}/source tree/ci/test.sh"], { env => $self->{env} } );
     is( $result->{returncode}, 7,                 'CI reaches Neovim and preserves plugin setup failures' );
     is( $result->{stderr},     "plugin failed\n", 'the provisioned Neovim ran' );
-    ok( -x "$runner/fzf",        'the fzf archive was installed before plugin setup' );
-    ok( -x "$self->{bin}/shfmt", 'shfmt was installed before running regression tests' );
+    ok( -x "$runner/fzf",         'the fzf archive was installed before plugin setup' );
+    ok( -x "$runner/shfmt/shfmt", 'shfmt was installed before running regression tests' );
     is_deeply(
         calls($self),
         [ [ 'nvim', '--headless', '-u', 'NONE', '-n', '-i', 'NONE', '-l', './nvim/lua/plugins.lua' ] ],
