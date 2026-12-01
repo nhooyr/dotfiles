@@ -130,6 +130,7 @@ alias fd='fd --hidden --follow --exclude .git --no-require-git'
 abbrali f fd
 alias bfs='bfs -L -exclude -name .git'
 set -gx BAT_PAGER 'N=0 pager'
+abbrali gg rg
 abbrali rgf rg -F
 abbrali rgi rg -i
 abbrali rgp rg -P
