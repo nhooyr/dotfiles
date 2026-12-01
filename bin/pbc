@@ -18,7 +18,7 @@ esac
 if [ -n "${PBC_SKIP-}" ]; then
 	exec cat
 fi
-zsh -o pipefail -c '
+zsh -o pipefail -o multios -c '
     IFS= read -r -k 1 -u 0 first || exit 0
-    { printf "%s" "$first"; cat; } | tee /dev/fd/3 | perl -pe "chomp if eof" | pbcopy
+    { printf "%s" "$first"; cat; } >&3 | perl -pe "chomp if eof" | pbcopy
 ' 3>&1
