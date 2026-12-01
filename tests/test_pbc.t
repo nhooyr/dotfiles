@@ -57,6 +57,19 @@ sub nonempty_input_preserves_output_and_trims_one_newline {
     }
 }
 
+sub files_are_concatenated {
+    my ($self) = @_;
+    my $first  = "$self->{root}/first file";
+    my $second = "$self->{root}/second";
+    write_file( $first,  "one\n" );
+    write_file( $second, "two\n\n" );
+    my $result = run_command( [ $pbc, $first, $second ], { env => $self->{env} } );
+    is( $result->{returncode}, 0,              $result->{stderr} );
+    is( $result->{stdout},     "one\ntwo\n\n", 'stdout contains both files in order' );
+    is( read_file( $self->{clipboard} ),
+        "one\ntwo\n", 'clipboard trims one newline from the combined output' );
+}
+
 sub nested_copy_is_passthrough {
     my ($self) = @_;
     $self->{env}{PBC_SKIP} = 1;
@@ -80,6 +93,7 @@ run_cases(
         empty_input_keeps_clipboard                           => \&empty_input_keeps_clipboard,
         nonempty_input_preserves_output_and_trims_one_newline =>
           \&nonempty_input_preserves_output_and_trims_one_newline,
+        files_are_concatenated        => \&files_are_concatenated,
         nested_copy_is_passthrough    => \&nested_copy_is_passthrough,
         clipboard_failure_is_reported => \&clipboard_failure_is_reported,
     },
