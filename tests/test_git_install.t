@@ -19,7 +19,7 @@ sub installs_and_refreshes_links {
     is( scalar( () = $source =~ m{^\./git/install\.sh$}gm ),
         1, 'the root installer delegates Git setup once' );
     my %links = (
-        '.gitconfig'         => 'gitconfig',
+        '.config/git/config' => 'gitconfig',
         '.config/git/ignore' => 'gitignore',
     );
     for my $refresh ( 0, 1 ) {
