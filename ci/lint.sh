@@ -5,8 +5,9 @@ cd -- "$(dirname "$0")/.."
 if [ "${GITHUB_ACTIONS-}" ]; then
 	./ci/_install_fish.sh
 	sudo apt-get update
-	sudo apt-get install --yes shfmt cargo rust-clippy parallel
+	sudo apt-get install --yes cargo rust-clippy parallel
 fi
+PATH="$(./ci/_install_shfmt.sh):$PATH"
 
 printf '%s\0' \
 	fish 'git ls-files --cached --others --exclude-standard -z -- "*.fish" |

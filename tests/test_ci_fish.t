@@ -109,9 +109,9 @@ sub failures_stop_and_clean_up {
 
 sub all_ci_entrypoints_use_the_shared_installer {
     my %dependencies = (
-        'fmt.sh'  => 'shfmt cargo rustfmt cpanminus',
-        'lint.sh' => 'shfmt cargo rust-clippy parallel',
-        'test.sh' => 'cargo zsh fd-find ripgrep shfmt perltidy parallel',
+        'fmt.sh'  => 'cargo rustfmt cpanminus',
+        'lint.sh' => 'cargo rust-clippy parallel',
+        'test.sh' => 'cargo zsh fd-find ripgrep perltidy parallel',
     );
     for my $name ( sort keys %dependencies ) {
         my $text = read_file("$root/ci/$name");
