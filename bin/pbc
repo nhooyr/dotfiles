@@ -6,8 +6,7 @@ case "${1-}" in
 	printf '%s\n' 'Usage: pbc' 'Print stdin and copy it to the clipboard, trimming one final newline from the copy.'
 	exit 0
 	;;
-'')
-	;;
+'') ;;
 *)
 	cat "$@" | "$0"
 	exit 0
@@ -18,7 +17,7 @@ esac
 if [ -n "${PBC_SKIP-}" ]; then
 	exec cat
 fi
-zsh -o pipefail -o multios -c '
+zsh -o pipefail -c '
     IFS= read -r -k 1 -u 0 first || exit 0
-    { printf "%s" "$first"; cat; } >&3 | perl -pe "chomp if eof" | pbcopy
+    { printf "%s" "$first"; cat; } | tee /dev/fd/3 | perl -pe "chomp if eof" | pbcopy
 ' 3>&1
