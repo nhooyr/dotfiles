@@ -1,7 +1,7 @@
-function gbp
+function gby
     argparse --max-args 0 h/help f/force -- $argv; or return
     if set -q _flag_help
-        printf '%s\n' 'Usage: gbp [-f|--force]
+        printf '%s\n' 'Usage: gby [-f|--force]
 Fetch and prune all remotes, then delete branches whose upstream is gone.
 Use --force to delete branches even when they are not merged.'
         return
