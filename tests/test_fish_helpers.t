@@ -518,7 +518,7 @@ sub occasional_helpers_load_lazily {
     my $result = fish( $self, $startup . <<'FISH' );
 set -l autoload_path $fish_function_path
 set fish_function_path $(string match -v -- "$TEST_FUNCTIONS" $fish_function_path)
-for name in gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd
+for name in gby gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd
     functions -q "$name"; and exit 3
 end
 functions -q dt tabt; or exit 4
@@ -541,7 +541,7 @@ function git
             command cat > "$TEST_ROOT/applied"
     end
 end
-gbp --invalid 2>/dev/null
+gby --invalid 2>/dev/null
 test "$status" -eq 2; or exit 5
 gbins; or exit 6
 up 0; or exit 7
@@ -587,7 +587,7 @@ function pbpaste
     printf 'patch\n'
 end
 papp --check; or exit 21
-functions -q gbp gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd; or exit 22
+functions -q gby gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd; or exit 22
 FISH
     is(
         $result->{stdout},

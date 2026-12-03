@@ -56,7 +56,7 @@ for action in cd cdc ga gcm gcma gp
     end
 end
 set -l previous "$PWD"
-for name in gbp gbins gbigdirs gbigfiles gcd scd fair ghg ghss ghe ghc gho
+for name in gby gbins gbigdirs gbigfiles gcd scd fair ghg ghss ghe ghc gho
     for flag in --help -h
         set -l output "$($name $flag)"; or exit 1
         string match -q "Usage: $name*" -- "$output"; or exit 2
@@ -75,7 +75,7 @@ sub completion_offers_help {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
 test -z "$(complete -c gbins)"; or exit 1
-for name in gbp gbins gbigdirs gbigfiles gcd scd fair
+for name in gby gbins gbigdirs gbigfiles gcd scd fair
     complete -C "$name --he" | string match -qr '^--help\t'; or exit 2
 end
 FISH
