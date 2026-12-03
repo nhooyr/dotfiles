@@ -371,7 +371,7 @@ sub head {
     return trim( git( $self, $self->{checkout}, [ "rev-parse", "HEAD" ], 1 )->{stdout} );
 }
 
-sub test_gbp_preserves_live_branch_when_subject_says_gone {
+sub test_gby_preserves_live_branch_when_subject_says_gone {
     my ($self) = @_;
     git( $self, $self->{seed}, [ "switch", "--create", "still-live" ], 1 );
     git( $self, $self->{seed}, [ "commit", "--allow-empty", "-qm", "document [origin/old: gone]" ], 1 );
@@ -379,11 +379,11 @@ sub test_gbp_preserves_live_branch_when_subject_says_gone {
     fetch_fixture($self);
     git( $self, $self->{checkout}, [ "branch", "--track", "still-live", "origin/still-live" ], 1 );
     assert_success( $self,
-        run_fish( $self, "gbp", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
+        run_fish( $self, "gby", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
     git( $self, $self->{checkout}, [ "show-ref", "--verify", "refs/heads/still-live" ], 1 );
 }
 
-sub test_gbp_deletes_branch_with_apostrophe {
+sub test_gby_deletes_branch_with_apostrophe {
     my ($self) = @_;
     my ($branch);
     $branch = "quote'branch";
@@ -395,7 +395,7 @@ sub test_gbp_deletes_branch_with_apostrophe {
     git( $self, $self->{checkout}, [ "branch", "--track", $branch, ( "secondary/" . $branch ) ], 1 );
     git( $self, $self->{remote},   [ "update-ref", "-d", ( "refs/heads/" . $branch ) ],          1 );
     assert_success( $self,
-        run_fish( $self, "gbp", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
+        run_fish( $self, "gby", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
     (
         ok(
             !equal_values(
@@ -408,7 +408,7 @@ sub test_gbp_deletes_branch_with_apostrophe {
     );
 }
 
-sub test_gbp_skips_branch_checked_out_in_another_worktree {
+sub test_gby_skips_branch_checked_out_in_another_worktree {
     my ($self) = @_;
     my ($branch);
     for $branch ( @{ [ "in-worktree", "gone" ] } ) {
@@ -430,7 +430,7 @@ sub test_gbp_skips_branch_checked_out_in_another_worktree {
         git( $self, $self->{remote}, [ "update-ref", "-d", ( "refs/heads/" . $branch ) ], 1 );
     }
     assert_success( $self,
-        run_fish( $self, "gbp", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
+        run_fish( $self, "gby", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
     git( $self, $self->{checkout}, [ "show-ref", "--verify", "refs/heads/in-worktree" ], 1 );
     (
         ok(
@@ -3949,11 +3949,11 @@ sub test_shallow_pull_request_files_uses_a_cached_merge_base {
 
 run_cases(
     {
-        "test_gbp_preserves_live_branch_when_subject_says_gone" =>
-          \&test_gbp_preserves_live_branch_when_subject_says_gone,
-        "test_gbp_deletes_branch_with_apostrophe"               => \&test_gbp_deletes_branch_with_apostrophe,
-        "test_gbp_skips_branch_checked_out_in_another_worktree" =>
-          \&test_gbp_skips_branch_checked_out_in_another_worktree,
+        "test_gby_preserves_live_branch_when_subject_says_gone" =>
+          \&test_gby_preserves_live_branch_when_subject_says_gone,
+        "test_gby_deletes_branch_with_apostrophe"               => \&test_gby_deletes_branch_with_apostrophe,
+        "test_gby_skips_branch_checked_out_in_another_worktree" =>
+          \&test_gby_skips_branch_checked_out_in_another_worktree,
         "test_help_lists_modes_without_side_effects" => \&test_help_lists_modes_without_side_effects,
         "test_ghc_creates_private_repository_and_opens_reported_url" =>
           \&test_ghc_creates_private_repository_and_opens_reported_url,
