@@ -404,6 +404,10 @@ bind -M visual -m default backspace kill-selection end-selection backward-char r
 for mode in default insert
     bind -M "$mode" alt-e 'rendezvous_init; and fish_cursor_end_mode=exclusive edit_command_buffer; and rendezvous'
 end
+for mode in default insert visual
+    bind -M "$mode" alt-n down-or-search
+    bind -M "$mode" alt-p up-or-search
+end
 
 function fish_postexec --on-event fish_postexec --argument-names cmdline
     set -l code "$status"
