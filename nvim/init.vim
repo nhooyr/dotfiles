@@ -28,6 +28,7 @@ if v:vim_did_enter
 endif
 lua require('vim._core.ui2').enable({ enable = true })
 lua require('plugins')
+lua require('lsp')
 
 set notermguicolors
 " Reload defaults without resetting existing filetype and window settings.
