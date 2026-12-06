@@ -342,6 +342,7 @@ abbrali gbr git branch -vv -r
 abbrali gbd git branch -vv -d
 abbrali gbD git branch -vv -D
 abbrali gst git stash push -u
+abbrali gstm git stash push -um
 abbrali gstk git stash push -u --keep-index
 abbrali gsta git stash apply
 abbrali gsts git stash show
