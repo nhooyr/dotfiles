@@ -6,7 +6,7 @@ function reload
     for path in $compgen_paths
         complete -e -p "$path"
     end
-    set -eg compgen_paths; or true
+    set -eg compgen_paths compgen_last; or true
     source "$__fish_config_dir/config.fish"; or return
     if not set -q fish_private_mode
         history merge
