@@ -130,6 +130,23 @@ sub prepare_one {
     is( $result->{returncode}, 0, $result->{stderr} );
 }
 
+sub refuses_an_in_progress_merge {
+    my ($self) = @_;
+    git( $self, 'switch', '--quiet', '-c', 'incoming' );
+    write_file( "$self->{repo}/incoming.txt", "incoming\n" );
+    git( $self, 'add',    'incoming.txt' );
+    git( $self, 'commit', '-qm',     'Incoming change' );
+    git( $self, 'switch', '--quiet', 'main' );
+    prepare_one($self);
+    git( $self, 'merge', '--no-commit', '--no-ff', 'incoming' );
+    my $result = run_commit($self);
+    isnt( $result->{returncode}, 0, 'the helper refuses to review during a merge' );
+    like( $result->{stderr}, qr/A merge is in progress/, 'the error identifies the unfinished merge' );
+    is( git( $self, 'rev-parse', 'HEAD' ), $self->{base}, 'the branch has no new commit' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), 'incoming.txt', 'the merge index is preserved' );
+    ok( !-e "$self->{temporary}/editor-calls", 'the commit editor was never opened' );
+}
+
 sub concurrent_action {
     my ( $self, $body ) = @_;
     my $path = "$self->{temporary}/concurrent-action.pl";
@@ -1334,6 +1351,7 @@ run_cases(
     {
         interrupted_index_preparation_recovers_owned_lock =>
           \&interrupted_index_preparation_recovers_owned_lock,
+        refuses_an_in_progress_merge                    => \&refuses_an_in_progress_merge,
         replacement_created_at_trash_is_preserved       => \&replacement_created_at_trash_is_preserved,
         output_changed_after_final_check_is_preserved   => \&output_changed_after_final_check_is_preserved,
         concurrent_commit_during_editor_is_retained     => \&concurrent_commit_during_editor_is_retained,
