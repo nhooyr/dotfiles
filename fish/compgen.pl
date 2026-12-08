@@ -5,11 +5,14 @@ use Cwd         qw(abs_path);
 use JSON::PP    ();
 use Time::HiRes qw(alarm stat);
 
+use constant SANDBOX => '/usr/bin/sandbox-exec';
+
 if ( @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
     print "Usage: compgen.pl SCRIPT\nPrint cached flags from an executable script's --help.\n";
     exit;
 }
 exit 2 unless @ARGV == 1;
+exit   unless -x SANDBOX;
 my $script = abs_path( $ARGV[0] );
 exit unless defined $script && -f $script && -x $script;
 open my $source, '<', $script or exit;
@@ -19,7 +22,7 @@ exit unless $shebang eq '#!';
 
 my @stat = stat $script;
 exit unless @stat;
-my $signature = join ':', @stat[ 0, 1, 7 ], map { sprintf '%.9f', $_ } @stat[ 9, 10 ];
+my $signature = join ':', 'sandboxed', @stat[ 0, 1, 7 ], map { sprintf '%.9f', $_ } @stat[ 9, 10 ];
 my $directory = "$ENV{HOME}/.local/share/fish/compgen";
 my $cache     = "$directory/cache.json";
 my $key       = $script;
@@ -41,6 +44,12 @@ if ( $entry && $entry->{signature} eq $signature ) {
 
 sub help_output {
     require POSIX;
+    my $profile = <<'PROFILE';
+(version 1)
+(deny default)
+(allow file-read* file-map-executable process-exec process-fork sysctl-read)
+(allow file-write-data (require-all (literal "/dev/null") (vnode-type CHARACTER-DEVICE)))
+PROFILE
     pipe my $reader, my $writer or return '';
     my $pid = fork();
     return '' unless defined $pid;
@@ -51,7 +60,7 @@ sub help_output {
         open STDOUT, '>&', $writer     or POSIX::_exit(127);
         open STDERR, '>&', $writer     or POSIX::_exit(127);
         close $writer;
-        exec {$script} $script, '--help' or POSIX::_exit(127);
+        exec SANDBOX, '-p', $profile, $script, '--help' or POSIX::_exit(127);
     }
     close $writer;
     my $interrupted;
@@ -82,6 +91,9 @@ sub help_output {
 
 my %flags;
 my $help = help_output();
+
+# Applying a second sandbox can fail inside an already restricted process.
+exit if $help =~ /^sandbox-exec:/m;
 while ( $help =~ /(?:^|[\s,;|()[\]])(--[A-Za-z0-9][A-Za-z0-9_-]*|-[A-Za-z0-9])(?=$|[\s,;|()[\]=])/g ) {
     $flags{$1} = 1;
 }

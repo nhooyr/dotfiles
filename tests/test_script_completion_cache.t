@@ -15,6 +15,19 @@ sub setup {
     $self->{temporary} = tempdir( 'script-flags-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     $self->{script}    = "$self->{temporary}/tool";
     $self->{env} = { %ENV, HOME => "$self->{temporary}/home", PROBE_COUNT => "$self->{temporary}/count" };
+
+    # Exercise caching and child cleanup with a fixture that can record execution.
+    my $sandbox = "$self->{temporary}/sandbox-exec";
+    script( $sandbox, <<'PERL' );
+my ($option, $profile, $target, $help) = @ARGV;
+die 'invalid sandbox invocation' unless @ARGV == 4 && $option eq '-p' && $profile =~ /\(deny default\)/;
+exec {$target} $target, $help or die $!;
+PERL
+    my $compgen = read_file("$root/fish/compgen.pl");
+    $compgen =~ s{(/usr/bin/sandbox-exec)}{$sandbox} or die 'sandbox executable not found in compgen';
+    $self->{compgen} = "$self->{temporary}/compgen.pl";
+    write_file( $self->{compgen}, $compgen );
+    chmod 0755, $self->{compgen} or die $!;
 }
 
 sub script {
@@ -26,10 +39,8 @@ sub script {
 
 sub complete {
     my ( $self, $path ) = @_;
-    return run_command(
-        [ "$root/fish/compgen.pl", $path // $self->{script} ],
-        { env => $self->{env}, input => 'not passed to the script' }
-    );
+    return run_command( [ $self->{compgen}, $path // $self->{script} ],
+        { env => $self->{env}, input => 'not passed to the script' } );
 }
 
 sub caches_flags_and_uses_no_stdin {
@@ -152,7 +163,7 @@ PERL
             %ENV = %{ $self->{env} };
             open STDOUT, '>', "$path.out" or die $!;
             open STDERR, '>', "$path.err" or die $!;
-            exec "$root/fish/compgen.pl", $path;
+            exec $self->{compgen}, $path;
             die $!;
         }
         my $deadline = time + 2;
@@ -198,6 +209,57 @@ PERL
     cmp_ok( time - $started, '<', .5, 'a cached timeout does not wait again' );
 }
 
+sub sandbox_blocks_help_side_effects {
+    my ($self) = @_;
+    local $self->{compgen} = "$root/fish/compgen.pl";
+    my $sandbox   = '/usr/bin/sandbox-exec';
+    my $available = -x $sandbox;
+    if ($available) {
+        my $probe = run_command(
+            [
+                $sandbox, '-p',
+                '(version 1) (deny default) (allow process-exec file-read* file-map-executable)',
+                '/usr/bin/true'
+            ]
+        );
+        plan skip_all => 'Cannot start a nested macOS sandbox' if $probe->{returncode} == 71;
+        is( $probe->{returncode}, 0, $probe->{stderr} );
+        require IO::Socket::INET;
+        my $listener = IO::Socket::INET->new( LocalAddr => '127.0.0.1', Listen => 1 ) or die $!;
+        $self->{env}{PROBE_PORT} = $listener->sockport;
+        $self->{listener} = $listener;
+    }
+    make_path( $self->{env}{HOME} );
+    script( $self->{script}, <<'PERL' );
+if (open my $file, '>', $ENV{PROBE_COUNT}) { print {$file} 'changed'; close $file; }
+if (open my $file, '>', "$ENV{HOME}/changed") { print {$file} 'changed'; close $file; }
+if ($ENV{PROBE_PORT}) {
+    require IO::Socket::INET;
+    my $socket = IO::Socket::INET->new(PeerAddr => '127.0.0.1', PeerPort => $ENV{PROBE_PORT}, Timeout => 1);
+    print "--connected\n" if $socket;
+}
+print "Usage: tool [--flag]\n";
+PERL
+    my $result = complete($self);
+    is( $result->{returncode}, 0,                        $result->{stderr} );
+    is( $result->{stdout}, $available ? "--flag\n" : '', 'help is probed only with the sandbox available' );
+    ok( !-e $self->{env}{PROBE_COUNT},    'the help probe cannot write next to the script' );
+    ok( !-e "$self->{env}{HOME}/changed", 'the help probe cannot write into HOME' );
+}
+
+sub installer_help_exits_before_installing {
+    my ($self) = @_;
+    my $installer = "$self->{temporary}/install.sh";
+    write_file( $installer, read_file("$root/install.sh") );
+    script( "$self->{temporary}/bin/dotln", 'die "installer tried to create links";' );
+    chmod 0755, $installer or die $!;
+    for my $flag (qw(-h --help)) {
+        my $result = run_command( [ $installer, $flag ], { env => $self->{env} } );
+        is( $result->{returncode}, 0, $result->{stderr} );
+        like( $result->{stdout}, qr/^Usage: install\.sh$/m, "$flag prints usage" );
+    }
+}
+
 run_cases(
     {
         caches_flags_and_uses_no_stdin                => \&caches_flags_and_uses_no_stdin,
@@ -207,6 +269,8 @@ run_cases(
         ignores_files_outside_executable_script_scope => \&ignores_files_outside_executable_script_scope,
         interruptions_allow_retry                     => \&interruptions_allow_retry,
         times_out_and_stops_descendants               => \&times_out_and_stops_descendants,
+        sandbox_blocks_help_side_effects              => \&sandbox_blocks_help_side_effects,
+        installer_help_exits_before_installing        => \&installer_help_exits_before_installing,
     },
     \&setup
 );
