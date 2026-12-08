@@ -1363,6 +1363,62 @@ eq(#vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' }), c
 LUA
 }
 
+sub snippet_lsp_expansion {
+    my ($self) = @_;
+    run_script( $self, <<'LUA' );
+local requests, reply = 0, nil
+local client = { offset_encoding = 'utf-16' }
+function client:request(method, params, callback)
+    eq(method, 'textDocument/completion', 'Alt-j requests LSP completion')
+    eq(params.position, { line = 0, character = 8 }, 'request uses the server position encoding')
+    requests = requests + 1
+    reply = callback
+end
+vim.lsp.get_clients = function(filter)
+    return filter.method == 'textDocument/completion' and { client } or {}
+end
+function _G.test_lsp_snippet_reply()
+    reply(nil, {
+        itemDefaults = {
+            insertTextFormat = 2,
+            editRange = { start = { line = 0, character = 2 }, ['end'] = { line = 0, character = 8 } },
+        },
+        items = {
+            { label = 'html:5', insertTextFormat = 1, textEditText = 'plain completion' },
+            { label = 'html:50', textEditText = 'partial match' },
+            {
+                label = 'HTML document', filterText = 'html:5', textEditText = '<title>${1:Page}</title>$0',
+                additionalTextEdits = { {
+                    range = { start = { line = 0, character = 0 }, ['end'] = { line = 0, character = 0 } },
+                    newText = '<!-- header -->\n',
+                } },
+            },
+        },
+    })
+    eq(vim.fn.pumvisible(), 0, 'direct expansion does not open a completion menu')
+end
+local function reset()
+    while vim.snippet.active() do vim.snippet.stop() end
+    feed('<Esc>')
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+end
+reset()
+feed('itodo<M-j><Esc>')
+eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'local snippets still expand')
+eq(requests, 0, 'local snippets take priority over LSP')
+reset()
+local prefix = vim.fn.nr2char(0x3b1) .. ' '
+local response = '<Cmd>lua test_lsp_snippet_reply()<CR><Esc>'
+feed('i' .. prefix .. 'html:5<M-j>' .. response)
+eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { '<!-- header -->', prefix .. '<title>Page</title>' },
+    'only the exact LSP snippet range expands, even when additional edits move it')
+reset()
+feed('i' .. prefix .. 'html:5<M-j>x' .. response)
+eq(vim.api.nvim_get_current_line(), prefix .. 'html:5x', 'a late response preserves subsequent typing')
+LUA
+}
+
 sub gitstatus_lifecycle {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2502,6 +2558,7 @@ run_cases(
         gitstatus_remote_buffers                => \&gitstatus_remote_buffers,
         snippet_navigation_mappings             => \&snippet_navigation_mappings,
         snippet_completion_reload               => \&snippet_completion_reload,
+        snippet_lsp_expansion                   => \&snippet_lsp_expansion,
         gitstatus_lifecycle                     => \&gitstatus_lifecycle,
         gitstatus_event_queue                   => \&gitstatus_event_queue,
         gitstatus_quickfix_context              => \&gitstatus_quickfix_context,
