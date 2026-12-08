@@ -2093,9 +2093,19 @@ fn directory_stack_promotes_global_and_unambiguous_cdpath_choices_after_local_pa
 fn current_directory_cdpath_entries_use_only_the_local_scan() {
     let fixture = Fixture::new();
     let other = fixture.root.join("other");
+    let link = fixture.root.join("local-alias");
+    symlink(&fixture.local, &link).unwrap();
     fs::create_dir_all(other.join("outside")).unwrap();
-    for current in ["", ".", "./", "./.", "././."] {
-        let cdpath = env::join_paths([Path::new(current), &other, Path::new(current)]).unwrap();
+    for current in [
+        Path::new(""),
+        Path::new("."),
+        Path::new("./"),
+        Path::new("./."),
+        Path::new("././."),
+        &fixture.local,
+        &link,
+    ] {
+        let cdpath = env::join_paths([current, &other, current]).unwrap();
         for kind in ["-d", "-fd"] {
             let paths = fixture.run(&mut fixture.command_with_cdpath(
                 &[],
@@ -2110,6 +2120,14 @@ fn current_directory_cdpath_entries_use_only_the_local_scan() {
             assert!(paths.contains(&"$CDPATH/outside".into()));
         }
     }
+    let paths = fixture.run(
+        Command::new(env!("CARGO_BIN_EXE_fzfp"))
+            .current_dir(&fixture.local)
+            .arg("--cdpath")
+            .arg(&link)
+            .args(["", "", "-d"]),
+    );
+    assert!(paths.contains(&"$CDPATH/dir".into()));
 }
 
 #[test]

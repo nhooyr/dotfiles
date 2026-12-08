@@ -1558,7 +1558,7 @@ impl Scanner {
             let Ok(root) = logical.canonicalize() else {
                 continue;
             };
-            if seen.insert(root.clone()) {
+            if self.local_root.as_ref() != Some(&root) && seen.insert(root.clone()) {
                 roots.push((logical, root));
             }
         }
