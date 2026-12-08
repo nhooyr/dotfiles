@@ -71,7 +71,7 @@ sub tag_metadata {
     return $tag;
 }
 
-sub resigns_history_and_tags {
+sub configure_signing {
     my ($self) = @_;
     run_command( [ 'ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', "$self->{temporary}/key" ],
         { check => 1 } );
@@ -84,12 +84,18 @@ sub resigns_history_and_tags {
     git( $self, 'config', '--file', $signing, 'user.signingkey',            "$self->{temporary}/key" );
     git( $self, 'config', '--file', $signing, 'gpg.ssh.allowedSignersFile', "$self->{temporary}/allowed" );
     git( $self, 'config', 'includeIf.gitdir:' . absolute_path("$self->{repo}/.git") . '.path', $signing );
+}
+
+sub resigns_history_and_tags {
+    my ($self) = @_;
+    configure_signing($self);
     dated( $self, 'commit', '-q', '--allow-empty', '-m', 'Root' );
     git( $self, 'checkout', '-qb', 'feature' );
     write_file( "$self->{repo}/feature", "feature\n" );
     git( $self, 'add', 'feature' );
     dated( $self, 'commit', '-qm', 'Feature' );
-    git( $self, 'checkout', '-q', 'main' );
+    git( $self, 'symbolic-ref', 'refs/heads/feature-alias', 'refs/heads/feature' );
+    git( $self, 'checkout',     '-q',                       'main' );
     write_file( "$self->{repo}/main", "main\n" );
     git( $self, 'add', 'main' );
     dated( $self, 'commit', '-qm', 'Main' );
@@ -149,6 +155,8 @@ sub resigns_history_and_tags {
         );
     }
     is( git( $self, 'cat-file', '-t', 'light' ), 'commit', 'lightweight tags stay lightweight' );
+    is( git( $self, 'symbolic-ref', 'refs/heads/feature-alias' ),
+        'refs/heads/feature', 'symbolic branch still follows its rewritten target' );
     is(
         git( $self, 'rev-parse', 'light' ),
         git( $self, 'rev-parse', 'feature' ),
@@ -184,6 +192,56 @@ sub resigns_history_and_tags {
     ok( !grep( !$backups{$_}, @backups ), 'repeating preserves every earlier backup ref' );
 }
 
+sub publishes_refs_only_after_success {
+    my ($self) = @_;
+    configure_signing($self);
+    dated( $self, 'commit', '-q', '--allow-empty', '-m', 'Original' );
+    git( $self, 'branch', 'side' );
+    dated( $self, 'tag', '-a', '-m', 'Annotation', 'annotated' );
+    chomp( my $concurrent = dated( $self, 'commit-tree', 'HEAD^{tree}', '-m', 'Concurrent' ) );
+    my @list     = ( 'for-each-ref', '--format=%(refname) %(objectname)' );
+    my $original = git( $self, @list );
+
+    my $program = "$self->{temporary}/ssh-sign";
+    write_file( $program, <<'SH' );
+#!/bin/sh
+set -eu
+if [ -e "$GRSIGN_TEST_SIGNED" ]; then
+	if [ "$GRSIGN_TEST_MODE" = fail ]; then
+		printf '%s\n' 'tag signing rejected' >&2
+		exit 1
+	fi
+	git --git-dir="$GRSIGN_TEST_GIT_DIR" update-ref refs/heads/main "$GRSIGN_TEST_NEW"
+fi
+ssh-keygen "$@"
+: > "$GRSIGN_TEST_SIGNED"
+SH
+    chmod 0700, $program or die "$program: $!";
+    git( $self, 'config', 'gpg.ssh.program', $program );
+
+    my %env = (
+        %{ $self->{env} },
+        GRSIGN_TEST_GIT_DIR => "$self->{repo}/.git",
+        GRSIGN_TEST_NEW     => $concurrent,
+    );
+    for my $mode (qw(fail race)) {
+        $env{GRSIGN_TEST_MODE}   = $mode;
+        $env{GRSIGN_TEST_SIGNED} = "$self->{temporary}/signed-$mode";
+        my $result = run_command( ["$root/bin/grsign"], { cwd => $self->{repo}, env => \%env } );
+        isnt( $result->{returncode}, 0, "re-signing fails after a $mode" );
+        ok( -f $env{GRSIGN_TEST_SIGNED}, 'commit signing completed first' );
+        my $expected = $original;
+        if ( $mode eq 'fail' ) {
+            like( $result->{stderr}, qr/tag signing rejected/, 'reports the tag signing error' );
+        }
+        else {
+            like( $result->{stderr}, qr/refs\/heads\/main/, 'reports the concurrently changed ref' );
+            $expected =~ s{^refs/heads/main [^\n]+}{refs/heads/main $concurrent}m;
+        }
+        is( git( $self, @list ), $expected, "no rewrite or backup refs published after a $mode" );
+    }
+}
+
 sub validates_arguments {
     my ($self) = @_;
     my $help =
@@ -198,6 +256,10 @@ sub validates_arguments {
 }
 
 run_cases(
-    { resigns_history_and_tags => \&resigns_history_and_tags, validates_arguments => \&validates_arguments },
+    {
+        resigns_history_and_tags          => \&resigns_history_and_tags,
+        publishes_refs_only_after_success => \&publishes_refs_only_after_success,
+        validates_arguments               => \&validates_arguments,
+    },
     \&setup
 );
