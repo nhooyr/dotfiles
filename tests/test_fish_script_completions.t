@@ -4,6 +4,7 @@ use FindBin;
 use lib $FindBin::Bin;
 use TestHelpers;
 use Test::More;
+use Time::HiRes qw(time utime);
 
 my $root = absolute_path("$FindBin::Bin/..");
 
@@ -251,6 +252,27 @@ FISH
     ok( !-e $self->{calls}, 'the helper is not run for command names, filenames, or arguments after --' );
 }
 
+sub reuses_flags_until_script_changes {
+    my ($self) = @_;
+    plan skip_all => 'The shell cache uses macOS stat' unless $^O eq 'darwin';
+    my $path   = "$self->{temporary}/work/build.sh";
+    my $second = int(time) - 10;
+    utime $second + .1, $second + .1, $path or die $!;
+    my $result = fish( $self, <<'FISH', perl_executable(), $second + .2 );
+prime ./build.sh --
+complete -C './build.sh --'
+complete -C './build.sh --'
+printf '#!/bin/sh\nexit 1\n' >./build.sh
+command "$argv[1]" -MTime::HiRes=utime -e 'utime $ARGV[0], $ARGV[0], $ARGV[1] or die $!' "$argv[2]" ./build.sh
+or exit 10
+complete -C './build.sh --'
+complete -C './build.sh --'
+FISH
+    is( $result->{returncode},       0,                              $result->{stderr} );
+    is( $result->{stdout},           "--generated\n--verbose\n" x 4, 'all lookups return flags' );
+    is( read_file( $self->{calls} ), "$path\n" x 2, 'only the same-size, subsecond edit refreshes flags' );
+}
+
 sub reload_clears_only_generated_completions {
     my ($self) = @_;
     my $cache = "$self->{env}{HOME}/.local/share/fish/compgen/cache.json";
@@ -277,7 +299,7 @@ test "$(count $compgen_paths)" -eq 1; or exit 10
 reload; or exit 11
 test "$reloaded" = yes; or exit 12
 test "$history_action" = merge; or exit 13
-not set -q compgen_paths[1]; or exit 14
+not set -q compgen_paths[1]; and not set -q compgen_last[1]; or exit 14
 test "$(complete -c "$native_path")" = "$path_rules"; or exit 15
 test "$(complete -c build.sh)" = "$basename_rules"; or exit 16
 not string match -q -- '*--generated*' "$(complete -C "$line")"; or exit 17
@@ -327,6 +349,7 @@ run_cases(
         erased_rules_can_be_registered_again            => \&erased_rules_can_be_registered_again,
         symlink_paths_follow_native_completion_names    => \&symlink_paths_follow_native_completion_names,
         does_not_probe_commands_or_file_arguments       => \&does_not_probe_commands_or_file_arguments,
+        reuses_flags_until_script_changes               => \&reuses_flags_until_script_changes,
         reload_clears_only_generated_completions        => \&reload_clears_only_generated_completions,
         help_and_completions_are_lazy                   => \&help_and_completions_are_lazy,
     },
