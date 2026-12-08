@@ -38,6 +38,8 @@ let g:test_config_sources = get(g:, 'test_config_sources', 0) + 1
 execute 'set runtimepath^=' . fnameescape($TEST_DOTFILES . '/nvim')
 lua << EOF
 vim.pack.add = function() error('startup must not install plugins') end
+-- Keep editor helper tests independent of installed language servers.
+vim.lsp.enable = function() end
 package.preload['nvim-treesitter'] = function()
     return {
         get_installed = function() return { 'go', 'markdown' } end,
