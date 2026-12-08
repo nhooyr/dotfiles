@@ -11,9 +11,16 @@ Lowercase patterns ignore case. Files are edited in place.'
         return 2
     end
 
+    set -l case_flag -s
+    set -l perl_case '(?-i)'
+    set -l literals "$(string replace -ra '\\\\.' '' -- "$pattern")"
+    if not string match -qr '\[:\^?(upper|lower):\]|\p{Uppercase}' -- "$literals"
+        set case_flag -i
+        set perl_case '(?i)'
+    end
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
-    rg -l0 -P -e "$pattern" -- $paths |
+    rg -l0 -P $case_flag -e "$pattern" -- $paths |
         path resolve -zZ | path sort -uzZ |
-        xargs -0 -r sedp -i -e 's'\x1F"$pattern"\x1F"$replacement"\x1Fg --
+        xargs -0 -r sedp -i -e 's'\x1F"$perl_case$pattern"\x1F"$replacement"\x1Fg --
 end

@@ -11,11 +11,15 @@ Lowercase patterns ignore case. Files are edited in place.'
         return 2
     end
 
+    set -l case_flag -s
     set -l flags g
-    __grep_smart_case -- "$pattern"; and set flags gi
+    if not string match -qr '\[:\^?(upper|lower):\]' -- "$pattern"; and __grep_smart_case -- "$pattern"
+        set case_flag -i
+        set flags gi
+    end
     set -l paths $argv[3..]
     set -q paths[1]; or set paths .
-    rg -l0 -e "$pattern" -- $paths |
+    rg -l0 $case_flag -e "$pattern" -- $paths |
         path resolve -zZ | path sort -uzZ |
         xargs -0 -r sedi -Ee 's'\x1F"$pattern"\x1F"$replacement"\x1F"$flags" --
 end
