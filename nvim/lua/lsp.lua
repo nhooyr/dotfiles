@@ -84,5 +84,34 @@ vim.lsp.config('ruff', {
 	root_markers = { { 'pyproject.toml', 'ruff.toml', '.ruff.toml' }, '.git' },
 })
 
+vim.lsp.config('kotlin_lsp', {
+	cmd = { 'kotlin-lsp', '--stdio' },
+	filetypes = { 'kotlin' },
+	root_markers = {
+		{ 'settings.gradle', 'settings.gradle.kts' },
+		{ 'build.gradle', 'build.gradle.kts', 'pom.xml' },
+		'.git',
+	},
+})
+
+vim.lsp.config('sourcekit', {
+	cmd = { 'sourcekit-lsp' },
+	filetypes = { 'swift' },
+	root_markers = { { 'buildServer.json', '.bsp' }, 'Package.swift', 'compile_commands.json', '.git' },
+})
+
+vim.lsp.config('rust_analyzer', {
+	cmd = { 'rust-analyzer' },
+	filetypes = { 'rust' },
+	root_markers = { 'rust-project.json', 'Cargo.toml' },
+	workspace_required = true,
+})
+
+vim.lsp.config('clangd', {
+	cmd = { 'clangd' },
+	filetypes = { 'c', 'cpp', 'objc', 'objcpp' },
+	root_markers = { { '.clangd', 'compile_commands.json', 'compile_flags.txt' }, '.git' },
+})
+
 vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'ts_ls', 'vimls', 'lua_ls', 'perlnavigator',
-	'pyright', 'ruff' })
+	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd' })
