@@ -1363,6 +1363,42 @@ eq(#vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' }), c
 LUA
 }
 
+sub snippet_completion_accept_keys {
+    my ($self) = @_;
+    run_script( $self, <<'LUA' );
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+vim.cmd('iabbrev Q ZOO')
+feed('iabc<CR>Q<Esc>')
+vim.cmd('iunabbrev Q')
+eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'abc', 'ZOO' }, 'Enter and Escape preserve newlines and abbreviations')
+eq(vim.fn.mode(), 'n', 'Escape still leaves Insert mode outside completion')
+assert(package.loaded.snippets == nil, 'Enter and Escape keep snippets lazy outside completion')
+
+local reason
+vim.api.nvim_create_autocmd('CompleteDone', { callback = function() reason = vim.v.event.reason end })
+local function lsp_item(format)
+    return { word = 'example', user_data = { nvim = { lsp = { completion_item = { insertTextFormat = format } } } } }
+end
+local function complete(key, item, select_item)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    function _G.test_open_lsp_completion()
+        vim.fn.complete(1, { item })
+    end
+    reason = nil
+    feed('i<Cmd>lua test_open_lsp_completion()<CR>' .. (select_item and '<C-n>' or '') .. key .. '<Esc>')
+    return reason
+end
+for _, key in ipairs({ '<CR>', '<Esc>' }) do
+    eq(complete(key, lsp_item(2), true), 'accept', key .. ' accepts a selected LSP snippet')
+    eq(complete(key, lsp_item(1), true), 'discard', key .. ' retains ordinary LSP completion behavior')
+    eq(complete(key, lsp_item(2), false), 'discard', key .. ' leaves an unselected LSP snippet alone')
+end
+complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
+eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a selected local snippet')
+LUA
+}
+
 sub snippet_lsp_expansion {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2558,6 +2594,7 @@ run_cases(
         gitstatus_remote_buffers                => \&gitstatus_remote_buffers,
         snippet_navigation_mappings             => \&snippet_navigation_mappings,
         snippet_completion_reload               => \&snippet_completion_reload,
+        snippet_completion_accept_keys          => \&snippet_completion_accept_keys,
         snippet_lsp_expansion                   => \&snippet_lsp_expansion,
         gitstatus_lifecycle                     => \&gitstatus_lifecycle,
         gitstatus_event_queue                   => \&gitstatus_event_queue,

@@ -124,6 +124,12 @@ local function complete(findstart, base)
 	return matches
 end
 
+local function lsp_snippet_selected()
+	local item = vim.fn.complete_info({ 'completed' }).completed
+	return item ~= nil and vim.tbl_get(item, 'user_data', 'nvim', 'lsp', 'completion_item', 'insertTextFormat')
+		== vim.lsp.protocol.InsertTextFormat.Snippet
+end
+
 vim.api.nvim_create_autocmd('CompleteDone', {
 	group = vim.api.nvim_create_augroup('snippets', { clear = true }),
 	callback = function()
@@ -136,4 +142,5 @@ return {
 	expand_or_jump = expand_or_jump_snippet,
 	jump = jump_snippet,
 	complete = complete,
+	lsp_snippet_selected = lsp_snippet_selected,
 }
