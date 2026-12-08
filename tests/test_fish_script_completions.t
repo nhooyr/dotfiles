@@ -19,8 +19,11 @@ sub setup {
     write_file( "$temporary/work/file.txt",   'data' );
     write_file( "$temporary/fish/compgen.pl", '#!' . perl_executable() . "\n" . <<'PERL' );
 use strict; use warnings;
+use Time::HiRes qw(stat);
 open my $calls, '>>', $ENV{TEST_CALLS} or die $!;
 print {$calls} "$ARGV[0]\n";
+my @stat = stat $ARGV[0];
+print join(':', @stat[0, 1, 7], map { sprintf '%.9f', $_ } @stat[9, 10]), "\n" if $ENV{COMPGEN_STAMP};
 print "--generated\n--verbose\n";
 PERL
     chmod 0755, "$temporary/fish/compgen.pl" or die $!;
