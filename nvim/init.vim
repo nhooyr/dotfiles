@@ -320,7 +320,7 @@ set grepprg=vgrep
 let &grepformat = "%f\t%l\t%c\t%m"
 inoremap <M-k> <Cmd>lua require('snippets').expand()<CR>
 snoremap <M-k> <Esc>`>a<Cmd>lua require('snippets').expand()<CR>
-inoremap <expr> <M-l> pumvisible() && v:lua.require'snippets'.lsp_snippet_selected()
+inoremap <expr> <M-l> pumvisible() && v:lua.require'snippets'.completion_selected()
 		\ ? "\<C-y>" : "\<Cmd>lua require('snippets').expand_or_jump()\<CR>"
 snoremap <M-l> <Cmd>lua require('snippets').jump(1)<CR>
 inoremap <expr> <M-h> v:lua.vim.snippet.active()
