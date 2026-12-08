@@ -33,6 +33,8 @@ set -g nhooyr ~/code/nhooyr
 set -g notes "$nhooyr/notes"
 abbrali noisep 'cdc "$noise" gacmp'
 abbrali note 'nvim +Note'
+abbrali n note
+abbrali nn 'nvim +NoteNext'
 abbrali notep 'cdc "$notes" gacm'
 source "$dotfiles/fish/prompt.fish"
 
@@ -196,9 +198,9 @@ abbrali nem nemail
 abbrali chx chmod +x
 abbrali ymp3 yt-dlp --audio-format mp3 -x --embed-thumbnail
 abbrali num random 1 999
-abbrali n noti
-abbrali nfg noti fg
-abbrali ne noti eval
+abbrali nt noti
+abbrali ntfg noti fg
+abbrali nte noti eval
 abbrali bell printf '\a'
 abbrali beep printf '\a'
 
