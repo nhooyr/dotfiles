@@ -1,7 +1,8 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use File::Temp qw(tempdir);
+use File::Basename qw(basename);
+use File::Temp     qw(tempdir);
 
 if (@ARGV) {
     my $help = @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' );
@@ -20,40 +21,41 @@ sub git {
     return $text;
 }
 
-my @refs = map { [split] } split /\n/,
-  git( 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/tags' );
-my $backup = "refs/original/grsign-$$";
-$ENV{FILTER_BRANCH_SQUELCH_WARNING} = 1;
-my $status =
-  system( 'git', 'filter-branch', '--original', $backup, '--commit-filter', 'git commit-tree -S "$@"',
-    '--tag-name-filter', 'cat', '--', '--branches', '--tags' );
-exit 127                        if $status == -1;
-exit( 128 + ( $status & 127 ) ) if $status & 127;
-exit( $status >> 8 )            if $status;
-exit unless @refs;
-
-my %rewritten;
-for my $entry (@refs) {
-    my ( $ref, $object ) = @$entry;
-    my ( $old, $new ) = split /\n/, git( 'rev-parse', "$object^{}", "$ref^{}" );
-    $rewritten{$old} = $new;
+sub update_refs {
+    my ( $updates, $repo, @options ) = @_;
+    open my $input, '|-', 'git', @$repo, 'update-ref', '--stdin', @options or die "git update-ref: $!\n";
+    print {$input} "start\n", @$updates, "commit\n";
+    close $input or die "git update-ref failed\n";
 }
-my $directory = tempdir( 'grsign-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
 
-# Sign tag objects without replacing real refs while rebuilding inner tags.
+if ( git( 'rev-parse', '--is-bare-repository' ) eq "false\n" ) {
+    git( 'rev-parse', '--verify', 'HEAD' );
+    die "Cannot rewrite branches with uncommitted changes.\n"
+      if length git( '--no-optional-locks', 'status', '--porcelain', '--untracked-files=no',
+        '--ignore-submodules' );
+}
+
+# A symbolic ref follows its target without changing the symbolic ref itself.
+my @refs = grep { !defined $_->[2] } map { [split] } split /\n/,
+  git( 'for-each-ref', '--format=%(refname) %(objectname) %(symref)', 'refs/heads', 'refs/tags' );
+@refs or die "No local branches or tags to re-sign.\n";
+my $directory = tempdir( 'grsign-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+my $backup    = 'refs/original/' . basename($directory);
+
 my ( $objects, $format ) = split /\n/,
   git( 'rev-parse', '--path-format=absolute', '--git-path', 'objects', '--show-object-format' );
-git( 'init', '--bare', '--quiet', "--object-format=$format", "$directory/tags" );
-my @signer = ( "--git-dir=$directory/tags", '-c', 'advice.nestedTag=false' );
+my @signer = ( "--git-dir=$directory/rewrite", '-c', 'advice.nestedTag=false' );
 for ( split /\0/, git( 'config', '--null', '--list' ) ) {
     my ( $key, $value ) = split /\n/, $_, 2;
     push @signer, '-c', defined $value ? "$key=$value" : $key if $key =~ /^(?:user|gpg)\./;
 }
 
+my %rewritten;
+
 sub rewrite_tag {
     my ($object) = @_;
     return $rewritten{$object} if exists $rewritten{$object};
-    my ( $header, $message ) = split /\n\n/, git( 'cat-file', 'tag', $object ), 2;
+    my ( $header, $message ) = split /\n\n/, git( @signer, 'cat-file', 'tag', $object ), 2;
     my ($target) = $header =~ /^object (.+)$/m;
     my ($tag)    = $header =~ /^tag (.+)$/m;
     my ( $name, $email, $date ) = $header =~ /^tagger (.*) <(.*)> (\d+ [+-]\d{4})$/m;
@@ -63,10 +65,9 @@ sub rewrite_tag {
     open my $file, '>', "$directory/message" or die "$directory/message: $!\n";
     print {$file} $message;
     close $file or die "$directory/message: $!\n";
-    local $ENV{GIT_OBJECT_DIRECTORY} = $objects;
-    local $ENV{GIT_COMMITTER_NAME}   = $name;
-    local $ENV{GIT_COMMITTER_EMAIL}  = $email;
-    local $ENV{GIT_COMMITTER_DATE}   = '@' . $date;
+    local $ENV{GIT_COMMITTER_NAME}  = $name;
+    local $ENV{GIT_COMMITTER_EMAIL} = $email;
+    local $ENV{GIT_COMMITTER_DATE}  = '@' . $date;
     git(
         @signer, 'tag', '--force', '--sign', '--cleanup=verbatim', '--file',
         "$directory/message", '--', $tag, $target
@@ -75,9 +76,46 @@ sub rewrite_tag {
     return $rewritten{$object} = $replacement;
 }
 
-for my $entry (@refs) {
-    my ( $ref, $object ) = @$entry;
-    my $replacement = rewrite_tag($object);
-    git( 'update-ref', "$backup/$ref", $object );
-    git( 'update-ref', $ref,           $replacement );
+my @updates;
+{
+    # Build replacements in an isolated ref store backed by the original objects.
+    my @local_env = grep { $_ ne 'GIT_ALTERNATE_OBJECT_DIRECTORIES' }
+      split /\n/, git( 'rev-parse', '--local-env-vars' );
+    local @ENV{@local_env};
+    delete @ENV{@local_env};
+    git( 'init', '--bare', '--quiet', "--object-format=$format", "$directory/rewrite" );
+    $ENV{GIT_OBJECT_DIRECTORY} = $objects;
+    local $ENV{FILTER_BRANCH_SQUELCH_WARNING} = 1;
+
+    # Treat temporary tags as lightweight. Sign the original annotated objects later.
+    my @initial;
+    for my $entry (@refs) {
+        my ( $ref, $object ) = @$entry;
+        chomp( my $peeled = $ref =~ m{^refs/tags/} ? git( @signer, 'rev-parse', "$object^{}" ) : $object );
+        push @$entry,  $peeled;
+        push @initial, "create $ref $peeled\n";
+    }
+    update_refs( \@initial, \@signer );
+    my $status =
+      system( 'git', @signer, 'filter-branch', '-d', "$directory/filter",
+        '--commit-filter', 'git commit-tree -S "$@"',
+        '--', '--branches', '--tags' );
+    exit 127                        if $status == -1;
+    exit( 128 + ( $status & 127 ) ) if $status & 127;
+    exit( $status >> 8 )            if $status;
+
+    my %replacements = split /\s+/,
+      git( @signer, 'for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads', 'refs/tags' );
+    for my $entry (@refs) {
+        my ( $ref, $object, $peeled ) = @$entry;
+        $rewritten{$peeled} = $replacements{$ref};
+    }
+    for my $entry (@refs) {
+        my ( $ref, $object ) = @$entry;
+        my $replacement = rewrite_tag($object);
+        push @updates, "update $ref $replacement $object\n";
+        push @updates, "create $backup/$ref $object\n" if $replacement ne $object || $ref =~ m{^refs/tags/};
+    }
 }
+
+update_refs( \@updates, [], '-m', 'grsign: Re-sign commits and tags', '--no-deref' );
