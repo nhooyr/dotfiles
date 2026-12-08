@@ -1390,10 +1390,11 @@ local function complete(key, item, select_item)
     return reason
 end
 for _, key in ipairs({ '<CR>', '<Esc>' }) do
-    eq(complete(key, lsp_item(2), true), 'accept', key .. ' accepts a selected LSP snippet')
-    eq(complete(key, lsp_item(1), true), 'discard', key .. ' retains ordinary LSP completion behavior')
-    eq(complete(key, lsp_item(2), false), 'discard', key .. ' leaves an unselected LSP snippet alone')
+    eq(complete(key, lsp_item(2), true), 'discard', key .. ' retains native completion behavior')
 end
+eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a selected LSP snippet')
+eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
+eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
 complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
 eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a selected local snippet')
 LUA
