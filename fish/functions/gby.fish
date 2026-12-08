@@ -17,7 +17,7 @@ Use --force to delete branches even when they are not merged.'
         end
     end
     git fetch --prune --all
-    and git branch -vv |
-        awk '$3 ~ /^\[.*:$/ && $4 == "gone]" {printf "%s%c", $1, 0}' |
+    and LC_ALL=C git for-each-ref --format='%(refname:lstrip=2)%09%(upstream:track)%09%(worktreepath)' refs/heads |
+        awk -F '\t' '$2 == "[gone]" && $3 == "" {printf "%s%c", $1, 0}' |
         xargs -0 -r git branch "$delete_flag" --
 end
