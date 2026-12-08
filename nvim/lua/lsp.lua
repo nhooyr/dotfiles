@@ -117,6 +117,22 @@ vim.lsp.config('fish_lsp', {
 	cmd = { 'fish-lsp', 'start' },
 	filetypes = { 'fish' },
 	root_markers = { 'config.fish', '.git' },
+	on_attach = function(_, buf)
+		if vim.bo[buf].tagfunc ~= vim.lsp.tagfunc then return end
+		local functions_dir = vim.fn.expand('~/code/fish-shell/fish-shell/share/functions')
+		vim.bo[buf].tagfunc = function(name, flags)
+			local method = flags:find('c', 1, true) and 'textDocument/definition' or 'workspace/symbol'
+			local tags = #vim.lsp.get_clients({ bufnr = buf, method = method }) > 0
+				and vim.lsp.tagfunc(name, flags) or vim.NIL
+			if tags ~= vim.NIL or flags ~= 'c' or vim.bo[buf].filetype ~= 'fish' then return tags end
+
+			local filename = functions_dir .. '/' .. name .. '.fish'
+			if vim.fn.filereadable(filename) == 1 then
+				return { { name = name, filename = filename, cmd = '1' } }
+			end
+			return vim.NIL
+		end
+	end,
 })
 
 vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'ts_ls', 'vimls', 'lua_ls', 'perlnavigator',
