@@ -268,8 +268,13 @@ endif
 inoremap <expr> <S-Tab> pumvisible() ? '<C-p>' : '<S-Tab>'
 inoremap <silent><expr> <C-e> pumvisible() ? "\<C-e>" :
 		\ exists('*copilot#AcceptLine') ? copilot#AcceptLine("\<C-o>$") : "\<C-o>$"
+function s:insert_abbreviation_key() abort
+	" Ctrl-] starts or advances tag completion in these modes.
+	return index(['ctrl_x', 'tags'], complete_info(['mode']).mode) < 0 ? "\<C-]>" : ''
+endfunction
 inoremap <silent><expr> <M-f> exists('*copilot#AcceptWord')
-		\ ? copilot#AcceptWord("\<C-]>\<Esc>f") : "\<C-]>\<Esc>f"
+			\ ? copilot#AcceptWord(<SID>insert_abbreviation_key() . "\<Esc>f")
+			\ : <SID>insert_abbreviation_key() . "\<Esc>f"
 highlight PmenuMatch cterm=underline
 highlight PmenuMatchSel cterm=none
 highlight PmenuThumb ctermbg=8
@@ -324,13 +329,12 @@ inoremap <expr> <M-l> pumvisible() && v:lua.require'snippets'.completion_selecte
 		\ ? "\<C-y>" : "\<Cmd>lua require('snippets').expand_or_jump()\<CR>"
 snoremap <M-l> <Cmd>lua require('snippets').jump(1)<CR>
 inoremap <expr> <M-h> v:lua.vim.snippet.active()
-            \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<C-]>\<Esc>h"
+            \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : <SID>insert_abbreviation_key() . "\<Esc>h"
 snoremap <expr> <M-h> v:lua.vim.snippet.active()
             \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<Esc>h"
 inoremap <M-j> <Cmd>lua vim.snippet.stop()<CR>
 snoremap <M-j> <Cmd>lua vim.snippet.stop()<CR><Esc>i
-" Ctrl-] expands abbreviations, but starts or advances tag completion in these modes.
-inoremap <expr> <CR> (index(['ctrl_x', 'tags'], complete_info(['mode']).mode) < 0 ? "\<C-]>" : '')
+inoremap <expr> <CR> <SID>insert_abbreviation_key()
 		\ . "\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
 snoremap <C-u> <C-g>"_c<C-u>
 snoremap <C-k> <C-g>"_c<C-\><C-o>D
