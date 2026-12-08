@@ -113,5 +113,11 @@ vim.lsp.config('clangd', {
 	root_markers = { { '.clangd', 'compile_commands.json', 'compile_flags.txt' }, '.git' },
 })
 
+vim.lsp.config('fish_lsp', {
+	cmd = { 'fish-lsp', 'start' },
+	filetypes = { 'fish' },
+	root_markers = { 'config.fish', '.git' },
+})
+
 vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'ts_ls', 'vimls', 'lua_ls', 'perlnavigator',
-	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd' })
+	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp' })
