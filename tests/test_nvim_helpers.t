@@ -1449,7 +1449,7 @@ local function accept(key, keys, word, description)
     local expected = key == '<CR>' and { word, '' } or { word }
     eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), expected, key .. ' ' .. description)
 end
-for _, key in ipairs({ '<CR>', '<Esc>' }) do
+for _, key in ipairs({ '<CR>', '<Esc>', '<M-h>', '<M-f>' }) do
     lookups = 0
     accept(key, '', 'alpha', 'preserves the text after a pending Ctrl-X')
     eq(lookups, 0, key .. ' does not start a tag lookup')
