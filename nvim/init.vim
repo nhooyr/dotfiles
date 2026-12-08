@@ -5,6 +5,7 @@ if s:config_file !=# expand('<sfile>:p')
 endif
 
 lua vim.loader.enable()
+lua vim.diagnostic.config({ signs = false })
 
 " Git's editor inherits repository-local settings that should not follow us between buffers.
 if exists('$GIT_INDEX_FILE')
@@ -272,7 +273,7 @@ inoremap <silent><expr> <M-f> exists('*copilot#AcceptWord')
 highlight PmenuMatch cterm=underline
 highlight PmenuMatchSel cterm=none
 highlight PmenuThumb ctermbg=8
-highlight! link NormalFloat LineNr
+highlight NormalFloat cterm=reverse
 " Only time we use a non-base16 color. Keeps copilot suggestions visible in comments which are cterm=8.
 highlight CopilotSuggestion ctermfg=244
 let g:copilot_filetypes = {
