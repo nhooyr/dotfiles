@@ -488,6 +488,22 @@ sub test_rgrp_passes_only_matching_paths {
     is( read_file("$directory/ignored.txt"), "error 5\n", 'rgrp respects Git ignore rules' );
 }
 
+sub test_ripgrep_replacement_case_classes {
+    my ($self) = @_;
+    my $directory = $self->{directory};
+    for my $command (qw(rgr rgrp)) {
+        write_file( "$directory/mixed.txt", "lower UPPER\n" );
+        write_file( "$directory/lower.txt", "lower only\n" );
+        fish( $self, $command, [ '[[:upper:]]+', 'REPLACED', 'mixed.txt', 'lower.txt' ], undef );
+        is(
+            read_file("$directory/mixed.txt"),
+            "lower REPLACED\n",
+            "$command replaces only the uppercase match"
+        );
+        is( read_file("$directory/lower.txt"), "lower only\n", "$command leaves lowercase-only files alone" );
+    }
+}
+
 sub test_macos_fallback_preserves_regex_modes {
     my ($self) = @_;
     plan skip_all => 'The fallback uses macOS grep' unless $^O eq 'darwin';
@@ -674,6 +690,7 @@ run_cases(
         "test_ggr_uses_the_pattern_case"            => \&test_ggr_uses_the_pattern_case,
         "test_rgr_replaces_with_sed"                => \&test_rgr_replaces_with_sed,
         "test_rgrp_passes_only_matching_paths"      => \&test_rgrp_passes_only_matching_paths,
+        "test_ripgrep_replacement_case_classes"     => \&test_ripgrep_replacement_case_classes,
         "test_macos_fallback_preserves_regex_modes" => \&test_macos_fallback_preserves_regex_modes,
         "test_native_grep_backends_preserve_complex_calls_and_errors" =>
           \&test_native_grep_backends_preserve_complex_calls_and_errors,
