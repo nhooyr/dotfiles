@@ -2,6 +2,7 @@ vim.lsp.config('emmet_language_server', {
 	cmd = { 'emmet-language-server', '--stdio' },
 	filetypes = { 'html', 'css', 'javascriptreact', 'typescriptreact' },
 	root_markers = { '.git' },
+	init_options = { showSuggestionsAsSnippets = true },
 })
 
 vim.lsp.config('gopls', {
