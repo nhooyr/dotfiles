@@ -1291,14 +1291,14 @@ eq({ back[1], back[2], back[4] }, { first[1], first[2], first[4] },
 eq(snippet('<Esc>`>a<M-h>'), snippet('<Esc>`>a'),
     'Alt-h does nothing at the first placeholder in Insert mode')
 
-for _, keys in ipairs({ '<M-k>', '<Esc>`>a<M-k>' }) do
+for _, keys in ipairs({ '<M-j>', '<Esc>`>a<M-j>' }) do
     local stopped = snippet(keys)
-    eq(stopped[1], 'one two', 'Alt-k preserves the text')
-    eq(stopped[3], 'i', 'Alt-k leaves Insert mode active')
-    eq(stopped[4], false, 'Alt-k cancels the snippet')
+    eq(stopped[1], 'one two', 'Alt-j preserves the text')
+    eq(stopped[3], 'i', 'Alt-j leaves Insert mode active')
+    eq(stopped[4], false, 'Alt-j cancels the snippet')
 end
 reset()
-eq(capture('i<M-k>'), capture('i'), 'Alt-k does nothing without a snippet')
+eq(capture('i<M-j>'), capture('i'), 'Alt-j does nothing without a snippet')
 
 for _, keys in ipairs({ '<CR>', 'replacement<CR>' }) do
     local stopped = snippet(keys)
@@ -1369,7 +1369,7 @@ sub snippet_lsp_expansion {
 local requests, reply = 0, nil
 local client = { offset_encoding = 'utf-16' }
 function client:request(method, params, callback)
-    eq(method, 'textDocument/completion', 'Alt-j requests LSP completion')
+    eq(method, 'textDocument/completion', 'Alt-k requests LSP completion')
     eq(params.position, { line = 0, character = 8 }, 'request uses the server position encoding')
     requests = requests + 1
     reply = callback
@@ -1404,17 +1404,17 @@ local function reset()
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
 end
 reset()
-feed('itodo<M-j><Esc>')
+feed('itodo<M-k><Esc>')
 eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'local snippets still expand')
 eq(requests, 0, 'local snippets take priority over LSP')
 reset()
 local prefix = vim.fn.nr2char(0x3b1) .. ' '
 local response = '<Cmd>lua test_lsp_snippet_reply()<CR><Esc>'
-feed('i' .. prefix .. 'html:5<M-j>' .. response)
+feed('i' .. prefix .. 'html:5<M-k>' .. response)
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { '<!-- header -->', prefix .. '<title>Page</title>' },
     'only the exact LSP snippet range expands, even when additional edits move it')
 reset()
-feed('i' .. prefix .. 'html:5<M-j>x' .. response)
+feed('i' .. prefix .. 'html:5<M-k>x' .. response)
 eq(vim.api.nvim_get_current_line(), prefix .. 'html:5x', 'a late response preserves subsequent typing')
 LUA
 }
