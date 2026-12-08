@@ -367,7 +367,7 @@ augroup aqsnow
 	autocmd BufNewFile *:[0-9]* nested lua require('file:n:c').open()
 	autocmd BufNewFile * if expand('<abuf>') == bufnr() && &buftype == '' | setlocal modified | endif
 	autocmd BufRead,BufNewFile gitconfig,*.gitconfig setfiletype gitconfig
-	autocmd BufRead,BufNewFile *.json setlocal filetype=json5
+	autocmd BufRead,BufNewFile *.json setlocal syntax=json5
 	autocmd BufReadPost * call <SID>restore_cursor()
 	autocmd filetype sh let &l:formatprg='shfmt -s'
 	autocmd BufWritePost * if <SID>is_config_file(expand('<afile>:p')) | call <SID>queue_config_reload() | endif

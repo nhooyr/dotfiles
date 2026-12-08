@@ -124,6 +124,23 @@ LUA
         \%inherited, 'Neovim leaves the parent environment unchanged' );
 }
 
+sub lsp_filetypes {
+    my ($self) = @_;
+    write_file( "$self->{temporary}/package.json", qq{{ "name": "example" }\n} );
+    run_script( $self, <<'LUA' );
+local dir = vim.fs.dirname(vim.env.TEST_ORIGINAL)
+for _, name in ipairs({ 'package.json', 'new.json' }) do
+    vim.cmd.edit(vim.fn.fnameescape(dir .. '/' .. name))
+    eq(vim.bo.filetype, 'json', name .. ' uses the JSON filetype for LSP')
+    eq(vim.bo.syntax, 'json5', name .. ' keeps JSON5 highlighting')
+end
+for _, name in ipairs({ 'vscode/settings.json', 'vscode/theme/theme.json' }) do
+    eq(vim.filetype.match({ filename = vim.env.TEST_DOTFILES .. '/' .. name }), 'jsonc', name .. ' supports comments')
+end
+eq(vim.filetype.match({ filename = 'main.tf', contents = {} }), 'terraform', 'new Terraform files avoid TinyFugue detection')
+LUA
+}
+
 sub startup_and_config_paths {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2600,6 +2617,7 @@ run_cases(
     {
         find_files_stop_on_exit                 => \&find_files_stop_on_exit,
         startup_clears_git_environment          => \&startup_clears_git_environment,
+        lsp_filetypes                           => \&lsp_filetypes,
         startup_and_config_paths                => \&startup_and_config_paths,
         filename_display                        => \&filename_display,
         directory_alias_symlinks                => \&directory_alias_symlinks,
