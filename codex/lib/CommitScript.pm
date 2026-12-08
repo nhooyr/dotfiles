@@ -218,8 +218,9 @@ sub generate {
     delete @ENV{
         qw(GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES)
     };
-    git( 'clone', '--quiet', '--shared', '--no-checkout', $root,      $checkout );
-    git( '-C',    $checkout, 'checkout', '--quiet',       '--detach', $head );
+    git( 'clone', '--quiet', '--shared',   '--no-checkout', $root,  $checkout );
+    git( '-C',    $checkout, 'update-ref', '--no-deref',    'HEAD', $head );
+    git( '-C',    $checkout, 'read-tree',  $head );
     my ( @prepared, @snapshots );
 
     for my $i ( 0 .. $#$groups ) {
@@ -250,24 +251,24 @@ sub generate {
         open my $file, '>:raw', $patch_path or die $!;
         print {$file} $patch or die $!;
         close $file          or die $!;
-        my $forward = applies( $checkout, 1, '--index', $patch_path );
-        my $reverse = applies( $checkout, 1, '--index', '--reverse', $patch_path );
+        my $forward = applies( $checkout, 1, '--cached', $patch_path );
+        my $reverse = applies( $checkout, 1, '--cached', '--reverse', $patch_path );
         $forward || $reverse or die "$name does not apply to the commit sequence.\n";
 
         # Applying a mode-only patch in either direction can pass --check.
         my $before = git_line( '-C', $checkout, 'write-tree' );
-        git( '-C', $checkout, 'apply', '--index', '--whitespace=nowarn', ( $forward ? () : '--reverse' ),
+        git( '-C', $checkout, 'apply', '--cached', '--whitespace=nowarn', ( $forward ? () : '--reverse' ),
             $patch_path );
         my $after = git_line( '-C', $checkout, 'write-tree' );
         if ( $before eq $after && $reverse ) {
-            git( '-C', $checkout, 'apply', '--index', '--whitespace=nowarn', '--reverse', $patch_path );
+            git( '-C', $checkout, 'apply', '--cached', '--whitespace=nowarn', '--reverse', $patch_path );
             $after   = git_line( '-C', $checkout, 'write-tree' );
             $forward = 0;
         }
         $before ne $after or die "$name contains no tree changes.\n";
         my @files = split /\0/,
           git( '-C', $checkout, 'diff', '--cached', '--no-renames', '--name-only', '-z', 'HEAD' );
-        git( '-C', $checkout, 'apply', '--index', '--whitespace=nowarn', $patch_path ) unless $forward;
+        git( '-C', $checkout, 'apply', '--cached', '--whitespace=nowarn', $patch_path ) unless $forward;
         if ($forward) {
             my $message_path = "$temporary/message";
             open my $file, '>:raw', $message_path or die $!;
