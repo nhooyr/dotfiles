@@ -28,5 +28,5 @@
         "comments": "on",
         "strings": "on"
     },
-    "editor.wordBasedSuggestions": "allDocuments",
+    "editor.wordBasedSuggestions": "allDocuments"
 }
