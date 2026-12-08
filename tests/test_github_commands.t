@@ -377,10 +377,14 @@ sub test_gby_preserves_live_branch_when_subject_says_gone {
     git( $self, $self->{seed}, [ "commit", "--allow-empty", "-qm", "document [origin/old: gone]" ], 1 );
     publish( $self, ["still-live"] );
     fetch_fixture($self);
-    git( $self, $self->{checkout}, [ "branch", "--track", "still-live", "origin/still-live" ], 1 );
+    git( $self, $self->{checkout}, [ "branch", "--track", "still-live", "origin/still-live" ],            1 );
+    git( $self, $self->{checkout}, [ "switch", "--create", "local-only" ],                                1 );
+    git( $self, $self->{checkout}, [ "commit", "--allow-empty", "-qm", "[origin/old: gone] local work" ], 1 );
+    git( $self, $self->{checkout}, [ "switch", "main" ],                                                  1 );
     assert_success( $self,
-        run_fish( $self, "gby", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
+        run_fish( $self, "gby", ["--force"], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
     git( $self, $self->{checkout}, [ "show-ref", "--verify", "refs/heads/still-live" ], 1 );
+    git( $self, $self->{checkout}, [ "show-ref", "--verify", "refs/heads/local-only" ], 1 );
 }
 
 sub test_gby_deletes_branch_with_apostrophe {
@@ -393,6 +397,7 @@ sub test_gby_deletes_branch_with_apostrophe {
     git( $self, $self->{checkout}, [ "remote", "add", "secondary", $self->{remote} ],            1 );
     git( $self, $self->{checkout}, [ "fetch", "secondary" ],                                     1 );
     git( $self, $self->{checkout}, [ "branch", "--track", $branch, ( "secondary/" . $branch ) ], 1 );
+    git( $self, $self->{checkout}, [ "tag", $branch ],                                           1 );
     git( $self, $self->{remote},   [ "update-ref", "-d", ( "refs/heads/" . $branch ) ],          1 );
     assert_success( $self,
         run_fish( $self, "gby", [], $self->{checkout}, 0, undef, undef, [ "", "", "", "" ] ) );
