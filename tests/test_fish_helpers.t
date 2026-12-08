@@ -597,6 +597,24 @@ FISH
     is( read_file("$self->{root}/applied"), "patch\n", 'autoloaded papp passes clipboard input to Git' );
 }
 
+sub gg_abbr_preserves_git_grep {
+    my ($self)        = @_;
+    my ($declaration) = $config =~ /^((?:abbrali|abbr -a) gg .*)$/m;
+    die "Missing gg abbreviation\n" unless defined $declaration;
+    my $result = fish( $self, "$startup\n$declaration\n" . <<'FISH' );
+abbr --query gg; or exit 1
+function git
+    printf '%s\n' "$argv[1]"
+end
+function rg
+    printf 'rg\n'
+end
+gg example
+FISH
+    is( $result->{stdout}, "grep\n",
+        'gg remains callable as Git grep when startup registers the abbreviation' );
+}
+
 sub mcd_enters_one_literal_directory {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
@@ -844,6 +862,7 @@ run_cases(
         mcd_rejects_multiple_arguments_before_creating_anything =>
           \&mcd_rejects_multiple_arguments_before_creating_anything,
         occasional_helpers_load_lazily                      => \&occasional_helpers_load_lazily,
+        gg_abbr_preserves_git_grep                          => \&gg_abbr_preserves_git_grep,
         mcd_enters_one_literal_directory                    => \&mcd_enters_one_literal_directory,
         reload_skips_history_merge_in_private_mode          => \&reload_skips_history_merge_in_private_mode,
         reload_merges_history_and_preserves_source_failures =>
