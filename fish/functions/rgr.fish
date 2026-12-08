@@ -13,7 +13,7 @@ Lowercase patterns ignore case. Files are edited in place.'
 
     set -l case_flag -s
     set -l flags g
-    if not string match -qr '\[:\^?(upper|lower):\]' -- "$pattern"; and __grep_smart_case -- "$pattern"
+    if not string match -qr '\[:\^?(upper|lower):\]|\p{Uppercase}' -- "$pattern"
         set case_flag -i
         set flags gi
     end
