@@ -295,7 +295,7 @@ nnoremap <Leader>- <Cmd>%s/^\s*[+-]//<CR>
 xnoremap <Leader>- :s/^\s*[+-]//<CR>
 nnoremap <Leader><Tab> <Cmd>b#<CR>
 nnoremap <M-w> /^\s\+
-command -bar Note lua require('note').today()
+command -bar Note lua require('note').latest()
 command -bar -count=1 NotePrev lua require('note').prev(<count>)
 command -bar -count=1 NoteNext lua require('note').next(<count>)
 nnoremap <M-n> <Cmd>execute 'NoteNext' v:count1<CR>
