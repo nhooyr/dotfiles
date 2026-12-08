@@ -10,6 +10,12 @@ Lowercase patterns ignore case. Files are edited in place.'
         printf '%s\n' "$usage" >&2
         return 2
     end
+    # Skip literal backslashes before looking for Perl regex escapes.
+    set -l unpaired "$(string replace -a '\\\\' '' -- "$pattern")"
+    if set -l escape "$(string match -r '\\\\[AbBdDsSwWz]' -- "$unpaired")"
+        printf 'rgr: use rgrp for the %s regex escape\n' "$escape" >&2
+        return 2
+    end
 
     set -l case_flag -s
     set -l flags g
