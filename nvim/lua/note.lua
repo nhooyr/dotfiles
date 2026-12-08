@@ -25,7 +25,7 @@ local function edit_today(notes, now)
 	vim.bo.modified = false
 end
 
-local function jump(backward)
+local function jump(backward, count)
 	local notes = notes_directory()
 	if not notes then return end
 
@@ -52,7 +52,7 @@ local function jump(backward)
 		paths[#paths + 1] = today
 	end
 	table.sort(paths)
-	local count = current and vim.v.count1 or 1
+	count = current and count or 1
 	local target = paths[backward and #paths + 1 - count or count]
 	if target and target == today then
 		edit_today(notes, now)
@@ -69,6 +69,6 @@ return {
 		local notes = notes_directory()
 		if notes then edit_today(notes, os.time()) end
 	end,
-	next = function() jump(false) end,
-	prev = function() jump(true) end,
+	next = function(count) jump(false, count) end,
+	prev = function(count) jump(true, count) end,
 }
