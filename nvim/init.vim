@@ -317,16 +317,16 @@ highlight QuickFixLine ctermfg=0 ctermbg=11
 
 set grepprg=vgrep
 let &grepformat = "%f\t%l\t%c\t%m"
-inoremap <M-j> <Cmd>lua require('snippets').expand()<CR>
-snoremap <M-j> <Esc>`>a<Cmd>lua require('snippets').expand()<CR>
+inoremap <M-k> <Cmd>lua require('snippets').expand()<CR>
+snoremap <M-k> <Esc>`>a<Cmd>lua require('snippets').expand()<CR>
 inoremap <M-l> <Cmd>lua require('snippets').expand_or_jump()<CR>
 snoremap <M-l> <Cmd>lua require('snippets').jump(1)<CR>
 inoremap <expr> <M-h> v:lua.vim.snippet.active()
             \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<C-]>\<Esc>h"
 snoremap <expr> <M-h> v:lua.vim.snippet.active()
             \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<Esc>h"
-inoremap <M-k> <Cmd>lua vim.snippet.stop()<CR>
-snoremap <M-k> <Cmd>lua vim.snippet.stop()<CR><Esc>i
+inoremap <M-j> <Cmd>lua vim.snippet.stop()<CR>
+snoremap <M-j> <Cmd>lua vim.snippet.stop()<CR><Esc>i
 inoremap <CR> <C-]><Cmd>lua while vim.snippet.active() do vim.snippet.stop() end<CR><CR>
 snoremap <C-u> <C-g>"_c<C-u>
 snoremap <C-k> <C-g>"_c<C-\><C-o>D
