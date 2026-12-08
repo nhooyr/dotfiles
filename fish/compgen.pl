@@ -22,7 +22,9 @@ exit unless $shebang eq '#!';
 
 my @stat = stat $script;
 exit unless @stat;
-my $signature = join ':', 'sandboxed', @stat[ 0, 1, 7 ], map { sprintf '%.9f', $_ } @stat[ 9, 10 ];
+my $stamp     = join ':', @stat[ 0, 1, 7 ], map { sprintf '%.9f', $_ } @stat[ 9, 10 ];
+my $signature = "sandboxed:$stamp";
+print "$stamp\n" if delete $ENV{COMPGEN_STAMP};
 my $directory = "$ENV{HOME}/.local/share/fish/compgen";
 my $cache     = "$directory/cache.json";
 my $key       = $script;

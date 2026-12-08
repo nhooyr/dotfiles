@@ -24,14 +24,16 @@ function compgen
 end
 
 function __compgen_flags --argument-names probe script
-    set -l stamp "$(command /usr/bin/stat -Lf '%d:%i:%z:%.9Fm:%.9Fc' -- "$script" 2>/dev/null)"
-    if test -n "$stamp"; and test "$script" = "$compgen_last[1]"; and test "$stamp" = "$compgen_last[2]"
-        printf '%s\n' $compgen_last[3..]
-        return
+    if test "$script" = "$compgen_last[1]"
+        set -l fields $(command /usr/bin/stat -Lf '%d:%i:%z:%.9Fm:%.9Fc' -- "$script" 2>/dev/null | string split :)
+        # Format the timestamps with the same floating-point precision as Perl.
+        if set -q fields[5]; and test "$compgen_last[2]" = "$(LC_ALL=C printf '%s:%s:%s:%.9f:%.9f' $fields)"
+            printf '%s\n' $compgen_last[3..]
+            return
+        end
     end
-    set -l flags $(command "$probe" "$script"); or return
-    if set -q flags[1]
-        test -n "$stamp"; and set -g compgen_last "$script" "$stamp" $flags
-        printf '%s\n' $flags
-    end
+    set -l result $(COMPGEN_STAMP=1 command "$probe" "$script"); or return
+    set -q result[2]; or return
+    set -g compgen_last "$script" $result
+    printf '%s\n' $result[2..]
 end
