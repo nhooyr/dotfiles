@@ -328,11 +328,16 @@ snoremap <expr> <M-h> v:lua.vim.snippet.active()
             \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<Esc>h"
 inoremap <M-j> <Cmd>lua vim.snippet.stop()<CR>
 snoremap <M-j> <Cmd>lua vim.snippet.stop()<CR><Esc>i
-inoremap <expr> <CR> pumvisible() && v:lua.require'snippets'.lsp_snippet_selected()
-		\ ? "\<C-y>" : (index(['ctrl_x', 'tags'], complete_info(['mode']).mode) < 0 ? "\<C-]>" : '')
-		\ . "\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
-" A remappable Escape preserves insert abbreviations.
-imap <expr> <Esc> pumvisible() && v:lua.require'snippets'.lsp_snippet_selected() ? "\<C-y>" : "\<Esc>"
+function s:accept_snippet_or(keys) abort
+	if pumvisible() && v:lua.require'snippets'.lsp_snippet_selected()
+		return "\<C-y>"
+	endif
+	" Ctrl-] starts or advances tag completion in these modes.
+	let mode = complete_info(['mode']).mode
+	return (index(['ctrl_x', 'tags'], mode) < 0 ? "\<C-]>" : '') . a:keys
+endfunction
+inoremap <expr> <CR> <SID>accept_snippet_or("\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>")
+inoremap <expr> <Esc> <SID>accept_snippet_or("\<Esc>")
 snoremap <C-u> <C-g>"_c<C-u>
 snoremap <C-k> <C-g>"_c<C-\><C-o>D
 
