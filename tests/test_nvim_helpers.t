@@ -1399,6 +1399,31 @@ eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a select
 LUA
 }
 
+sub enter_keeps_tag_completion {
+    my ($self) = @_;
+    run_script( $self, <<'LUA' );
+local filename = vim.api.nvim_buf_get_name(0)
+local lookups = 0
+vim.bo.tagfunc = function()
+    lookups = lookups + 1
+    return {
+        { name = 'alpha_first', filename = filename, cmd = '1' },
+        { name = 'alpha_second', filename = filename, cmd = '1' },
+    }
+end
+local function enter(keys)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    feed('ialpha<C-x>' .. keys .. '<CR><Esc>')
+    return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+end
+eq(enter(''), { 'alpha', '' }, 'Enter leaves pending Ctrl-X and inserts a newline')
+eq(lookups, 0, 'Enter does not start a tag lookup')
+eq(enter('<C-]>'), { 'alpha', '' }, 'Enter preserves the text when no tag is selected')
+eq(enter('<C-]><C-n>'), { 'alpha_first', '' }, 'Enter preserves the selected tag')
+LUA
+}
+
 sub snippet_lsp_expansion {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
@@ -2595,6 +2620,7 @@ run_cases(
         snippet_navigation_mappings             => \&snippet_navigation_mappings,
         snippet_completion_reload               => \&snippet_completion_reload,
         snippet_completion_accept_keys          => \&snippet_completion_accept_keys,
+        enter_keeps_tag_completion              => \&enter_keeps_tag_completion,
         snippet_lsp_expansion                   => \&snippet_lsp_expansion,
         gitstatus_lifecycle                     => \&gitstatus_lifecycle,
         gitstatus_event_queue                   => \&gitstatus_event_queue,

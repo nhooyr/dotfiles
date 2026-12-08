@@ -329,7 +329,8 @@ snoremap <expr> <M-h> v:lua.vim.snippet.active()
 inoremap <M-j> <Cmd>lua vim.snippet.stop()<CR>
 snoremap <M-j> <Cmd>lua vim.snippet.stop()<CR><Esc>i
 inoremap <expr> <CR> pumvisible() && v:lua.require'snippets'.lsp_snippet_selected()
-		\ ? "\<C-y>" : "\<C-]>\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
+		\ ? "\<C-y>" : (index(['ctrl_x', 'tags'], complete_info(['mode']).mode) < 0 ? "\<C-]>" : '')
+		\ . "\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
 " A remappable Escape preserves insert abbreviations.
 imap <expr> <Esc> pumvisible() && v:lua.require'snippets'.lsp_snippet_selected() ? "\<C-y>" : "\<Esc>"
 snoremap <C-u> <C-g>"_c<C-u>
