@@ -24,6 +24,7 @@ open my $calls, '>>', $ENV{TEST_CALLS} or die $!;
 print {$calls} "$ARGV[0]\n";
 my @stat = stat $ARGV[0];
 print join(':', @stat[0, 1, 7], map { sprintf '%.9f', $_ } @stat[9, 10]), "\n" if $ENV{COMPGEN_STAMP};
+print "--parent\n" if $ARGV[0] =~ m{/parent\.sh\z};
 print "--generated\n--verbose\n";
 PERL
     chmod 0755, "$temporary/fish/compgen.pl" or die $!;
@@ -264,16 +265,24 @@ sub reuses_flags_until_script_changes {
     my $result = fish( $self, <<'FISH', perl_executable(), $second + .2 );
 prime ./build.sh --
 complete -C './build.sh --'
+prime ../parent.sh --
+complete -C '../parent.sh --'
 complete -C './build.sh --'
 printf '#!/bin/sh\nexit 1\n' >./build.sh
 command "$argv[1]" -MTime::HiRes=utime -e 'utime $ARGV[0], $ARGV[0], $ARGV[1] or die $!' "$argv[2]" ./build.sh
 or exit 10
 complete -C './build.sh --'
-complete -C './build.sh --'
+complete -C '../parent.sh --'
 FISH
-    is( $result->{returncode},       0,                              $result->{stderr} );
-    is( $result->{stdout},           "--generated\n--verbose\n" x 4, 'all lookups return flags' );
-    is( read_file( $self->{calls} ), "$path\n" x 2, 'only the same-size, subsecond edit refreshes flags' );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    my $build  = "--generated\n--verbose\n";
+    my $parent = "--generated\n--parent\n--verbose\n";
+    is( $result->{stdout}, $build . $parent . $build . $build . $parent, 'each script keeps its own flags' );
+    is(
+        read_file( $self->{calls} ),
+        "$path\n$self->{temporary}/parent.sh\n$path\n",
+        'switching scripts reuses flags and a same-size, subsecond edit refreshes them'
+    );
 }
 
 sub reload_clears_only_generated_completions {
@@ -302,7 +311,7 @@ test "$(count $compgen_paths)" -eq 1; or exit 10
 reload; or exit 11
 test "$reloaded" = yes; or exit 12
 test "$history_action" = merge; or exit 13
-not set -q compgen_paths[1]; and not set -q compgen_last[1]; or exit 14
+not set -q compgen_paths[1]; or exit 14
 test "$(complete -c "$native_path")" = "$path_rules"; or exit 15
 test "$(complete -c build.sh)" = "$basename_rules"; or exit 16
 not string match -q -- '*--generated*' "$(complete -C "$line")"; or exit 17
