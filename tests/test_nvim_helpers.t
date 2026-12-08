@@ -1397,6 +1397,19 @@ eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected pla
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
 complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
 eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a selected local snippet')
+
+vim.snippet.stop()
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.bo.complete = "Fv:lua.require'snippets'.complete"
+vim.snippet.expand('${1:trigger} ${2:tail}$0')
+reason = nil
+feed('tod<C-n><C-n><M-l><Esc>')
+eq(reason, 'accept', 'Alt-l accepts a selected local snippet')
+eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands local snippets inside a placeholder')
+assert(vim.snippet.active(), 'the child snippet remains active')
+vim.snippet.stop()
+assert(vim.snippet.active(), 'the parent snippet remains active after stopping the child')
 LUA
 }
 
