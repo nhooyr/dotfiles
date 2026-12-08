@@ -161,6 +161,7 @@ vim.lsp.config('yamlls', {
 local dotfiles_dir = vim.fs.dirname(nvim_dir)
 vim.filetype.add({
 	filename = {
+		[dotfiles_dir .. '/term/theme.json.in'] = 'jsonc',
 		[dotfiles_dir .. '/vscode/settings.json'] = 'jsonc',
 		[dotfiles_dir .. '/vscode/theme/theme.json'] = 'jsonc',
 	},
@@ -174,7 +175,14 @@ vim.lsp.config('jsonls', {
 	settings = {
 		json = {
 			validate = { enable = true },
-			schemas = { { fileMatch = { 'package.json' }, url = 'https://www.schemastore.org/package.json' } },
+			schemas = {
+				{ fileMatch = { 'package.json' }, url = 'https://www.schemastore.org/package.json' },
+				-- VS Code registers the full theme schema in its own editor.
+				{
+					url = 'vscode://schemas/color-theme',
+					schema = { type = 'object', allowComments = true, allowTrailingCommas = true },
+				},
+			},
 		},
 	},
 })

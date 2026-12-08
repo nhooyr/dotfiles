@@ -134,7 +134,7 @@ for _, name in ipairs({ 'package.json', 'new.json' }) do
     eq(vim.bo.filetype, 'json', name .. ' uses the JSON filetype for LSP')
     eq(vim.bo.syntax, 'json5', name .. ' keeps JSON5 highlighting')
 end
-for _, name in ipairs({ 'vscode/settings.json', 'vscode/theme/theme.json' }) do
+for _, name in ipairs({ 'term/theme.json.in', 'vscode/settings.json', 'vscode/theme/theme.json' }) do
     eq(vim.filetype.match({ filename = vim.env.TEST_DOTFILES .. '/' .. name }), 'jsonc', name .. ' supports comments')
 end
 eq(vim.filetype.match({ filename = 'main.tf', contents = {} }), 'terraform', 'new Terraform files avoid TinyFugue detection')
