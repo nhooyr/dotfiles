@@ -1,11 +1,9 @@
 local snippets = {
 	global = {
-		fl = 'Fiat Lux$0',
-		fx = 'Fiat Lux$0',
 		FX = 'Fiat Lux$0',
+		fx = 'Fiat Lux$0',
+		FN = 'Fiat Nox$0',
 		fn = 'Fiat Nox$0',
-		fd = 'Fiat Nox$0',
-		fr = 'Fiat Nox$0',
 		chat = 'chat: ${1:Improvements}$0',
 		todo = 'TODO: ${1:desc}$0',
 
