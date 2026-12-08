@@ -40,15 +40,68 @@ local function jump_snippet(direction)
 	end
 end
 
-local function expand_snippet()
-	local row, col = unpack(vim.api.nvim_win_get_cursor(0))
-	local line = vim.api.nvim_get_current_line()
-	local trigger = line:sub(1, col):match('[%w_]+$')
-	local body = (snippets[vim.bo.filetype] or {})[trigger] or snippets.global[trigger]
-	if not body then return end
-
-	vim.api.nvim_buf_set_text(0, row - 1, col - #trigger, row - 1, col, {})
+local function expand_at(pos, length, body)
+	vim.api.nvim_buf_set_text(pos.buf, pos.row, pos.col - length, pos.row, pos.col, {})
 	vim.snippet.expand(body)
+end
+
+local function match_lsp_snippet(result, pos, before, encoding)
+	local defaults = result.itemDefaults or {}
+	local word_start = vim.fn.match(before, [[\k*$]])
+	for _, item in ipairs(result.items or result) do
+		if (item.insertTextFormat or defaults.insertTextFormat) == vim.lsp.protocol.InsertTextFormat.Snippet then
+			local edit = item.textEdit
+			local range = edit and (edit.range or edit.insert) or defaults.editRange
+			range = range and (range.insert or range)
+			local start = word_start
+			if range then
+				if range.start.line ~= pos.row or vim.pos.lsp(pos.buf, range['end'], encoding) ~= pos then
+					goto continue
+				end
+				start = vim.pos.lsp(pos.buf, range.start, encoding).col
+			end
+			local text = before:sub(start + 1)
+			if text ~= '' and (text == item.label or text == item.filterText) then
+				local body = edit and edit.newText or item.textEditText or item.insertText or item.label
+				if body ~= '' then return body, #text, item.additionalTextEdits end
+			end
+		end
+		::continue::
+	end
+end
+
+local function expand_lsp_snippet(pos, before)
+	local win = vim.api.nvim_get_current_win()
+	local tick = vim.api.nvim_buf_get_changedtick(pos.buf)
+	local method = 'textDocument/completion'
+	for _, client in ipairs(vim.lsp.get_clients({ bufnr = pos.buf, method = method })) do
+		local encoding = client.offset_encoding
+		client:request(method, {
+			textDocument = vim.lsp.util.make_text_document_params(pos.buf),
+			position = pos:to_lsp(encoding),
+			context = { triggerKind = vim.lsp.protocol.CompletionTriggerKind.Invoked },
+		}, function(err, result)
+			if err or type(result) ~= 'table' or vim.fn.mode() ~= 'i' or vim.fn.pumvisible() == 1
+				or vim.api.nvim_get_current_win() ~= win or vim.api.nvim_get_current_buf() ~= pos.buf
+				or vim.api.nvim_buf_get_changedtick(pos.buf) ~= tick or vim.pos.cursor(win) ~= pos then return end
+			local body, length, edits = match_lsp_snippet(result, pos, before, encoding)
+			if not body then return end
+			if edits then vim.lsp.util.apply_text_edits(edits, pos.buf, encoding, nil, { keep_cursor = true }) end
+			expand_at(vim.pos.cursor(win), length, body)
+		end, pos.buf)
+	end
+end
+
+local function expand_snippet()
+	local pos = vim.pos.cursor()
+	local before = vim.api.nvim_get_current_line():sub(1, pos.col)
+	local trigger = before:match('[%w_]+$')
+	local body = (snippets[vim.bo.filetype] or {})[trigger] or snippets.global[trigger]
+	if body then
+		expand_at(pos, #trigger, body)
+	elseif before:find('%S') then
+		expand_lsp_snippet(pos, before)
+	end
 end
 
 local function expand_or_jump_snippet()
