@@ -136,5 +136,56 @@ vim.lsp.config('fish_lsp', {
 	end,
 })
 
+vim.lsp.config('bashls', {
+	cmd = { 'bash-language-server', 'start' },
+	filetypes = { 'bash', 'sh' },
+	root_markers = { '.git' },
+})
+
+vim.lsp.config('yamlls', {
+	cmd = { 'yaml-language-server', '--stdio' },
+	filetypes = { 'yaml' },
+	root_markers = { '.git' },
+	settings = {
+		yaml = {
+			schemas = {
+				['https://www.schemastore.org/github-workflow.json'] = {
+					'/.github/workflows/*.yml',
+					'/.github/workflows/*.yaml',
+				},
+			},
+		},
+	},
+})
+
+local dotfiles_dir = vim.fs.dirname(nvim_dir)
+vim.filetype.add({
+	filename = {
+		[dotfiles_dir .. '/vscode/settings.json'] = 'jsonc',
+		[dotfiles_dir .. '/vscode/theme/theme.json'] = 'jsonc',
+	},
+})
+
+vim.lsp.config('jsonls', {
+	cmd = { 'vscode-json-language-server', '--stdio' },
+	filetypes = { 'json', 'jsonc' },
+	root_markers = { '.git' },
+	init_options = { provideFormatter = true },
+	settings = {
+		json = {
+			validate = { enable = true },
+			schemas = { { fileMatch = { 'package.json' }, url = 'https://www.schemastore.org/package.json' } },
+		},
+	},
+})
+
+vim.g.filetype_tf = 'terraform'
+vim.lsp.config('terraformls', {
+	cmd = { 'terraform-ls', 'serve' },
+	filetypes = { 'terraform', 'terraform-vars' },
+	root_markers = { '.terraform', '.git' },
+})
+
 vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'ts_ls', 'vimls', 'lua_ls', 'perlnavigator',
-	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp' })
+	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls', 'yamlls', 'jsonls',
+	'terraformls' })
