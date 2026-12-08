@@ -24,16 +24,18 @@ function compgen
 end
 
 function __compgen_flags --argument-names probe script
-    if test "$script" = "$compgen_last[1]"
+    set -l cache "__compgen_cache_$(string escape --style=var -- "$script")"
+    set -l cached $$cache
+    if set -q cached[1]
         set -l fields $(command /usr/bin/stat -Lf '%d:%i:%z:%.9Fm:%.9Fc' -- "$script" 2>/dev/null | string split :)
         # Format the timestamps with the same floating-point precision as Perl.
-        if set -q fields[5]; and test "$compgen_last[2]" = "$(LC_ALL=C printf '%s:%s:%s:%.9f:%.9f' $fields)"
-            printf '%s\n' $compgen_last[3..]
+        if set -q fields[5]; and test "$cached[1]" = "$(LC_ALL=C printf '%s:%s:%s:%.9f:%.9f' $fields)"
+            printf '%s\n' $cached[2..]
             return
         end
     end
     set -l result $(COMPGEN_STAMP=1 command "$probe" "$script"); or return
     set -q result[2]; or return
-    set -g compgen_last "$script" $result
+    set -g "$cache" $result
     printf '%s\n' $result[2..]
 end
