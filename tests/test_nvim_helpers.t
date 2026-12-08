@@ -1985,25 +1985,49 @@ LUA
 sub note_startup_command {
     my ($self) = @_;
     $self->{env}{notes} = "$self->{temporary}/notes ' \$literal; [work]";
+    make_path( map { "$self->{env}{notes}/$_" } qw(2000/12 2001/01) );
+    write_file( "$self->{env}{notes}/2000/12/31.md", "Earlier note\n" );
+    write_file( "$self->{env}{notes}/2001/01/01.md", "Latest saved note\n" );
     run_script( $self, <<'LUA', [], '+Note' );
 local now = os.time()
-local file = vim.env.notes .. '/' .. os.date('%Y/%m/%d.md', now)
-eq(vim.api.nvim_buf_get_name(0), file, '+Note opens the literal note path')
+local note_root = vim.uv.fs_realpath(vim.env.notes)
+local file = note_root .. '/' .. os.date('%Y/%m/%d.md', now)
+local latest = note_root .. '/2001/01/01.md'
+eq(vim.api.nvim_buf_get_name(0), latest, '+Note opens the latest saved note by its literal path')
+eq(vim.api.nvim_get_current_line(), 'Latest saved note', '+Note opens the existing text')
+eq(vim.uv.fs_stat(file), nil, '+Note leaves today absent')
+vim.api.nvim_set_current_line('Edits to the latest note')
+vim.cmd.Note()
+eq(vim.api.nvim_get_current_line(), 'Edits to the latest note', ':Note preserves edits in the latest buffer')
+
+vim.cmd.NoteNext()
+eq(vim.api.nvim_buf_get_name(0), file, ':NoteNext after the latest saved note opens today')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false),
-    { os.date('# %B %d, %Y', now), os.date('* %A *', now), '', '' }, '+Note uses the dated template')
+    { os.date('# %B %d, %Y', now), os.date('* %A *', now), '', '' }, ':NoteNext uses the dated template')
 eq(vim.fn.line('.'), 4, 'the cursor starts after the heading')
 eq(vim.bo.filetype, 'markdown', 'the new note is Markdown')
 eq(vim.bo.modified, false, 'the template starts unmodified')
-eq(vim.uv.fs_stat(vim.env.notes), nil, 'opening the note leaves its directory absent')
+eq(vim.uv.fs_stat(vim.fs.dirname(file)), nil, 'opening today leaves its directory absent')
 
 vim.api.nvim_set_current_line('A draft')
 vim.cmd.Note()
-eq(vim.api.nvim_get_current_line(), 'A draft', ':Note preserves the current draft')
+eq(vim.api.nvim_buf_get_name(0), latest, ':Note selects the latest saved file even from a newer draft')
+vim.cmd.NoteNext()
+eq(vim.api.nvim_get_current_line(), 'A draft', ':NoteNext preserves the current draft')
 eq(vim.bo.modified, true, 'the draft remains modified')
 vim.cmd.write()
 vim.cmd.bwipeout()
 vim.cmd.Note()
 eq(vim.fn.getline(4), 'A draft', ':Note opens the saved text')
+
+vim.env.notes = vim.env.notes .. '/empty'
+vim.cmd.enew()
+local notified
+vim.notify = function(message, level) notified = { message, level } end
+vim.cmd.Note()
+eq(notified, { 'No dated notes found', vim.log.levels.ERROR }, ':Note reports an empty notes directory')
+eq(vim.api.nvim_buf_get_name(0), '', ':Note leaves the unnamed buffer alone when no saved notes exist')
+eq(vim.uv.fs_stat(vim.env.notes), nil, ':Note leaves the missing notes directory absent')
 LUA
 }
 

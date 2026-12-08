@@ -25,12 +25,13 @@ local function edit_today(notes, now)
 	vim.bo.modified = false
 end
 
-local function jump(backward, count)
+local function jump(direction, count)
 	local notes = notes_directory()
 	if not notes then return end
 
 	local root, current = vim.api.nvim_buf_get_name(0):match('^(.*)/(' .. date_path .. ')$')
-	if root and root ~= notes and vim.uv.fs_realpath(root) ~= notes then current = nil end
+	if direction == 'latest' or (root and root ~= notes and vim.uv.fs_realpath(root) ~= notes) then current = nil end
+	local backward = direction ~= 'next'
 	local now = not backward and os.time()
 	local today = now and os.date(date_format, now)
 	if today and not current then return edit_today(notes, now) end
@@ -57,7 +58,8 @@ local function jump(backward, count)
 	if target and target == today then
 		edit_today(notes, now)
 	elseif target then
-		vim.cmd.edit(vim.fn.fnameescape(notes .. '/' .. target))
+		local file = notes .. '/' .. target
+		if vim.fn.bufnr(file) ~= vim.api.nvim_get_current_buf() then vim.cmd.edit(vim.fn.fnameescape(file)) end
 	else
 		local message = current and (backward and 'No previous note' or 'No next note') or 'No dated notes found'
 		vim.notify(message, vim.log.levels.ERROR)
@@ -65,10 +67,7 @@ local function jump(backward, count)
 end
 
 return {
-	today = function()
-		local notes = notes_directory()
-		if notes then edit_today(notes, os.time()) end
-	end,
-	next = function(count) jump(false, count) end,
-	prev = function(count) jump(true, count) end,
+	latest = function() jump('latest', 1) end,
+	next = function(count) jump('next', count) end,
+	prev = function(count) jump('prev', count) end,
 }
