@@ -1399,7 +1399,7 @@ eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a select
 LUA
 }
 
-sub enter_keeps_tag_completion {
+sub snippet_keys_keep_tag_completion {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
 local filename = vim.api.nvim_buf_get_name(0)
@@ -1411,16 +1411,20 @@ vim.bo.tagfunc = function()
         { name = 'alpha_second', filename = filename, cmd = '1' },
     }
 end
-local function enter(keys)
+local function accept(key, keys, word, description)
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
-    feed('ialpha<C-x>' .. keys .. '<CR><Esc>')
-    return vim.api.nvim_buf_get_lines(0, 0, -1, false)
+    feed('ialpha<C-x>' .. keys .. key .. '<Esc>')
+    local expected = key == '<CR>' and { word, '' } or { word }
+    eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), expected, key .. ' ' .. description)
 end
-eq(enter(''), { 'alpha', '' }, 'Enter leaves pending Ctrl-X and inserts a newline')
-eq(lookups, 0, 'Enter does not start a tag lookup')
-eq(enter('<C-]>'), { 'alpha', '' }, 'Enter preserves the text when no tag is selected')
-eq(enter('<C-]><C-n>'), { 'alpha_first', '' }, 'Enter preserves the selected tag')
+for _, key in ipairs({ '<CR>', '<Esc>' }) do
+    lookups = 0
+    accept(key, '', 'alpha', 'preserves the text after a pending Ctrl-X')
+    eq(lookups, 0, key .. ' does not start a tag lookup')
+    accept(key, '<C-]>', 'alpha', 'preserves the text when no tag is selected')
+    accept(key, '<C-]><C-n>', 'alpha_first', 'preserves the selected tag')
+end
 LUA
 }
 
@@ -2620,7 +2624,7 @@ run_cases(
         snippet_navigation_mappings             => \&snippet_navigation_mappings,
         snippet_completion_reload               => \&snippet_completion_reload,
         snippet_completion_accept_keys          => \&snippet_completion_accept_keys,
-        enter_keeps_tag_completion              => \&enter_keeps_tag_completion,
+        snippet_keys_keep_tag_completion        => \&snippet_keys_keep_tag_completion,
         snippet_lsp_expansion                   => \&snippet_lsp_expansion,
         gitstatus_lifecycle                     => \&gitstatus_lifecycle,
         gitstatus_event_queue                   => \&gitstatus_event_queue,
