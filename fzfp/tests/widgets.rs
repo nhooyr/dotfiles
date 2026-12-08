@@ -417,6 +417,7 @@ fn each_path_widget_supplies_its_own_priority_input() {
 set -lx TEST_NVIM "$(command -s nvim)"
 set -lx TEST_OLDFILES '["man://ls(1)","/second file","relative","scp://host/file","/first file"]'
 set -g dirprev /previous '/latest directory'
+set -g dirnext '/forward distant' '/forward next'
 mkdir bin
 printf '%s\n' '#!/bin/sh' 'exec "$TEST_NVIM" -i NONE --cmd "lua vim.v.oldfiles = vim.json.decode(vim.env.TEST_OLDFILES)" "$@"' > bin/nvim
 chmod +x bin/nvim
@@ -443,7 +444,7 @@ cat input
 "#;
     assert_eq!(
         path_case(script, ""),
-        b"recents -fd\0/second file\0/first file\0\0/latest directory\0/previous\0prefer -fd\0/latest directory\0/previous\0prefer -f\0prefer -d\0/latest directory\0/previous\0scan\0"
+        b"recents -fd\0/second file\0/first file\0\0/latest directory\0/previous\0/forward next\0/forward distant\0prefer -fd\0/latest directory\0/previous\0/forward next\0/forward distant\0prefer -f\0prefer -d\0/latest directory\0/previous\0/forward next\0/forward distant\0scan\0"
     );
 }
 
