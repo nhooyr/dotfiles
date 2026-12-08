@@ -456,6 +456,23 @@ sub test_rgr_replaces_with_sed {
     is( read_file("$directory/binary"),      "ERROR 90\0", 'directory searches skip binary files' );
 }
 
+sub test_rgr_rejects_perl_regex_escapes {
+    my ($self)   = @_;
+    my $file     = "$self->{directory}/target.txt";
+    my $original = "errorD\nerror!\nliteral \\D\n";
+    write_file( $file, $original );
+
+    for my $escape (qw(\A \b \B \d \D \s \S \w \W \z)) {
+        my $result = run_fish( $self, 'rgr', [ "error$escape", 'replaced', 'target.txt' ], undef, undef );
+        is( $result->{returncode}, 2, "rgr rejects $escape" );
+        like( $result->{stderr}, qr/use rgrp for the \Q$escape\E regex escape/, 'the error points to rgrp' );
+    }
+    is( read_file($file), $original, 'an unsupported escape leaves the file intact' );
+
+    fish( $self, 'rgr', [ quotemeta("\\D"), 'replaced', 'target.txt' ], undef );
+    is( read_file($file), "errorD\nerror!\nliteral replaced\n", 'rgr accepts an escaped backslash' );
+}
+
 sub test_rgrp_passes_only_matching_paths {
     my ($self)    = @_;
     my $directory = $self->{directory};
@@ -689,6 +706,7 @@ run_cases(
         "test_git_grep_uses_the_pattern_case"       => \&test_git_grep_uses_the_pattern_case,
         "test_ggr_uses_the_pattern_case"            => \&test_ggr_uses_the_pattern_case,
         "test_rgr_replaces_with_sed"                => \&test_rgr_replaces_with_sed,
+        "test_rgr_rejects_perl_regex_escapes"       => \&test_rgr_rejects_perl_regex_escapes,
         "test_rgrp_passes_only_matching_paths"      => \&test_rgrp_passes_only_matching_paths,
         "test_ripgrep_replacement_case_classes"     => \&test_ripgrep_replacement_case_classes,
         "test_macos_fallback_preserves_regex_modes" => \&test_macos_fallback_preserves_regex_modes,
