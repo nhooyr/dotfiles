@@ -182,6 +182,12 @@ my $script_key = sha256_hex($script);
 my $pending    = "$progress/pending-$script_key.json";
 my $skip_path  = "$progress/skipped-$script_key-$generated_fingerprint.json";
 my @skipped    = -f $skip_path ? @{ decode_json( read_file($skip_path) ) } : ();
+
+sub require_no_merge {
+    die "A merge is in progress; finish or abort it before running ./.commit.\n" if -f "$git_dir/MERGE_HEAD";
+}
+
+require_no_merge();
 make_path("$progress/messages");
 
 sub message_path {
@@ -467,6 +473,7 @@ sub publish_commit {
           or die "HEAD changed during review; the reviewed commit is retained at $state->{recovery_ref}.\n";
         read_file("$git_dir/HEAD") eq $state->{head_content}
           or die "The checked-out branch changed during review; no commit was published.\n";
+        require_no_merge();
         sha256_hex( read_file($index_path) ) eq $state->{index_before}
           or die "The Git index changed despite its lock; no commit was published.\n";
         $state->{publication_attempted} = 1;
@@ -494,6 +501,7 @@ sub publish_commit {
 GROUP: for my $i ( 0 .. $#groups ) {
     my $group = $groups[$i];
     next GROUP if $skipped[$i] || completed($group);
+    require_no_merge();
     if ($skip) {
         my ( $before, $after ) = @{ $plan_trees[$i] };
         my $merged = merge_trees( $before, $head_tree, $after );
