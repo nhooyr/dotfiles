@@ -14,7 +14,7 @@ use IPC::Open2   qw(open2);
 use JSON::PP     qw(decode_json encode_json);
 
 my $usage = <<'HELP';
-Usage: spotify-export [-h|--help] [DIRECTORY]
+Usage: spotify-backup [-h|--help] [DIRECTORY]
 
 Export Liked Songs and every playlist you own to separate UTF-8 CSV files.
 DIRECTORY defaults to spotify-library. Liked Songs.csv holds saved songs.
@@ -56,8 +56,8 @@ sub curl_json {
     my ( $input, @args ) = @_;
     my $failure = $args[-1] eq $token_url ? '--fail-with-body' : '--fail';
     my $pid     = open2( my $out, my $in, 'curl', '--disable', '--silent', '--show-error', $failure, @args );
-    print {$in} $input or die "spotify-export: curl input: $!\n";
-    close $in          or die "spotify-export: curl input: $!\n";
+    print {$in} $input or die "spotify-backup: curl input: $!\n";
+    close $in          or die "spotify-backup: curl input: $!\n";
     local $/;
     my $response = <$out>;
     close $out;
@@ -67,7 +67,7 @@ sub curl_json {
         if ( $? == ( 22 << 8 ) && $args[-1] eq $token_url ) {
             return if ( eval { decode_json($response)->{error} } // '' ) eq 'invalid_grant';
         }
-        die "spotify-export: request failed for $args[-1]\n";
+        die "spotify-backup: request failed for $args[-1]\n";
     }
     return decode_json($response);
 }
@@ -159,12 +159,12 @@ sub authorize {
     make_path($dir);
 
     # Spotify can rotate the refresh token when two exports need a new access token.
-    open my $lock, '>>', "$dir/credentials.lock" or die "spotify-export: $dir/credentials.lock: $!\n";
-    flock( $lock, LOCK_EX ) or die "spotify-export: lock credentials: $!\n";
+    open my $lock, '>>', "$dir/credentials.lock" or die "spotify-backup: $dir/credentials.lock: $!\n";
+    flock( $lock, LOCK_EX ) or die "spotify-backup: lock credentials: $!\n";
     my $file  = "$dir/credentials.json";
     my $saved = -e $file ? load_json($file) : {};
     $client_id ||= $saved->{client_id};
-    die "spotify-export: set SPOTIFY_CLIENT_ID for the first sign-in (see --help)\n" unless $client_id;
+    die "spotify-backup: set SPOTIFY_CLIENT_ID for the first sign-in (see --help)\n" unless $client_id;
     my $refresh = ( $saved->{client_id} // '' ) eq $client_id ? $saved->{refresh_token} : undef;
     my $auth;
 
@@ -174,15 +174,15 @@ sub authorize {
         $auth = curl_json( $form, '--data', '@-', $token_url );
     }
     unless ($auth) {
-        die "spotify-export: sign-in expired or changed during export; rerun to resume\n"
+        die "spotify-backup: sign-in expired or changed during export; rerun to resume\n"
           if defined $expires_at;
-        $auth = browser_token($client_id) or die "spotify-export: sign-in expired; rerun to sign in again\n";
+        $auth = browser_token($client_id) or die "spotify-backup: sign-in expired; rerun to sign in again\n";
         $refresh = undef;
     }
-    $access_token = $auth->{access_token} or die "spotify-export: Spotify did not return an access token\n";
+    $access_token = $auth->{access_token} or die "spotify-backup: Spotify did not return an access token\n";
     $expires_at   = time + $auth->{expires_in} - 60;
     my $next = $auth->{refresh_token} // $refresh
-      // die "spotify-export: Spotify did not return a refresh token\n";
+      // die "spotify-backup: Spotify did not return a refresh token\n";
     if ( ( $saved->{client_id} // '' ) ne $client_id || ( $saved->{refresh_token} // '' ) ne $next ) {
         save_json( $file, { client_id => $client_id, refresh_token => $next } );
     }
@@ -192,19 +192,19 @@ authorize() unless $access_token;
 
 sub api_get {
     my ($url) = @_;
-    die "spotify-export: unexpected Spotify page URL\n" unless index( $url, "$api/" ) == 0;
+    die "spotify-backup: unexpected Spotify page URL\n" unless index( $url, "$api/" ) == 0;
     my $renew = defined $expires_at && time >= $expires_at;
     authorize() if $renew;
     my @request = ( "Authorization: Bearer $access_token\n", '--retry', '3', '--header', '@-' );
     if ( $renew && defined $owner && ( curl_json( @request, "$api/me" )->{id} // '' ) ne $owner ) {
-        die "spotify-export: Spotify account changed during export; rerun to resume\n";
+        die "spotify-backup: Spotify account changed during export; rerun to resume\n";
     }
     return curl_json( @request, $url );
 }
 
 sub load_json {
     my ($file) = @_;
-    open my $in, '<:raw', $file or die "spotify-export: $file: $!\n";
+    open my $in, '<:raw', $file or die "spotify-backup: $file: $!\n";
     local $/;
     return decode_json(<$in>);
 }
@@ -212,9 +212,9 @@ sub load_json {
 sub save_json {
     my ( $file, $data ) = @_;
     my $out = File::Temp->new( DIR => dirname($file) );
-    print {$out} encode_json($data) or die "spotify-export: $file: $!\n";
-    close $out                      or die "spotify-export: $file: $!\n";
-    rename $out->filename, $file or die "spotify-export: $file: $!\n";
+    print {$out} encode_json($data) or die "spotify-backup: $file: $!\n";
+    close $out                      or die "spotify-backup: $file: $!\n";
+    rename $out->filename, $file or die "spotify-backup: $file: $!\n";
 }
 
 sub write_row {
@@ -226,13 +226,13 @@ sub write_row {
             $_ = qq{"$_"};
         }
     }
-    print {$csv} join( ',', @fields ), "\r\n" or die "spotify-export: write CSV: $!\n";
+    print {$csv} join( ',', @fields ), "\r\n" or die "spotify-backup: write CSV: $!\n";
 }
 
 sub csv_page {
     my ( $page, $key ) = @_;
     my @rows;
-    for my $entry ( @{ $page->{items} // die "spotify-export: no items in page\n" } ) {
+    for my $entry ( @{ $page->{items} // die "spotify-backup: no items in page\n" } ) {
         my $item = $entry->{$key} // {};
         my ( $artists, $album );
         if ( ( $item->{type} // '' ) eq 'episode' ) {
@@ -257,22 +257,22 @@ sub likes_head {
 
 sub playlist_revision {
     my ($playlist) = @_;
-    my $snapshot = $playlist->{snapshot_id} // die "spotify-export: missing playlist version\n";
+    my $snapshot = $playlist->{snapshot_id} // die "spotify-backup: missing playlist version\n";
     return sha256_hex( encode_json( [ $snapshot, $playlist->{name} // '' ] ) );
 }
 
 my $dir   = $ARGV[0] // 'spotify-library';
 my $cache = "$dir/.spotify-export";
 make_path($cache);
-open my $lock, '>>', "$cache/lock" or die "spotify-export: $cache/lock: $!\n";
-flock( $lock, LOCK_EX | LOCK_NB ) or die "spotify-export: another export is using $dir\n";
+open my $lock, '>>', "$cache/lock" or die "spotify-backup: $cache/lock: $!\n";
+flock( $lock, LOCK_EX | LOCK_NB ) or die "spotify-backup: another export is using $dir\n";
 
-$owner = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
+$owner = api_get("$api/me")->{id} // die "spotify-backup: missing Spotify user ID\n";
 my $manifest = "$cache/library.json";
 my $library;
 if ( -e $manifest ) {
     $library = load_json($manifest);
-    die "spotify-export: $dir belongs to a different Spotify account\n" unless $library->{owner} eq $owner;
+    die "spotify-backup: $dir belongs to a different Spotify account\n" unless $library->{owner} eq $owner;
 }
 else {
     $library = { owner => $owner, playlists => {} };
@@ -317,7 +317,7 @@ sub export_playlist {
         $url = $page->{next};
     }
     write_row( $csv, $name, $id, ('') x 7 ) unless $position;
-    close $csv or die "spotify-export: $target: $!\n";
+    close $csv or die "spotify-backup: $target: $!\n";
     if ( $n > 1 ) {
         my ($current) =
           length $id
@@ -325,15 +325,15 @@ sub export_playlist {
           : likes_head($first_url);
         if ( $current ne $revision ) {
             remove_tree($pages);
-            die "spotify-export: $name changed during export. Rerun to fetch the new version.\n";
+            die "spotify-backup: $name changed during export. Rerun to fetch the new version.\n";
         }
     }
-    rename $csv->filename, $target or die "spotify-export: $target: $!\n";
+    rename $csv->filename, $target or die "spotify-backup: $target: $!\n";
     if ( $done && $done->{file} ne $filename ) {
         my $old       = "$dir/" . encode_utf8( $done->{file} );
         my $old_inode = ( lstat $old )[1];
         if ( defined $old_inode && $old_inode != ( lstat $target )[1] ) {
-            unlink $old or die "spotify-export: $old: $!\n";
+            unlink $old or die "spotify-backup: $old: $!\n";
         }
     }
     $library->{playlists}{$key} = { revision => $revision, file => $filename };
@@ -348,10 +348,10 @@ export_playlist( 'Liked Songs', '', $liked_revision, $url, $first );
 $url = "$api/me/playlists?limit=50";
 while ($url) {
     my $page = api_get($url);
-    for my $playlist ( @{ $page->{items} // die "spotify-export: no playlists in page\n" } ) {
+    for my $playlist ( @{ $page->{items} // die "spotify-backup: no playlists in page\n" } ) {
         next unless ( $playlist->{owner}{id} // '' ) eq $owner;
         my $id = $playlist->{id} // '';
-        die "spotify-export: invalid playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
+        die "spotify-backup: invalid playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
         my $name = $playlist->{name} // '';
         export_playlist(
             $name, $id,

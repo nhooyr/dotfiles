@@ -6,12 +6,12 @@ use lib $FindBin::Bin;
 use TestHelpers;
 use Test::More;
 
-my $command = absolute_path("$FindBin::Bin/../bin/spotify-export");
+my $command = absolute_path("$FindBin::Bin/../bin/spotify-backup");
 my $api     = 'https://api.spotify.com/v1';
 
 sub setup {
     my ($self) = @_;
-    my $dir = $self->{temporary} = tempdir( 'spotify-export-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    my $dir = $self->{temporary} = tempdir( 'spotify-backup-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     $self->{env} = { %ENV, HOME => $dir, PATH => "$dir:$ENV{PATH}", SPOTIFY_ACCESS_TOKEN => 'fixture-token' };
     delete @{ $self->{env} }{qw(SPOTIFY_CLIENT_ID XDG_STATE_HOME)};
     write_file( "$dir/curl", '#!' . perl_executable() . "\n" . <<'PERL' );
@@ -294,7 +294,7 @@ sub help_without_auth {
     for my $flag ( '-h', '--help' ) {
         my $result = run( $self, $flag );
         is( $result->{returncode}, 0, "$flag succeeds" );
-        like( $result->{stdout}, qr/Usage: spotify-export/, 'help includes usage' );
+        like( $result->{stdout}, qr/Usage: spotify-backup/, 'help includes usage' );
     }
 }
 

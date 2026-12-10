@@ -515,7 +515,7 @@ abbr -a --command go i install
 abbrali wb watchbell
 abbrali netq networkquality
 
-abbrali spot 'spotify-export "$noise/spotify"'
+abbrali sb 'spotify-backup "$noise/spotify"'
 
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"
