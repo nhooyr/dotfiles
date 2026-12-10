@@ -13,7 +13,8 @@ sub setup {
     $self->{temporary} = tempdir( 'rebase-tests-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $dir = $self->{temporary};
     make_path("$dir/bin");
-    my $aliases = join "\n", read_file("$fish/config.fish") =~ /^(abbrali \w+ git_(?:log|rebase)(?: .*)?)$/mg;
+    my $aliases = join "\n",
+      read_file("$fish/config.fish") =~ /^(abbrali \w+ (?:git log|git_rebase)(?: .*)?)$/mg;
     write_file( "$dir/git-aliases.fish", "$aliases\n" );
     my %env = %ENV;
     delete @env{ grep { /^GIT_/ } keys %env };
@@ -33,7 +34,7 @@ sub setup {
     };
     write_file( "$dir/bin/git", '#!' . perl_executable() . "\n" . <<'PERL' );
 use JSON::PP;
-if ($ARGV[0] eq 'rebase' || $ARGV[0] eq 'log') {
+if ($ARGV[0] =~ /\A(?:rebase|log|show)\z/) {
     print encode_json(\@ARGV);
     exit $ENV{TEST_GIT_STATUS};
 }
@@ -112,23 +113,29 @@ sub exit_statuses {
         $self->{env}{TEST_GIT_STATUS} = $status;
         is( run( $self, 'git_rebase', '-i' )->{returncode}, $status, 'rebase preserves every exit status' );
         is( run( $self, 'git', 'rebase', '-i' )->{returncode},
-            $status, 'plain Git preserves every exit status' );
+            $status, 'the Git wrapper preserves nonterminal exit statuses' );
     }
 }
 
-sub log_arguments_and_statuses {
+sub git_arguments_and_statuses {
     my ($self) = @_;
-    for my $args ( [], [ '--oneline', 'HEAD', '--', 'file name' ] ) {
+    my $terminal = 'function isatty; test "$argv[1]" = stdout; end' . "\ngit";
+    for my $args ( ['log'], [ 'show', '--oneline', 'HEAD', '--', 'file name' ] ) {
         for my $status ( 0, 17, 141 ) {
             $self->{env}{TEST_GIT_STATUS} = $status;
-            my $result = run( $self, 'git_log', @$args );
-            is( $result->{returncode}, $status == 141 ? 0 : $status, 'log ignores only SIGPIPE' );
-            is_deeply( decode_json( $result->{stdout} ), [ 'log', @$args ], 'log preserves its arguments' );
+            my $result = run( $self, 'git', @$args );
+            is( $result->{returncode}, $status, 'Git preserves its status when stdout is a pipe' );
+            is(
+                run( $self, $terminal, @$args )->{returncode},
+                $status == 141 ? 0 : $status,
+                'Git ignores only SIGPIPE with terminal stdout'
+            );
+            is_deeply( decode_json( $result->{stdout} ), $args, 'Git preserves its arguments' );
         }
     }
 }
 
-sub aliases_use_specific_wrappers {
+sub git_alias_expansions {
     my ($self) = @_;
     my $result = run_command(
         [ 'fish', '--no-config', '-c', <<'FISH' ],
@@ -136,13 +143,11 @@ set --prepend fish_function_path "$TEST_FISH_FUNCTIONS"
 function abbrali
     printf '%s\t%s\n' "$argv[1]" "$(string join ' ' -- $argv[2..])"
 end
-source "$TEST_GIT_CONFIG"; or exit
-functions --query git; and exit 1
-exit 0
+source "$TEST_GIT_CONFIG"
 FISH
         { cwd => $self->{temporary}, env => $self->{env} }
     );
-    is( $result->{returncode}, 0, 'loading Git aliases does not define a global Git wrapper' );
+    is( $result->{returncode}, 0, 'Git aliases load successfully' );
     my %aliases  = map { split /\t/, $_, 2 } split /\n/, $result->{stdout};
     my %expected = (
         grb  => 'git_rebase',
@@ -151,23 +156,24 @@ FISH
         grbc => 'git_rebase --continue',
         grbs => 'git_rebase --skip',
         grba => 'git_rebase --abort',
-        gl   => 'git_log',
-        glp  => 'git_log -p',
-        glo  => 'git_log --oneline',
-        glol => 'git_log --oneline | wc -l',
-        glss => 'git_log --show-signature',
+        gl   => 'git log',
+        gla  => 'git log --format=fuller',
+        glp  => 'git log -p',
+        glo  => 'git log --oneline',
+        glol => 'git log --oneline | wc -l',
+        glot => 'git log --format=%s',
+        glss => 'git log --show-signature',
     );
-    is( $aliases{$_}, $expected{$_}, "$_ calls its specific wrapper" ) for sort keys %expected;
-    ok( !-e "$fish/functions/git.fish", 'plain Git has no autoload wrapper' );
+    is( $aliases{$_}, $expected{$_}, "$_ expands to the expected command" ) for sort keys %expected;
 }
 
 run_cases(
     {
-        preferred_default             => \&preferred_default,
-        explicit_invocations          => \&explicit_invocations,
-        exit_statuses                 => \&exit_statuses,
-        log_arguments_and_statuses    => \&log_arguments_and_statuses,
-        aliases_use_specific_wrappers => \&aliases_use_specific_wrappers,
+        preferred_default          => \&preferred_default,
+        explicit_invocations       => \&explicit_invocations,
+        exit_statuses              => \&exit_statuses,
+        git_arguments_and_statuses => \&git_arguments_and_statuses,
+        git_alias_expansions       => \&git_alias_expansions,
     },
     \&setup
 );
