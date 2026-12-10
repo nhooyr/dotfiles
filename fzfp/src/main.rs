@@ -23,6 +23,14 @@ use version_sort::VersionName;
 
 const PRIORITY_LIMIT: usize = 2048;
 
+fn trim_trailing_slashes(path: PathBuf) -> PathBuf {
+    let mut bytes = path.into_os_string().into_vec();
+    while bytes.len() > 1 && bytes.last() == Some(&b'/') {
+        bytes.pop();
+    }
+    OsString::from_vec(bytes).into()
+}
+
 fn print_help(name: &str) {
     println!(
         "\
@@ -250,11 +258,7 @@ fn run(
                 ),
             ));
         }
-        let mut directory = directory.as_os_str().as_bytes();
-        while directory.len() > 1 && directory.ends_with(b"/") {
-            directory = &directory[..directory.len() - 1];
-        }
-        let directory = PathBuf::from(OsStr::from_bytes(directory));
+        let directory = trim_trailing_slashes(directory.to_path_buf());
         if !args[1].is_empty() && name == &args[1] {
             global_dir = Some(directory.clone());
         }
@@ -1181,6 +1185,10 @@ impl Scanner {
                 format!("--read0 requires absolute paths: {}", absolute.display()),
             ));
         }
+        let absolute = match kind {
+            InputPathKind::File => absolute,
+            _ => trim_trailing_slashes(absolute),
+        };
         let Some(info) = FileInfo::new(&absolute) else {
             return Ok(());
         };
@@ -1441,6 +1449,8 @@ impl Scanner {
         {
             return None;
         }
+        // Git and recent-directory roots can supply a slash before classification.
+        let path = trim_trailing_slashes(path);
         let info = FileInfo::new(&path)?;
         if ignores
             .matched_path_or_any_parents(&path, info.followed().is_dir())
