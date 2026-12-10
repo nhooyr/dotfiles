@@ -360,7 +360,6 @@ sub skipping_preserves_nearby_edits {
     write_file( $file, join( '', @lines ) );
     git( $self, 'add', 'one.txt' );
     git( $self, 'commit', '--quiet', '-m', 'Numbered lines' );
-    my $head = git( $self, 'rev-parse', 'HEAD' );
 
     $lines[2] = "skipped edit\n";
     write_file( $file,                            join( '', @lines ) );
@@ -382,13 +381,8 @@ sub skipping_preserves_nearby_edits {
     is( $result->{returncode}, 0, $result->{stderr} );
 
     $lines[4] = "different edit\n";
-    write_file( $file, join( '', @lines ) );
-    $result = run_commit($self);
-    isnt( $result->{returncode}, 0, 'a missing prepared edit still stops review' );
-    is( git( $self, 'rev-parse', 'HEAD' ), $head, 'the mismatch creates no commit' );
-
-    write_file( $file, $prepared );
-    git( $self, 'add', 'one.txt' );
+    my $working = join( '', @lines );
+    write_file( $file, $working );
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     $lines[2] = "line 3\n";
@@ -399,7 +393,7 @@ sub skipping_preserves_nearby_edits {
         'the commit includes only the kept line'
     );
     is( git( $self, 'show', ':one.txt' ), trim($prepared), 'the skipped line stays staged' );
-    is( read_file($file),                 $prepared,       'both edits remain in the working file' );
+    is( read_file($file),                 $working,        'the later worktree edit is preserved' );
 }
 
 sub preserves_utf8_commit_messages {
@@ -639,25 +633,30 @@ sub same_file_staged_and_unstaged_changes_survive {
     );
 }
 
-sub changed_prepared_content_stops_without_staging {
-    my ( $self, $custom_merge ) = @_;
-    prepare_two($self);
-    if ($custom_merge) {
-        write_file( "$self->{repo}/.git/info/attributes", "one.txt merge=keep-current\n" );
-        git( $self, 'config', 'merge.keep-current.driver', 'true' );
-    }
-    write_file( "$self->{repo}/one.txt", "one changed after generation\n" );
-    my $before = git( $self, 'write-tree' );
+sub overwritten_worktree_edit_still_goes_to_review {
+    my ($self) = @_;
+    prepare_one($self);
+    my $path  = "$self->{repo}/one.txt";
+    my $later = "one changed after generation\n";
+    write_file( $path, $later );
+    my $index  = "$self->{repo}/.git/index";
+    my $before = Digest::SHA->new(256)->addfile($index)->hexdigest;
+
+    $self->{env}{TEST_FAIL_EDITOR} = 1;
     my $result = run_commit($self);
-    isnt( $result->{returncode}, 0, 'changed selected content stops the sequence' );
-    is( git( $self, 'write-tree' ), $before, 'validation failure preserves the original index' );
-    is( git( $self, 'rev-parse', 'HEAD' ), $self->{base}, 'validation failure creates no commit' );
-    ok( -x "$self->{repo}/.commit", 'validation failure retains the helper' );
-    is(
-        read_file("$self->{repo}/one.txt"),
-        "one changed after generation\n",
-        'new worktree content is preserved'
-    );
+    isnt( $result->{returncode}, 0, 'cancel the review' );
+    my ($review) = split /\n/, read_file("$self->{temporary}/editor-calls");
+    like( decode_json($review)->{text}, qr/^\+one prepared$/m, 'the editor shows the saved patch' );
+    is( git( $self, 'rev-parse', 'HEAD' ),                 $self->{base}, 'canceling leaves HEAD unchanged' );
+    is( Digest::SHA->new(256)->addfile($index)->hexdigest, $before, 'canceling leaves the index unchanged' );
+
+    delete $self->{env}{TEST_FAIL_EDITOR};
+    $result = run_commit($self);
+    is( $result->{returncode},                0,                    $result->{stderr} );
+    is( git( $self, 'show', 'HEAD:one.txt' ), 'one prepared',       'accepting commits the saved patch' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), '',        'the newer edit was never staged' );
+    is( git( $self, 'diff', '--name-only' ),             'one.txt', 'the newer edit remains unstaged' );
+    is( read_file($path),                                $later, 'the newer worktree content is preserved' );
 }
 
 sub adjacent_edits_after_generation_survive {
@@ -945,6 +944,7 @@ sub conflicting_staged_content_preserves_index {
     my $before = Digest::SHA->new(256)->addfile($index)->hexdigest;
     $result = run_commit($self);
     isnt( $result->{returncode}, 0, 'unexpected staged content stops the sequence' );
+    like( $result->{stderr}, qr/Staged changes conflict/, 'the helper reports the staged conflict' );
     is( Digest::SHA->new(256)->addfile($index)->hexdigest, $before,
         'rejection leaves index bytes unchanged' );
     is( git( $self, 'rev-parse', 'HEAD' ),  $self->{base}, 'rejection leaves HEAD unchanged' );
@@ -1483,11 +1483,9 @@ run_cases(
           \&partially_committed_group_commits_only_the_remainder,
         adjacent_committed_lines_merge_with_the_remainder =>
           sub { partially_committed_group_commits_only_the_remainder( $_[0], 3 ) },
-        conflicting_later_group_stops_before_review    => \&conflicting_later_group_stops_before_review,
-        same_file_staged_and_unstaged_changes_survive  => \&same_file_staged_and_unstaged_changes_survive,
-        changed_prepared_content_stops_without_staging => \&changed_prepared_content_stops_without_staging,
-        custom_merge_driver_cannot_hide_missing_prepared_content =>
-          sub { changed_prepared_content_stops_without_staging( $_[0], 1 ) },
+        conflicting_later_group_stops_before_review      => \&conflicting_later_group_stops_before_review,
+        same_file_staged_and_unstaged_changes_survive    => \&same_file_staged_and_unstaged_changes_survive,
+        overwritten_worktree_edit_still_goes_to_review   => \&overwritten_worktree_edit_still_goes_to_review,
         adjacent_worktree_edits_after_generation_survive =>
           sub { adjacent_edits_after_generation_survive( $_[0], 'worktree' ) },
         adjacent_staged_edits_after_generation_survive =>
