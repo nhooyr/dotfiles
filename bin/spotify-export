@@ -1,0 +1,230 @@
+#!/usr/bin/env perl
+use strict;
+use warnings;
+use Digest::SHA qw(sha256);
+use IO::Socket::INET;
+use MIME::Base64   qw(encode_base64url);
+use File::Basename qw(dirname);
+use File::Temp;
+use Getopt::Long qw(GetOptions);
+use IPC::Open2   qw(open2);
+use JSON::PP     qw(decode_json);
+
+my $usage = <<'HELP';
+Usage: spotify-export [-h|--help] [FILE]
+
+Export Liked Songs and every playlist you own to one UTF-8 CSV.
+FILE defaults to spotify-library.csv in the current directory. An existing
+file is replaced only after the entire export succeeds.
+
+Set SPOTIFY_CLIENT_ID to your Spotify developer app's client ID. Enable the
+Web API and register http://127.0.0.1:8765/spotify_callback as a redirect URI.
+The Spotify Mini Player app already uses this redirect. The exporter opens your
+browser for read-only access and keeps its tokens in memory for this run.
+
+Alternatively, set SPOTIFY_ACCESS_TOKEN to a user token with user-library-read,
+playlist-read-private and playlist-read-collaborative access.
+
+Each item keeps its playlist position, including duplicates. Unavailable items
+have blank metadata. An empty playlist has one row with a blank position.
+The Liked Songs collection has a blank playlist ID.
+
+  -h, --help  Show this help.
+HELP
+my $help;
+Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
+GetOptions( 'h|help' => \$help ) or exit 2;
+if ($help) { print $usage; exit 0; }
+die $usage if @ARGV > 1;
+
+sub curl_json {
+    my ( $input, @args ) = @_;
+    my $pid = open2( my $out, my $in, 'curl', '--disable', '--silent', '--show-error', '--fail', @args );
+    print {$in} $input or die "spotify-export: curl input: $!\n";
+    close $in          or die "spotify-export: curl input: $!\n";
+    local $/;
+    my $response = <$out>;
+    close $out;
+    waitpid( $pid, 0 );
+    die "spotify-export: request failed for $args[-1]\n" if $?;
+    return decode_json($response);
+}
+
+sub oauth_form {
+    my @fields = @_;
+    for (@fields) {
+        s/([^A-Za-z0-9._~-])/sprintf('%%%02X', ord($1))/ge;
+    }
+    my @pairs;
+    push @pairs, join( '=', splice( @fields, 0, 2 ) ) while @fields;
+    return join( '&', @pairs );
+}
+
+sub browser_token {
+    my ($client_id) = @_;
+    my $redirect    = 'http://127.0.0.1:8765/spotify_callback';
+    my $listener    = IO::Socket::INET->new(
+        LocalAddr => '127.0.0.1',
+        LocalPort => 8765,
+        Listen    => 4,
+        ReuseAddr => 1,
+    ) or die "Cannot listen for the Spotify sign-in on port 8765: $!\n";
+    open my $random, '<:raw', '/dev/urandom' or die "Cannot open /dev/urandom: $!\n";
+    read( $random, my $entropy, 64 ) == 64 or die "Cannot generate Spotify sign-in keys\n";
+    my $state    = encode_base64url( substr( $entropy, 0, 32 ) );
+    my $verifier = encode_base64url( substr( $entropy, 32 ) );
+    my $query    = oauth_form(
+        client_id             => $client_id,
+        response_type         => 'code',
+        redirect_uri          => $redirect,
+        scope                 => 'user-library-read playlist-read-private playlist-read-collaborative',
+        state                 => $state,
+        code_challenge_method => 'S256',
+        code_challenge        => encode_base64url( sha256($verifier) ),
+    );
+    print STDERR "Opening Spotify in your browser for read-only access to your library.\n";
+    system( 'open', "https://accounts.spotify.com/authorize?$query" ) == 0
+      or die "Could not open the Spotify sign-in page\n";
+
+    my $code;
+    {
+        local $SIG{ALRM} = sub { die "Timed out waiting for Spotify sign-in\n" };
+        local $SIG{PIPE} = 'IGNORE';
+        alarm 300;
+        while ( !$code ) {
+            my $socket   = $listener->accept or die "Cannot accept Spotify callback: $!\n";
+            my $request  = <$socket> // '';
+            my ($params) = $request =~ m{^GET /spotify_callback\?([^ ]+) HTTP/};
+            while ( defined( my $header = <$socket> ) ) { last if $header =~ /^\r?\n$/ }
+            my %params = map {
+                my ( $key, $value ) = split /=/, $_, 2;
+                $value //= '';
+                $value =~ tr/+/ /;
+                $value =~ s/%([0-9a-f]{2})/chr(hex($1))/egi;
+                ( $key, $value );
+            } split /&/, ( $params // '' );
+            my $valid = ( $params{state} // '' ) eq $state;
+            $code = $params{code} if $valid;
+            my $status = $code ? '200 OK' : '400 Bad Request';
+            my $body =
+              $code ? 'Spotify sign-in complete. You can close this tab.' : 'Spotify sign-in failed.';
+            print {$socket}
+              "HTTP/1.1 $status\r\nConnection: close\r\nContent-Type: text/plain\r\n\r\n$body\n";
+            close $socket;
+            die "Spotify authorization was denied\n" if $valid && !$code;
+        }
+        alarm 0;
+    }
+    my $form = oauth_form(
+        client_id     => $client_id,
+        grant_type    => 'authorization_code',
+        code          => $code,
+        redirect_uri  => $redirect,
+        code_verifier => $verifier,
+    );
+    return curl_json( $form, '--data', '@-', 'https://accounts.spotify.com/api/token' );
+}
+
+my $file = $ARGV[0] // 'spotify-library.csv';
+my $csv  = File::Temp->new( DIR => dirname($file) );
+binmode $csv, ':encoding(UTF-8)';
+
+my $api          = 'https://api.spotify.com/v1';
+my $client_id    = $ENV{SPOTIFY_CLIENT_ID};
+my $access_token = $ENV{SPOTIFY_ACCESS_TOKEN};
+my ( $refresh_token, $expires_at );
+
+sub use_token {
+    my ($auth) = @_;
+    $access_token  = $auth->{access_token} or die "spotify-export: Spotify did not return an access token\n";
+    $refresh_token = $auth->{refresh_token} // $refresh_token;
+    $expires_at    = time + $auth->{expires_in} - 60;
+}
+
+unless ($access_token) {
+    die "spotify-export: set SPOTIFY_CLIENT_ID for browser sign-in (see --help)\n" unless $client_id;
+    use_token( browser_token($client_id) );
+}
+
+sub api_get {
+    my ($url) = @_;
+    die "spotify-export: unexpected Spotify page URL\n" unless index( $url, "$api/" ) == 0;
+    if ( $refresh_token && time >= $expires_at ) {
+        use_token(
+            curl_json(
+                oauth_form(
+                    client_id     => $client_id,
+                    grant_type    => 'refresh_token',
+                    refresh_token => $refresh_token
+                ),
+                '--data', '@-',
+                'https://accounts.spotify.com/api/token'
+            )
+        );
+    }
+    return curl_json( "Authorization: Bearer $access_token\n", '--retry', '3', '--header', '@-', $url );
+}
+
+sub each_item {
+    my ( $url, $visit ) = @_;
+    while ($url) {
+        my $page = api_get($url);
+        $visit->($_) for @{ $page->{items} // die "spotify-export: no items in response for $url\n" };
+        $url = $page->{next};
+    }
+}
+
+sub write_row {
+    my @fields = map {
+        my $field = $_ // '';
+        if ( $field =~ /[",\r\n]/ ) {
+            $field =~ s/"/""/g;
+            $field = qq{"$field"};
+        }
+        $field
+    } @_;
+    print {$csv} join( ',', @fields ), "\r\n" or die "spotify-export: $file: $!\n";
+}
+
+sub export_items {
+    my ( $playlist, $id, $url, $key ) = @_;
+    my $position = 0;
+    each_item(
+        $url,
+        sub {
+            my ($entry) = @_;
+            my $item = $entry->{$key} // {};
+            my ( $artists, $album );
+            if ( ( $item->{type} // '' ) eq 'episode' ) {
+                $artists = $item->{show}{publisher};
+                $album   = $item->{show}{name};
+            }
+            else {
+                $artists = join( '; ', map { $_->{name} } @{ $item->{artists} // [] } );
+                $album   = $item->{album}{name};
+            }
+            write_row(
+                $playlist,     $id,      ++$position, $entry->{added_at}, $item->{type},
+                $item->{name}, $artists, $album,      $item->{uri}
+            );
+        }
+    );
+    write_row( $playlist, $id, ('') x 7 ) unless $position;
+}
+
+my $owner = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
+write_row(qw(playlist playlist_id position added_at type title artists album uri));
+export_items( 'Liked Songs', '', "$api/me/tracks?limit=50", 'track' );
+each_item(
+    "$api/me/playlists?limit=50",
+    sub {
+        my ($playlist) = @_;
+        return unless ( $playlist->{owner}{id} // '' ) eq $owner;
+        my $id = $playlist->{id} // die "spotify-export: missing playlist ID\n";
+        export_items( $playlist->{name}, $id,
+            "$api/playlists/$id/items?limit=100&additional_types=track,episode", 'item' );
+    }
+);
+
+close $csv or die "spotify-export: $file: $!\n";
+rename $csv->filename, $file or die "spotify-export: $file: $!\n";
