@@ -461,6 +461,9 @@ sub interrupted_sequence_resumes_after_branch_switch {
 
 sub retry_restores_only_the_commit_message {
     my ($self) = @_;
+    $self->{env}{HOME}     = $self->{temporary};
+    $self->{env}{DIRALIS}  = 'HOME:dotfiles';
+    $self->{env}{dotfiles} = "$self->{repo}/";
     git( $self, 'config', 'core.commentString', '//' );
     prepare_one($self);
     editor_action( $self, <<'PERL' );
@@ -476,13 +479,25 @@ PERL
     $self->{env}{TEST_FAIL_EDITOR} = 1;
     my $result = run_commit($self);
     isnt( $result->{returncode}, 0, 'cancel a review with an empty message' );
+    like(
+        $result->{stderr},
+        qr{^Recovery files: \$dotfiles/\.git/commitgen/\w+$}m,
+        'recovery path uses the most specific directory alias'
+    );
     ok( -d "$self->{repo}/.git/commitgen/messages",      'saved drafts share the review directory root' );
     ok( !-e "$self->{repo}/.git/aqsnow-commit-progress", 'the helper uses one directory for review state' );
 
     $self->{env}{TEST_DRAFT}       = "Edited title\n\nEdited body.\n\n// Editor note.\n\n";
     $self->{env}{TEST_FAIL_EDITOR} = 2;
-    $result                        = run_commit($self);
+    delete $self->{env}{DIRALIS};
+    $result = run_commit($self);
     isnt( $result->{returncode}, 0, 'cancel a review with a saved message' );
+    my $repo_name = basename( $self->{repo} );
+    like(
+        $result->{stderr},
+        qr{^Recovery files: ~/\Q$repo_name\E/\.git/commitgen/\w+$}m,
+        'recovery path uses a tilde without configured aliases'
+    );
 
     delete @{ $self->{env} }{qw(TEST_EDITOR_ACTION TEST_FAIL_EDITOR TEST_DRAFT)};
     $result = run_commit($self);
