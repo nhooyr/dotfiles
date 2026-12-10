@@ -1,21 +1,31 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Digest::SHA qw(sha256);
+use Digest::SHA qw(sha256 sha256_hex);
+use Encode      qw(encode_utf8);
+use Fcntl       qw(:flock);
+use File::Path  qw(make_path remove_tree);
 use IO::Socket::INET;
 use MIME::Base64   qw(encode_base64url);
 use File::Basename qw(dirname);
 use File::Temp;
 use Getopt::Long qw(GetOptions);
 use IPC::Open2   qw(open2);
-use JSON::PP     qw(decode_json);
+use JSON::PP     qw(decode_json encode_json);
 
 my $usage = <<'HELP';
-Usage: spotify-export [-h|--help] [FILE]
+Usage: spotify-export [-h|--help] [DIRECTORY]
 
-Export Liked Songs and every playlist you own to one UTF-8 CSV.
-FILE defaults to spotify-library.csv in the current directory. An existing
-file is replaced only after the entire export succeeds.
+Export Liked Songs and every playlist you own to separate UTF-8 CSV files.
+DIRECTORY defaults to spotify-library. Liked Songs.csv holds saved songs.
+Playlist filenames include their Spotify ID to distinguish duplicate names.
+
+Rerun with the same directory after an interruption. The hidden .spotify-export
+folder keeps completed pages until the playlist CSV is ready. A rerun checks
+playlist versions, skips finished CSVs and resumes the rest. A changed playlist
+starts over. Liked Songs has no version ID, so the exporter checks the song
+count and first page on each run. Previously exported playlists
+removed from your library keep their CSV.
 
 Set SPOTIFY_CLIENT_ID to your Spotify developer app's client ID. Enable the
 Web API and register http://127.0.0.1:8765/spotify_callback as a redirect URI.
@@ -125,10 +135,6 @@ sub browser_token {
     return curl_json( $form, '--data', '@-', 'https://accounts.spotify.com/api/token' );
 }
 
-my $file = $ARGV[0] // 'spotify-library.csv';
-my $csv  = File::Temp->new( DIR => dirname($file) );
-binmode $csv, ':encoding(UTF-8)';
-
 my $api          = 'https://api.spotify.com/v1';
 my $client_id    = $ENV{SPOTIFY_CLIENT_ID};
 my $access_token = $ENV{SPOTIFY_ACCESS_TOKEN};
@@ -165,66 +171,163 @@ sub api_get {
     return curl_json( "Authorization: Bearer $access_token\n", '--retry', '3', '--header', '@-', $url );
 }
 
-sub each_item {
-    my ( $url, $visit ) = @_;
-    while ($url) {
-        my $page = api_get($url);
-        $visit->($_) for @{ $page->{items} // die "spotify-export: no items in response for $url\n" };
-        $url = $page->{next};
-    }
+sub load_json {
+    my ($file) = @_;
+    open my $in, '<:raw', $file or die "spotify-export: $file: $!\n";
+    local $/;
+    return decode_json(<$in>);
+}
+
+sub save_json {
+    my ( $file, $data ) = @_;
+    my $out = File::Temp->new( DIR => dirname($file) );
+    print {$out} encode_json($data) or die "spotify-export: $file: $!\n";
+    close $out                      or die "spotify-export: $file: $!\n";
+    rename $out->filename, $file or die "spotify-export: $file: $!\n";
 }
 
 sub write_row {
-    my @fields = map {
-        my $field = $_ // '';
-        if ( $field =~ /[",\r\n]/ ) {
-            $field =~ s/"/""/g;
-            $field = qq{"$field"};
+    my ( $csv, @fields ) = @_;
+    for (@fields) {
+        $_ //= '';
+        if (/[",\r\n]/) {
+            s/"/""/g;
+            $_ = qq{"$_"};
         }
-        $field
-    } @_;
-    print {$csv} join( ',', @fields ), "\r\n" or die "spotify-export: $file: $!\n";
-}
-
-sub export_items {
-    my ( $playlist, $id, $url, $key ) = @_;
-    my $position = 0;
-    each_item(
-        $url,
-        sub {
-            my ($entry) = @_;
-            my $item = $entry->{$key} // {};
-            my ( $artists, $album );
-            if ( ( $item->{type} // '' ) eq 'episode' ) {
-                $artists = $item->{show}{publisher};
-                $album   = $item->{show}{name};
-            }
-            else {
-                $artists = join( '; ', map { $_->{name} } @{ $item->{artists} // [] } );
-                $album   = $item->{album}{name};
-            }
-            write_row(
-                $playlist,     $id,      ++$position, $entry->{added_at}, $item->{type},
-                $item->{name}, $artists, $album,      $item->{uri}
-            );
-        }
-    );
-    write_row( $playlist, $id, ('') x 7 ) unless $position;
-}
-
-my $owner = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
-write_row(qw(playlist playlist_id position added_at type title artists album uri));
-export_items( 'Liked Songs', '', "$api/me/tracks?limit=50", 'track' );
-each_item(
-    "$api/me/playlists?limit=50",
-    sub {
-        my ($playlist) = @_;
-        return unless ( $playlist->{owner}{id} // '' ) eq $owner;
-        my $id = $playlist->{id} // die "spotify-export: missing playlist ID\n";
-        export_items( $playlist->{name}, $id,
-            "$api/playlists/$id/items?limit=100&additional_types=track,episode", 'item' );
     }
-);
+    print {$csv} join( ',', @fields ), "\r\n" or die "spotify-export: write CSV: $!\n";
+}
 
-close $csv or die "spotify-export: $file: $!\n";
-rename $csv->filename, $file or die "spotify-export: $file: $!\n";
+sub csv_page {
+    my ( $page, $key ) = @_;
+    my @rows;
+    for my $entry ( @{ $page->{items} // die "spotify-export: no items in page\n" } ) {
+        my $item = $entry->{$key} // {};
+        my ( $artists, $album );
+        if ( ( $item->{type} // '' ) eq 'episode' ) {
+            $artists = $item->{show}{publisher};
+            $album   = $item->{show}{name};
+        }
+        else {
+            $artists = join( '; ', map { $_->{name} } @{ $item->{artists} // [] } );
+            $album   = $item->{album}{name};
+        }
+        push @rows, [ $entry->{added_at}, $item->{type}, $item->{name}, $artists, $album, $item->{uri} ];
+    }
+    return { rows => \@rows, next => $page->{next} };
+}
+
+sub likes_head {
+    my ($url) = @_;
+    my $page  = api_get($url);
+    my $first = csv_page( $page, 'track' );
+    return ( sha256_hex( encode_json( [ $page->{total}, $first->{rows} ] ) ), $first );
+}
+
+sub playlist_revision {
+    my ($playlist) = @_;
+    my $snapshot = $playlist->{snapshot_id} // die "spotify-export: missing playlist version\n";
+    return sha256_hex( encode_json( [ $snapshot, $playlist->{name} // '' ] ) );
+}
+
+my $dir   = $ARGV[0] // 'spotify-library';
+my $cache = "$dir/.spotify-export";
+umask 0077;
+make_path($cache);
+open my $lock, '>>', "$cache/lock" or die "spotify-export: $cache/lock: $!\n";
+flock( $lock, LOCK_EX | LOCK_NB ) or die "spotify-export: another export is using $dir\n";
+
+my $owner    = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
+my $manifest = "$cache/library.json";
+my $library;
+if ( -e $manifest ) {
+    $library = load_json($manifest);
+    die "spotify-export: $dir belongs to a different Spotify account\n" unless $library->{owner} eq $owner;
+}
+else {
+    $library = { owner => $owner, playlists => {} };
+    save_json( $manifest, $library );
+}
+
+sub export_playlist {
+    my ( $name, $id, $revision, $first_url, $first_page ) = @_;
+    my $key      = length $id ? "playlist-$id" : 'likes';
+    my $filename = $name;
+    $filename =~ s{/}{_}g;
+    $filename =~ s/^\./_./;
+    $filename .= " [$id]" if length $id;
+    $filename .= '.csv';
+    my $target = "$dir/" . encode_utf8($filename);
+    my $pages  = "$cache/$key";
+    my $done   = $library->{playlists}{$key};
+
+    if ( $done && $done->{revision} eq $revision && $done->{file} eq $filename && -f $target ) {
+        remove_tree($pages) if -d $pages;
+        return;
+    }
+
+    make_path($pages);
+    my $csv = File::Temp->new( DIR => $pages );
+    binmode $csv, ':encoding(UTF-8)';
+    write_row( $csv, qw(playlist playlist_id position added_at type title artists album uri) );
+    my $position = 0;
+    my $url      = $first_url;
+    my $n        = 0;
+    for ( ; $url ; $n++ ) {
+        my $file = "$pages/$revision-$n.json";
+        my $page;
+        if ( -e $file ) {
+            $page = load_json($file);
+        }
+        else {
+            $page = $n == 0 && $first_page ? $first_page : csv_page( api_get($url), $id ? 'item' : 'track' );
+            save_json( $file, $page );
+        }
+        write_row( $csv, $name, $id, ++$position, @$_ ) for @{ $page->{rows} };
+        $url = $page->{next};
+    }
+    write_row( $csv, $name, $id, ('') x 7 ) unless $position;
+    close $csv or die "spotify-export: $target: $!\n";
+    if ( $n > 1 ) {
+        my ($current) =
+          length $id
+          ? playlist_revision( api_get("$api/playlists/$id?fields=name,snapshot_id") )
+          : likes_head($first_url);
+        if ( $current ne $revision ) {
+            remove_tree($pages);
+            die "spotify-export: $name changed during export. Rerun to fetch the new version.\n";
+        }
+    }
+    rename $csv->filename, $target or die "spotify-export: $target: $!\n";
+    if ( $done && $done->{file} ne $filename ) {
+        my $old       = "$dir/" . encode_utf8( $done->{file} );
+        my $old_inode = ( lstat $old )[1];
+        if ( defined $old_inode && $old_inode != ( lstat $target )[1] ) {
+            unlink $old or die "spotify-export: $old: $!\n";
+        }
+    }
+    $library->{playlists}{$key} = { revision => $revision, file => $filename };
+    save_json( $manifest, $library );
+    remove_tree($pages);
+}
+
+my $url = "$api/me/tracks?limit=50";
+my ( $liked_revision, $first ) = likes_head($url);
+export_playlist( 'Liked Songs', '', $liked_revision, $url, $first );
+
+$url = "$api/me/playlists?limit=50";
+while ($url) {
+    my $page = api_get($url);
+    for my $playlist ( @{ $page->{items} // die "spotify-export: no playlists in page\n" } ) {
+        next unless ( $playlist->{owner}{id} // '' ) eq $owner;
+        my $id = $playlist->{id} // '';
+        die "spotify-export: invalid playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
+        my $name = $playlist->{name} // '';
+        export_playlist(
+            $name, $id,
+            playlist_revision($playlist),
+            "$api/playlists/$id/items?limit=100&additional_types=track,episode"
+        );
+    }
+    $url = $page->{next};
+}
