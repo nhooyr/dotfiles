@@ -57,6 +57,7 @@ set laststatus=3
 set noruler
 set title
 set titlestring=%{v:lua.require'dirali'.filename()}%(\ %M%)%a\ -\ nvim
+set noshowcmd
 setglobal statusline&
 let &g:statusline = substitute(&g:statusline, '%f', "%{v:lua.require'dirali'.filename()}", '')
 " File-watcher activity should not flash a busy symbol beside the Git prompt.
