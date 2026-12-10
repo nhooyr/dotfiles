@@ -381,7 +381,57 @@ sub blob_lines {
     return [ split /(?<=\n)/, $text ];
 }
 
-sub complete_partial_files {
+sub blob_edits {
+    my ( $base, $side, $lines ) = @_;
+    my $diff = capture(
+        'diff',                   '--text',
+        '--no-color',             '--no-ext-diff',
+        '--no-textconv',          '--diff-algorithm=myers',
+        '--no-indent-heuristic',  '--unified=0',
+        '--inter-hunk-context=0', $base,
+        $side
+    );
+    my @edits;
+    while ( $diff =~ /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/mg ) {
+        my ( $start, $removed, $first, $added ) = ( $1, $2 // 1, $3, $4 // 1 );
+        $start -= 1 if $removed;
+        $first -= 1 if $added;
+        if ( $removed == $added ) {
+            push @edits, [ $start + $_, 1, $lines->[ $first + $_ ] ] for 0 .. $added - 1;
+        }
+        else {
+            push @edits, [ $start, $removed, join( '', @$lines[ $first .. $first + $added - 1 ] ) ];
+        }
+    }
+    return @edits;
+}
+
+sub merge_blob_edits {
+    my ( $base,   $current, $target ) = @_;
+    my ( $before, $now,     $after )  = map { scalar blob_lines($_) } @_;
+    return unless $before && $now && $after;
+    my @edits = ( blob_edits( $base, $current, $now ), blob_edits( $base, $target, $after ) );
+    my ( $position, $text, $previous ) = ( 0, '' );
+
+    # Git can report adjacent edits as conflicts. Combine changes to distinct base lines.
+    for my $edit ( sort { $a->[0] <=> $b->[0] || $a->[1] <=> $b->[1] } @edits ) {
+        my ( $start, $removed, $replacement ) = @$edit;
+        if ( $previous && $start == $previous->[0] && $removed == $previous->[1] ) {
+            return unless $replacement eq $previous->[2];
+            next;
+        }
+        return if $start < $position;
+        $text .= join( '', @$before[ $position .. $start - 1 ] ) . $replacement;
+        $position = $start + $removed;
+        $previous = $edit;
+    }
+    $text .= join '', @$before[ $position .. $#$before ];
+    my $path = "$work/merged-blob";
+    write_file( $path, $text );
+    return capture( 'hash-object', '-w', '--no-filters', $path );
+}
+
+sub merge_adjacent_files {
     my ( $merged, $trees, @entries ) = @_;
     return unless @entries && @entries % 3 == 0;
     my @resolved;
@@ -397,12 +447,8 @@ sub complete_partial_files {
             my ( $exists, $oid ) = capture_result( 'rev-parse', '--verify', '--quiet', "$trees->[$i]:$path" );
             return unless $exists && $oid eq $oids[$i];
         }
-        my ( $before, $now, $after ) = map { scalar blob_lines($_) } @oids;
-        return unless $before && $now && $after && @$before == @$now && @$now == @$after;
-
-        # Adjacent replacements can conflict in Git even when HEAD contains only planned lines.
-        return if grep { $now->[$_] ne $before->[$_] && $now->[$_] ne $after->[$_] } 0 .. $#$now;
-        push @resolved, "$mode,$prepared,$path";
+        my $oid = merge_blob_edits(@oids) // return;
+        push @resolved, "$mode,$oid,$path";
     }
     local $ENV{GIT_INDEX_FILE} = "$work/partial-index";
     git( 'read-tree', $merged );
@@ -419,7 +465,11 @@ sub merge_trees {
         $target );
     my ( $merged, @entries ) = split /\0/, $output;
     return $merged if $clean;
-    return complete_partial_files( $merged, [ $base, $current, $target ], @entries );
+    my $resolved = merge_adjacent_files( $merged, [ $base, $current, $target ], @entries );
+    return $resolved if defined $resolved;
+    return $current  if tree_contains_changes( $base, $target,  $current );
+    return $target   if tree_contains_changes( $base, $current, $target );
+    return;
 }
 
 recover_pending();
@@ -456,7 +506,58 @@ sub contains_prepared_changes {
     my $patch = capture( 'diff', '--binary', '--full-index', '--no-ext-diff', $head, $tree );
     my $path  = "$work/final.patch";
     write_file( $path, "$patch\n" );
-    return applies( 0, '--reverse', $path ) || applies( 1, '--reverse', $path );
+    return 1 if applies( 0, '--reverse', $path ) || applies( 1, '--reverse', $path );
+
+    my $index = $ENV{GIT_INDEX_FILE} // $index_path;
+    local $ENV{GIT_INDEX_FILE} = "$work/verify-index";
+    if ( copy( $index, $ENV{GIT_INDEX_FILE} ) ) {
+        my ( $read, $staged ) = capture_result('write-tree');
+        return 1 if $read && tree_contains_changes( $head, $tree, $staged );
+    }
+    my $paths = capture( 'diff', '--no-renames', '--name-only', '-z', $head, $tree );
+    git( 'read-tree', $head );
+    local $SIG{PIPE} = 'IGNORE';
+    open my $add, '|-', 'git', '--no-pager', 'update-index', '--add', '--remove', '--replace', '-z', '--stdin'
+      or die "Cannot run Git: $!\n";
+    my $written = print {$add} $paths;
+    return close($add) && $written && tree_contains_changes( $head, $tree, capture('write-tree') );
+}
+
+sub tree_changes {
+    my @entries = split /\0/, capture( 'diff', '--raw', '--no-abbrev', '--no-renames', '-z', @_ );
+    my %changes;
+    while (@entries) {
+        my ( $entry, $path ) = splice @entries, 0, 2;
+        $changes{$path} = [ split / /, substr( $entry, 1 ) ];
+    }
+    return %changes;
+}
+
+sub tree_contains_changes {
+    my ( $base, $prepared, $actual ) = @_;
+    my %planned = tree_changes( $base,     $prepared );
+    my %later   = tree_changes( $prepared, $actual );
+    for my $path ( keys %planned ) {
+        next unless exists $later{$path};
+        my ( $old_mode, $mode,      $old,  $wanted ) = @{ $planned{$path} };
+        my ( undef,     $live_mode, undef, $live )   = @{ $later{$path} };
+        return 0
+          unless $mode eq $live_mode || ( $mode eq $old_mode && $mode =~ /^100/ && $live_mode =~ /^100/ );
+        next if $live eq $wanted || $old eq $wanted;
+        return 0 unless $mode =~ /^100/;
+        if ( $old_mode eq '000000' ) {
+            my $lines = blob_lines($live) // return 0;
+            return 0 if grep { $_->[1] } blob_edits( $wanted, $live, $lines );
+            next;
+        }
+        return 0 unless $old_mode =~ /^100/;
+
+        # Verify that removing and restoring the planned edits reproduces the live blob.
+        # User-configured Git merge drivers can discard one side and cannot prove containment.
+        my $without = merge_blob_edits( $wanted, $live, $old ) // return 0;
+        return 0 unless ( merge_blob_edits( $old, $without, $wanted ) // '' ) eq $live;
+    }
+    return 1;
 }
 
 sub prepare_remaining {
@@ -489,7 +590,7 @@ sub prepare_remaining {
           or die
           "The working tree and index do not contain the final prepared changes; nothing was staged.\n";
     }
-    return ( $expected, $tree );
+    return ( $head_tree, $expected, $tree );
 }
 
 sub publish_commit {
@@ -554,7 +655,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
     }
     my $head_content = read_file("$git_dir/HEAD");
     my $head         = capture( 'rev-parse', 'HEAD' );
-    my ( $expected, $final ) = prepare_remaining( $i, $head );
+    my ( $base, $expected, $final ) = prepare_remaining( $i, $head );
     read_file("$git_dir/HEAD") eq $head_content && capture( 'rev-parse', 'HEAD' ) eq $head
       or die "HEAD changed during preparation; rerun ./.commit.\n";
     if ( !defined $expected ) {
@@ -611,17 +712,14 @@ GROUP: for my $i ( 0 .. $#groups ) {
         {
             local $ENV{GIT_INDEX_FILE} = "$attempt/after.index";
             my $before = capture('write-tree');
-            my ( $clean, $merged ) =
-              capture_result( 'merge-tree', '--write-tree', "--merge-base=$head", $expected, $before );
-            if ( !$clean ) {
-                my ($compatible) =
-                  capture_result( 'merge-tree', '--write-tree', "--merge-base=$final", $head, $before );
-                $compatible
+            my $tree   = merge_trees( $base, $expected, $before );
+            if ( !defined $tree ) {
+                defined merge_trees( $final, $base, $before )
                   or die "Staged changes conflict with the prepared sequence; no commit was published.\n";
-                $merged = capture( 'merge-tree', '--write-tree', '-Xtheirs',
+                my $merged = capture( 'merge-tree', '--write-tree', '-Xtheirs',
                     "--merge-base=$head", $expected, $before );
+                ($tree) = split /\n/, $merged;
             }
-            my ($tree)  = split /\n/, $merged;
             my $changes = capture( 'diff', '--binary', '--full-index', '--no-ext-diff', $before, $tree );
             if ( length $changes ) {
                 write_file( "$work/staged.patch", "$changes\n" );
