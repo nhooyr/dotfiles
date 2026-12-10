@@ -12,23 +12,35 @@ my $api     = 'https://api.spotify.com/v1';
 sub setup {
     my ($self) = @_;
     my $dir = $self->{temporary} = tempdir( 'spotify-export-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    $self->{env} = { %ENV, PATH => "$dir:$ENV{PATH}", SPOTIFY_ACCESS_TOKEN => 'fixture-token' };
-    delete $self->{env}{SPOTIFY_CLIENT_ID};
+    $self->{env} = { %ENV, HOME => $dir, PATH => "$dir:$ENV{PATH}", SPOTIFY_ACCESS_TOKEN => 'fixture-token' };
+    delete @{ $self->{env} }{qw(SPOTIFY_CLIENT_ID XDG_STATE_HOME)};
     write_file( "$dir/curl", '#!' . perl_executable() . "\n" . <<'PERL' );
 use strict;
 use warnings;
 use JSON::PP;
 my $url = $ARGV[-1];
-$url =~ s{\Ahttps://api\.spotify\.com/v1}{} or die "unexpected URL";
-my ($route, $params) = split /\?/, $url, 2;
-$route .= "#$1" if ($params // '') =~ /(?:^|&)offset=(\d+)/;
 open my $file, '<', 'routes.json' or die $!;
 my $routes = decode_json(do { local $/; <$file> });
+my $input = do { local $/; <STDIN> };
+my $route;
+if ($url eq 'https://accounts.spotify.com/api/token') {
+    my %form = map { split /=/, $_, 2 } split /&/, $input;
+    die 'expected cached grant' unless $form{grant_type} eq 'refresh_token' && $form{client_id} eq 'fixture-app';
+    $route = "/token/$form{refresh_token}";
+} else {
+    die 'wrong bearer' unless $input eq 'Authorization: Bearer '.($routes->{bearer} // 'fixture-token')."\n";
+    $url =~ s{\Ahttps://api\.spotify\.com/v1}{} or die "unexpected URL";
+    my ($path, $params) = split /\?/, $url, 2;
+    $route = $path;
+    $route .= "#$1" if ($params // '') =~ /(?:^|&)offset=(\d+)/;
+}
 exists $routes->{$route} or die "unexpected Spotify request: $route\n";
+exit 7 if !defined $routes->{$route} && $route =~ m{^/token/};
 exit 22 unless defined $routes->{$route};
 print encode_json($routes->{$route});
 PERL
-    chmod 0755, "$dir/curl" or die $!;
+    write_file( "$dir/open", "#!/bin/sh\ntouch browser-opened\nexit 1\n" );
+    chmod 0755, "$dir/curl", "$dir/open" or die $!;
 }
 
 sub run {
@@ -286,6 +298,66 @@ sub help_without_auth {
     }
 }
 
+sub reuses_and_rotates_saved_sign_in {
+    my ($self) = @_;
+    delete $self->{env}{SPOTIFY_ACCESS_TOKEN};
+    my $cache = "$self->{temporary}/.local/state/spotify-export";
+    make_path($cache);
+    my $file = "$cache/credentials.json";
+    write_file( $file, encode_json( { client_id => 'fixture-app', refresh_token => 'original' } ) );
+    my $routes = {
+        '/me'             => { id => 'me' },
+        '/me/playlists'   => page(undef),
+        '/me/tracks'      => { %{ page(undef) }, total => 0 },
+        bearer            => 'access-one',
+        '/token/original' => { access_token => 'access-one', expires_in => 3600, refresh_token => 'rotated' }
+    };
+    my $result = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    my $expected = { client_id => 'fixture-app', refresh_token => 'rotated' };
+    is_deeply( decode_json( read_file($file) ),
+        $expected, 'rotation writes only the client ID and refresh token' );
+    is( ( stat($file) )[2] & 0777, 0600, 'saved sign-in is private' );
+
+    delete $routes->{'/token/original'};
+    $routes->{'/token/rotated'} = { access_token => 'access-two', expires_in => 3600 };
+    $routes->{bearer}           = 'access-two';
+    $result                     = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    is_deeply( decode_json( read_file($file) ),
+        $expected, 'refresh without rotation retains the saved grant' );
+
+    $routes->{'/token/rotated'} = undef;
+    isnt( export_with_routes( $self, $routes )->{returncode}, 0, 'transient refresh failure is reported' );
+    is_deeply( decode_json( read_file($file) ), $expected, 'transient failure preserves the saved sign-in' );
+    ok( !-e "$self->{temporary}/browser-opened", 'a transient failure does not start a browser sign-in' );
+
+    $self->{env}{XDG_STATE_HOME} = "$self->{temporary}/custom-state";
+    my $custom = "$self->{env}{XDG_STATE_HOME}/spotify-export";
+    make_path($custom);
+    write_file( "$custom/credentials.json", encode_json( { %$expected, refresh_token => 'custom' } ) );
+    $routes->{'/token/custom'} = { access_token => 'access-two', expires_in => 3600 };
+    $result = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0, 'refresh uses the credentials in XDG_STATE_HOME' )
+      or diag( $result->{stderr} );
+}
+
+sub external_token_bypasses_saved_sign_in {
+    my ($self) = @_;
+    my $cache = "$self->{temporary}/.local/state/spotify-export";
+    make_path($cache);
+    my $file = "$cache/credentials.json";
+    write_file( $file, 'unreadable as JSON' );
+    my $routes = {
+        '/me'           => { id => 'me' },
+        '/me/playlists' => page(undef),
+        '/me/tracks'    => { %{ page(undef) }, total => 0 }
+    };
+    my $result = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0,                    $result->{stderr} );
+    is( read_file($file),      'unreadable as JSON', 'explicit token bypasses persistent credentials' );
+}
+
 sub refuses_another_spotify_account {
     my ($self) = @_;
     my $routes = {
@@ -313,7 +385,9 @@ run_cases(
         rejects_a_playlist_changed_during_download => \&rejects_a_playlist_changed_during_download,
         resumes_liked_songs_after_page_failure     => \&resumes_liked_songs_after_page_failure,
         refuses_another_spotify_account            => \&refuses_another_spotify_account,
-        help_without_auth                          => \&help_without_auth
+        help_without_auth                          => \&help_without_auth,
+        reuses_and_rotates_saved_sign_in           => \&reuses_and_rotates_saved_sign_in,
+        external_token_bypasses_saved_sign_in      => \&external_token_bypasses_saved_sign_in
     },
     \&setup
 );

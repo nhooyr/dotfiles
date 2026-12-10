@@ -29,11 +29,13 @@ removed from your library keep their CSV.
 
 Set SPOTIFY_CLIENT_ID to your Spotify developer app's client ID. Enable the
 Web API and register http://127.0.0.1:8765/spotify_callback as a redirect URI.
-The Spotify Mini Player app already uses this redirect. The exporter opens your
-browser for read-only access and keeps its tokens in memory for this run.
+The Spotify Mini Player app already uses this redirect. Sign in once in your
+browser for read-only access. Later exports reuse your client ID and refresh
+token from ~/.local/state/spotify-export/credentials.json (under XDG_STATE_HOME
+if set). Only your user can read the file.
 
 Alternatively, set SPOTIFY_ACCESS_TOKEN to a user token with user-library-read,
-playlist-read-private and playlist-read-collaborative access.
+playlist-read-private and playlist-read-collaborative access to bypass saved sign-in.
 
 Each item keeps its playlist position, including duplicates. Unavailable items
 have blank metadata. An empty playlist has one row with a blank position.
@@ -46,17 +48,27 @@ Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
 GetOptions( 'h|help' => \$help ) or exit 2;
 if ($help) { print $usage; exit 0; }
 die $usage if @ARGV > 1;
+umask 0077;
+
+my $token_url = 'https://accounts.spotify.com/api/token';
 
 sub curl_json {
     my ( $input, @args ) = @_;
-    my $pid = open2( my $out, my $in, 'curl', '--disable', '--silent', '--show-error', '--fail', @args );
+    my $failure = $args[-1] eq $token_url ? '--fail-with-body' : '--fail';
+    my $pid     = open2( my $out, my $in, 'curl', '--disable', '--silent', '--show-error', $failure, @args );
     print {$in} $input or die "spotify-export: curl input: $!\n";
     close $in          or die "spotify-export: curl input: $!\n";
     local $/;
     my $response = <$out>;
     close $out;
     waitpid( $pid, 0 );
-    die "spotify-export: request failed for $args[-1]\n" if $?;
+
+    if ($?) {
+        if ( $? == ( 22 << 8 ) && $args[-1] eq $token_url ) {
+            return if ( eval { decode_json($response)->{error} } // '' ) eq 'invalid_grant';
+        }
+        die "spotify-export: request failed for $args[-1]\n";
+    }
     return decode_json($response);
 }
 
@@ -132,43 +144,62 @@ sub browser_token {
         redirect_uri  => $redirect,
         code_verifier => $verifier,
     );
-    return curl_json( $form, '--data', '@-', 'https://accounts.spotify.com/api/token' );
+    return curl_json( $form, '--data', '@-', $token_url );
 }
 
 my $api          = 'https://api.spotify.com/v1';
 my $client_id    = $ENV{SPOTIFY_CLIENT_ID};
 my $access_token = $ENV{SPOTIFY_ACCESS_TOKEN};
-my ( $refresh_token, $expires_at );
+my ( $expires_at, $owner );
 
-sub use_token {
-    my ($auth) = @_;
-    $access_token  = $auth->{access_token} or die "spotify-export: Spotify did not return an access token\n";
-    $refresh_token = $auth->{refresh_token} // $refresh_token;
-    $expires_at    = time + $auth->{expires_in} - 60;
+sub authorize {
+    my $state = $ENV{XDG_STATE_HOME} // '';
+    $state = "$ENV{HOME}/.local/state" unless $state =~ m{^/};
+    my $dir = "$state/spotify-export";
+    make_path($dir);
+
+    # Spotify can rotate the refresh token when two exports need a new access token.
+    open my $lock, '>>', "$dir/credentials.lock" or die "spotify-export: $dir/credentials.lock: $!\n";
+    flock( $lock, LOCK_EX ) or die "spotify-export: lock credentials: $!\n";
+    my $file  = "$dir/credentials.json";
+    my $saved = -e $file ? load_json($file) : {};
+    $client_id ||= $saved->{client_id};
+    die "spotify-export: set SPOTIFY_CLIENT_ID for the first sign-in (see --help)\n" unless $client_id;
+    my $refresh = ( $saved->{client_id} // '' ) eq $client_id ? $saved->{refresh_token} : undef;
+    my $auth;
+
+    if ($refresh) {
+        my $form =
+          oauth_form( client_id => $client_id, grant_type => 'refresh_token', refresh_token => $refresh );
+        $auth = curl_json( $form, '--data', '@-', $token_url );
+    }
+    unless ($auth) {
+        die "spotify-export: sign-in expired or changed during export; rerun to resume\n"
+          if defined $expires_at;
+        $auth = browser_token($client_id) or die "spotify-export: sign-in expired; rerun to sign in again\n";
+        $refresh = undef;
+    }
+    $access_token = $auth->{access_token} or die "spotify-export: Spotify did not return an access token\n";
+    $expires_at   = time + $auth->{expires_in} - 60;
+    my $next = $auth->{refresh_token} // $refresh
+      // die "spotify-export: Spotify did not return a refresh token\n";
+    if ( ( $saved->{client_id} // '' ) ne $client_id || ( $saved->{refresh_token} // '' ) ne $next ) {
+        save_json( $file, { client_id => $client_id, refresh_token => $next } );
+    }
 }
 
-unless ($access_token) {
-    die "spotify-export: set SPOTIFY_CLIENT_ID for browser sign-in (see --help)\n" unless $client_id;
-    use_token( browser_token($client_id) );
-}
+authorize() unless $access_token;
 
 sub api_get {
     my ($url) = @_;
     die "spotify-export: unexpected Spotify page URL\n" unless index( $url, "$api/" ) == 0;
-    if ( $refresh_token && time >= $expires_at ) {
-        use_token(
-            curl_json(
-                oauth_form(
-                    client_id     => $client_id,
-                    grant_type    => 'refresh_token',
-                    refresh_token => $refresh_token
-                ),
-                '--data', '@-',
-                'https://accounts.spotify.com/api/token'
-            )
-        );
+    my $renew = defined $expires_at && time >= $expires_at;
+    authorize() if $renew;
+    my @request = ( "Authorization: Bearer $access_token\n", '--retry', '3', '--header', '@-' );
+    if ( $renew && defined $owner && ( curl_json( @request, "$api/me" )->{id} // '' ) ne $owner ) {
+        die "spotify-export: Spotify account changed during export; rerun to resume\n";
     }
-    return curl_json( "Authorization: Bearer $access_token\n", '--retry', '3', '--header', '@-', $url );
+    return curl_json( @request, $url );
 }
 
 sub load_json {
@@ -232,12 +263,11 @@ sub playlist_revision {
 
 my $dir   = $ARGV[0] // 'spotify-library';
 my $cache = "$dir/.spotify-export";
-umask 0077;
 make_path($cache);
 open my $lock, '>>', "$cache/lock" or die "spotify-export: $cache/lock: $!\n";
 flock( $lock, LOCK_EX | LOCK_NB ) or die "spotify-export: another export is using $dir\n";
 
-my $owner    = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
+$owner = api_get("$api/me")->{id} // die "spotify-export: missing Spotify user ID\n";
 my $manifest = "$cache/library.json";
 my $library;
 if ( -e $manifest ) {
