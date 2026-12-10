@@ -44,7 +44,7 @@ $SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./.commit to resume.\n" }
 sysopen my $lock, '/tmp/commitgen-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
   or die "Cannot open the commit helper lock: $!\n";
 if ( !flock( $lock, LOCK_EX | LOCK_NB ) ) {
-    die "Another commit review is already running for $script.\n" if $!{EWOULDBLOCK};
+    die "Another commit review is already running for " . display_path($script) . ".\n" if $!{EWOULDBLOCK};
     die "Cannot lock the commit helper: $!\n";
 }
 chdir dirname($script)                          or die "Cannot enter the checkout: $!\n";
@@ -86,18 +86,39 @@ sub run {
 }
 sub git { run( 'git', '--no-pager', @_ ) }
 
+sub display_path {
+    my ($path) = @_;
+    local $!;
+    my ( $display, $longest ) = ( $path, 0 );
+    for my $name ( split( /:/, $ENV{DIRALIS} // '' ), 'HOME' ) {
+        my $value = $ENV{$name} // '';
+        next unless $value =~ m{^/} && -d $value;
+        $value =~ s{/+$}{};
+        $value ||= '/';
+        for my $directory ( $value, abs_path($value) // () ) {
+            next unless length($directory) > $longest;
+            my $prefix = $directory eq '/' ? '/' : "$directory/";
+            next unless $path eq $directory || index( $path, $prefix ) == 0;
+            my $suffix = $path eq $directory ? '' : '/' . substr( $path, length($prefix) );
+            $display = ( $name eq 'HOME' ? '~' : "\$$name" ) . $suffix;
+            $longest = length($directory);
+        }
+    }
+    return $display;
+}
+
 sub read_file {
-    open my $file, '<:raw', $_[0] or die "Cannot read $_[0]: $!\n";
+    open my $file, '<:raw', $_[0] or die 'Cannot read ' . display_path( $_[0] ) . ": $!\n";
     local $/;
     my $text = <$file> // '';
-    close $file or die "Cannot finish reading $_[0]: $!\n";
+    close $file or die 'Cannot finish reading ' . display_path( $_[0] ) . ": $!\n";
     return $text;
 }
 
 sub write_file {
-    open my $file, '>:raw', $_[0] or die "Cannot write $_[0]: $!\n";
-    print {$file} $_[1] or die "Cannot write $_[0]: $!\n";
-    close $file         or die "Cannot finish writing $_[0]: $!\n";
+    open my $file, '>:raw', $_[0] or die 'Cannot write ' . display_path( $_[0] ) . ": $!\n";
+    print {$file} $_[1] or die 'Cannot write ' . display_path( $_[0] ) . ": $!\n";
+    close $file         or die 'Cannot finish writing ' . display_path( $_[0] ) . ": $!\n";
 }
 
 sub applies {
@@ -146,7 +167,8 @@ sub finish {
                 print "Commit sequence complete; keeping the modified or replaced helper.\n";
             }
             else {
-                print "Commit sequence complete; preserving the replaced helper at $held.\n";
+                print 'Commit sequence complete; preserving the replaced helper at '
+                  . display_path($held) . ".\n";
             }
         }
         else {
@@ -159,7 +181,7 @@ sub finish {
         my $error = $@;
         restore_helper( $held, $script ) if -e $held || -l $held;
         rmdir $directory;
-        die $error . "The helper is retained at " . ( -e $held ? $held : $script ) . ".\n";
+        die $error . 'The helper is retained at ' . display_path( -e $held ? $held : $script ) . ".\n";
     }
     rmdir $directory;
 }
@@ -240,14 +262,16 @@ sub preserve_attempt {
     if ( $candidate ne $state->{base} ) {
         capture( 'show', '-s', '--format=%P', $candidate ) eq $state->{base}
           && capture( 'rev-parse', "$candidate^{tree}" ) eq $state->{tree}
-          or die "The reviewed commit changed unexpectedly; recovery files remain at $state->{attempt}.\n";
+          or die 'The reviewed commit changed unexpectedly; recovery files remain at '
+          . display_path( $state->{attempt} ) . ".\n";
         $state->{candidate} = $candidate;
         my ( $exists, $saved ) = capture_result( 'rev-parse', '--verify', '--quiet', $state->{recovery_ref} );
         if ( !$exists ) {
             git( 'update-ref', $state->{recovery_ref}, $candidate, '0' x length($candidate) );
         }
         else {
-            $saved eq $candidate or die "The recovery ref changed; preserving $state->{attempt}.\n";
+            $saved eq $candidate
+              or die 'The recovery ref changed; preserving ' . display_path( $state->{attempt} ) . ".\n";
         }
         write_file( message_path($group), capture( 'show', '-s', '--format=%B', $candidate ) . "\n" );
     }
@@ -265,7 +289,8 @@ sub publish_index {
     my $owns_lock = @lock && join( ':', @lock[ 0, 1 ] ) eq $state->{lock_identity};
     if ( $current eq $state->{index_before} && $owns_lock ) {
         sha256_hex( read_file("$index_path.lock") ) eq $state->{index_after}
-          or die "The pending index changed; recovery files remain at $state->{attempt}.\n";
+          or die 'The pending index changed; recovery files remain at '
+          . display_path( $state->{attempt} ) . ".\n";
         rename "$index_path.lock", $index_path or die "Cannot publish the Git index: $!\n";
     }
     elsif ( $current eq $state->{index_after} ) {
@@ -273,7 +298,8 @@ sub publish_index {
     }
     else {
         unlink "$index_path.lock" if $owns_lock;
-        die "The index changed before publication; preserving it and recovery files at $state->{attempt}.\n";
+        die 'The index changed before publication; preserving it and recovery files at '
+          . display_path( $state->{attempt} ) . ".\n";
     }
     undef $index_lock;
     unlink "$state->{attempt}/index.lock";
@@ -613,7 +639,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
             rename $pending, "$attempt/state.json"
               or die "Cannot retain the interrupted attempt: $!\n";
         }
-        die $error . "Recovery files: $attempt\n";
+        die $error . 'Recovery files: ' . display_path($attempt) . "\n";
     }
 }
 finish();

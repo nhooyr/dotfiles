@@ -14,6 +14,7 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
   checkout by resolving `~/.codex/AGENTS.md`, then run the generator by its absolute path from the
   repository being committed. Supply a JSON plan with ordered groups and suggested messages;
   use `--help` for the plan format.
+- Shorten paths in commit-script error messages using directory aliases (diralis) and `~` for home.
 - Choose commit-title prefixes using the dotfiles checkout's `nvim/lua/gitcommit.lua`, and capitalize
   the first word after the prefix.
 - For the Neovim repository, read and follow its current commit-message conventions instead of the generic
