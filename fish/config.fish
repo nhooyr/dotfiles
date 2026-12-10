@@ -313,13 +313,13 @@ abbrali grmrf git rm -rf
 abbrali grmc git rm --cached
 abbrali grmcr git rm --cached -r
 abbrali grmcrf git rm --cached -rf
-abbrali gl git_log
-abbrali gla git_log --format=fuller
-abbrali glp git_log -p
-abbrali glo git_log --oneline
-abbrali glot git_log --format=%s
-abbrali glol git_log --oneline \| wc -l
-abbrali glss git_log --show-signature
+abbrali gl git log
+abbrali gla git log --format=fuller
+abbrali glp git log -p
+abbrali glo git log --oneline
+abbrali glot git log --format=%s
+abbrali glol git log --oneline \| wc -l
+abbrali glss git log --show-signature
 abbrali gls git ls-files
 abbrali gcl git clone
 function gcld
