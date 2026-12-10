@@ -3531,6 +3531,80 @@ fn submodule_changes_do_not_set_picker_priorities() {
 }
 
 #[test]
+fn preferred_repo_roots_match_their_unranked_spelling() {
+    let fixture = Fixture::new();
+    let cwd = fixture.root.join("empty");
+    fs::create_dir(&cwd).unwrap();
+    let other = fixture.global_dir.join("other");
+    fixture.git(&["init", "-q", other.to_str().unwrap()]);
+    for (flags, suffix) in [(&[][..], ""), (&["--classify"][..], "/")] {
+        let command = || {
+            fixture.command_with_flags(
+                flags,
+                &cwd,
+                &fixture.global_dir,
+                "-d",
+                &[("$other", &other)],
+            )
+        };
+        let mut ordinary = fixture.run(&mut command());
+        let mut preferred = from_input(command().env("FZFP_PREFER", "1"), &[&other, &fixture.repo]);
+        assert_eq!(
+            &preferred[..2],
+            [
+                format!("$other{suffix}"),
+                format!("$global/project{suffix}")
+            ]
+            .map(OsString::from)
+        );
+        preferred.sort();
+        ordinary.sort();
+        assert_eq!(preferred, ordinary);
+    }
+}
+
+#[test]
+fn untracked_nested_repository_uses_one_directory_marker() {
+    let fixture = Fixture::new();
+    fixture.git(&["init", "-q", "subrepo"]);
+    let paths = fixture.run(&mut fixture.command_with_flags(
+        &["--classify"],
+        &fixture.local,
+        &fixture.global_dir,
+        "-d",
+        &[],
+    ));
+    assert!(paths.contains(&"$global/project/subrepo/".into()));
+    assert!(!paths.contains(&"$global/project/subrepo//".into()));
+}
+
+#[test]
+fn recent_directory_spellings_keep_one_file_type_marker() {
+    let fixture = Fixture::new();
+    let link = fixture.root.join("link");
+    symlink(&fixture.repo, &link).unwrap();
+    let paths = from_input(
+        fixture
+            .command_with_flags(
+                &["--read0", "--classify"],
+                &fixture.local,
+                Path::new(""),
+                "-d",
+                &[("$repo", &fixture.repo), ("$outside", &fixture.root)],
+            )
+            .env("FZFP_RECENTS", "1"),
+        &[
+            Path::new(""),
+            &fixture.repo.join(""),
+            &fixture.repo,
+            &link.join(""),
+            &link,
+        ],
+    );
+    assert_eq!(paths, ["$repo/", "$outside/link@"].map(OsString::from));
+}
+
+#[test]
 fn recents_outside_a_worktree_do_not_need_git() {
     let fixture = Fixture::new();
     let paths = from_input(
