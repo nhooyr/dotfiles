@@ -640,8 +640,12 @@ sub same_file_staged_and_unstaged_changes_survive {
 }
 
 sub changed_prepared_content_stops_without_staging {
-    my ($self) = @_;
+    my ( $self, $custom_merge ) = @_;
     prepare_two($self);
+    if ($custom_merge) {
+        write_file( "$self->{repo}/.git/info/attributes", "one.txt merge=keep-current\n" );
+        git( $self, 'config', 'merge.keep-current.driver', 'true' );
+    }
     write_file( "$self->{repo}/one.txt", "one changed after generation\n" );
     my $before = git( $self, 'write-tree' );
     my $result = run_commit($self);
@@ -654,6 +658,63 @@ sub changed_prepared_content_stops_without_staging {
         "one changed after generation\n",
         'new worktree content is preserved'
     );
+}
+
+sub adjacent_edits_after_generation_survive {
+    my ( $self, $location ) = @_;
+    my $path     = "$self->{repo}/one.txt";
+    my @original = map { "line $_\n" } 1 .. 12;
+    write_file( $path, join '', @original );
+    git( $self, 'add', 'one.txt' );
+    git( $self, 'commit', '--quiet', '-m', 'Long fixture' );
+    my @prepared = @original;
+    $prepared[4] = "prepared line\n";
+    write_file( $path, join '', @prepared );
+    my $result = generate( $self, [ groups()->[0] ] );
+    is( $result->{returncode}, 0, $result->{stderr} );
+
+    my @later = @original;
+    $later[3] = "later line\n";
+    $later[4] = $prepared[4] if $location eq 'index-only';
+    if ( $location ne 'worktree' ) {
+        write_file( $path, join '', @later );
+        git( $self, 'add', 'one.txt' );
+        git( $self, 'commit', '--quiet', '-m', 'Later edit' ) if $location eq 'HEAD';
+    }
+    $later[4] = $prepared[4];
+    splice @later, 5, 1 if $location eq 'worktree';
+    my @working = @later;
+    $working[4] = $original[4] if $location eq 'index-only';
+    write_file( $path, join '', @working );
+    $result = run_commit($self);
+    is( $result->{returncode},                    0,                     $result->{stderr} );
+    is( git( $self, 'log', '-1', '--format=%s' ), 'one.txt: Update one', 'the prepared step commits' );
+    is(
+        git( $self, 'show', 'HEAD:one.txt' ),
+        trim( join '', $location eq 'HEAD' ? @later : @prepared ),
+        'commit adds only prepared content'
+    );
+    is(
+        git( $self, 'show', ':one.txt' ),
+        trim( join '', $location eq 'worktree' ? @prepared : @later ),
+        'later staging is preserved'
+    );
+    is( read_file($path), join( '', @working ), 'later worktree edits are preserved' );
+}
+
+sub later_staged_lines_in_new_file_survive {
+    my ($self) = @_;
+    my $path = "$self->{repo}/new.txt";
+    write_file( $path, "prepared file\n" );
+    my $result = generate( $self, [ { files => ['new.txt'], message => 'new.txt: Add file' } ] );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    write_file( $path, "prepared file\nlater line\n" );
+    git( $self, 'add', 'new.txt' );
+    $result = run_commit($self);
+    is( $result->{returncode},                0,               $result->{stderr} );
+    is( git( $self, 'show', 'HEAD:new.txt' ), 'prepared file', 'commit adds only prepared content' );
+    is( git( $self, 'show', ':new.txt' ), "prepared file\nlater line",   'later line remains staged' );
+    is( read_file($path),                 "prepared file\nlater line\n", 'the working file stays intact' );
 }
 
 sub replaced_running_helper_is_preserved {
@@ -1425,8 +1486,19 @@ run_cases(
         conflicting_later_group_stops_before_review    => \&conflicting_later_group_stops_before_review,
         same_file_staged_and_unstaged_changes_survive  => \&same_file_staged_and_unstaged_changes_survive,
         changed_prepared_content_stops_without_staging => \&changed_prepared_content_stops_without_staging,
-        replaced_running_helper_is_preserved           => \&replaced_running_helper_is_preserved,
-        mode_only_change_commits_once                  => \&mode_only_change_commits_once,
+        custom_merge_driver_cannot_hide_missing_prepared_content =>
+          sub { changed_prepared_content_stops_without_staging( $_[0], 1 ) },
+        adjacent_worktree_edits_after_generation_survive =>
+          sub { adjacent_edits_after_generation_survive( $_[0], 'worktree' ) },
+        adjacent_staged_edits_after_generation_survive =>
+          sub { adjacent_edits_after_generation_survive( $_[0], 'index' ) },
+        prepared_content_only_in_index_with_adjacent_edits =>
+          sub { adjacent_edits_after_generation_survive( $_[0], 'index-only' ) },
+        later_staged_lines_in_new_file_survive            => \&later_staged_lines_in_new_file_survive,
+        adjacent_committed_edits_after_generation_survive =>
+          sub { adjacent_edits_after_generation_survive( $_[0], 'HEAD' ) },
+        replaced_running_helper_is_preserved               => \&replaced_running_helper_is_preserved,
+        mode_only_change_commits_once                      => \&mode_only_change_commits_once,
         interrupted_overlapping_groups_resume_from_journal =>
           \&interrupted_overlapping_groups_resume_from_journal,
     },
