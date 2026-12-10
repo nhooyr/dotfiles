@@ -86,14 +86,6 @@ sub run {
 }
 sub git { run( 'git', '--no-pager', @_ ) }
 
-sub update_index {
-    my ( $input, @options ) = @_;
-    local $SIG{PIPE} = 'IGNORE';
-    open my $pipe, '|-', 'git', '--no-pager', 'update-index', '-z', @options or die "Cannot run Git: $!\n";
-    my $written = print {$pipe} $input;
-    return close($pipe) && $written;
-}
-
 sub display_path {
     my ($path) = @_;
     local ( $!, $? );
@@ -437,8 +429,11 @@ sub merge_adjacent_files {
     }
     local $ENV{GIT_INDEX_FILE} = "$work/partial-index";
     git( 'read-tree', $merged );
-    update_index( join( '', @resolved ), '--index-info' )
-      or die "Cannot update the merged index.\n";
+    local $SIG{PIPE} = 'IGNORE';
+    open my $pipe, '|-', 'git', '--no-pager', 'update-index', '-z', '--index-info'
+      or die "Cannot run Git: $!\n";
+    my $written = print {$pipe} @resolved;
+    close($pipe) && $written or die "Cannot update the merged index.\n";
     return capture('write-tree');
 }
 
@@ -487,19 +482,6 @@ for my $i ( reverse 0 .. $#groups ) {
     last;
 }
 
-sub contains_prepared_changes {
-    my ( $head, $prepared ) = @_;
-    my $planned       = tree_changes( $head, $prepared );
-    my @compare_index = ( '--cached', '--ita-invisible-in-index', $prepared );
-    return 1 if changes_contained( $planned, tree_changes(@compare_index) );
-
-    local $ENV{GIT_INDEX_FILE} = "$work/verify-index";
-    git( 'read-tree', $head );
-    my $paths = join '', map { "$_\0" } sort keys %$planned;
-    return update_index( $paths, qw(--add --remove --replace --stdin) )
-      && changes_contained( $planned, tree_changes(@compare_index) );
-}
-
 sub tree_changes {
     my @entries = split /\0/, capture( 'diff', '--raw', '--no-abbrev', '--no-renames', '-z', @_ );
     my %changes;
@@ -512,15 +494,14 @@ sub tree_changes {
 
 sub changes_contained {
     my ( $planned, $later ) = @_;
-    return 0 if grep { $_->[4] eq 'U' } values %$later;
     for my $path ( keys %$planned ) {
         next unless exists $later->{$path};
         my ( $old_mode, $mode,      $old,  $wanted ) = @{ $planned->{$path} };
         my ( undef,     $live_mode, undef, $live )   = @{ $later->{$path} };
         return 0
           unless $mode eq $live_mode || ( $mode eq $old_mode && $mode =~ /^100/ && $live_mode =~ /^100/ );
-        next if $live eq $wanted || $old eq $wanted;
-        return 0 if $live eq $old || $mode !~ /^100/;
+        next     if $live eq $wanted || $old eq $wanted;
+        return 0 if $live eq $old    || $mode !~ /^100/;
         if ( $old_mode eq '000000' ) {
             my $lines = blob_lines($live) // return 0;
             return 0 if grep { $_->[1] } blob_edits( $wanted, $live, $lines );
@@ -555,16 +536,6 @@ sub prepare_remaining {
         }
         $expected = $merged if $i == $start && $merged ne $tree;
         $tree     = $merged;
-    }
-    if ( $tree ne $head_tree && !contains_prepared_changes( $head_tree, $tree ) ) {
-
-        # Skipped edits can still be present in the context of a remaining patch.
-        my $with_skipped = @skipped ? merge_trees( $plan_base, $head_tree, $plan_trees[-1][1] ) : undef;
-        defined($with_skipped)
-          && ( merge_trees( $head_tree, $with_skipped, $tree ) // '' ) eq $with_skipped
-          && contains_prepared_changes( $head_tree, $with_skipped )
-          or die
-          "The working tree and index do not contain the final prepared changes; nothing was staged.\n";
     }
     return ( $head_tree, $expected, $tree );
 }
