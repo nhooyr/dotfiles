@@ -73,7 +73,6 @@ abbr -a dali 'dirali "$PWD"'
 abbr -a pwd 'pwd | hpath'
 abbrali pwdc 'pwd | hpath | pbc'
 abbrali rpc realpathc
-abbrali rpc. realpathc .
 abbrali realpc realpathc
 abbrali realpc. realpathc .
 fish_hybrid_key_bindings
