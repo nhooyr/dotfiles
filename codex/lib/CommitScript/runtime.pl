@@ -88,23 +88,34 @@ sub git { run( 'git', '--no-pager', @_ ) }
 
 sub display_path {
     my ($path) = @_;
-    local $!;
-    my ( $display, $longest ) = ( $path, 0 );
-    for my $name ( split( /:/, $ENV{DIRALIS} // '' ), 'HOME' ) {
-        my $value = $ENV{$name} // '';
-        next unless $value =~ m{^/} && -d $value;
-        $value =~ s{/+$}{};
-        $value ||= '/';
-        for my $directory ( $value, abs_path($value) // () ) {
-            next unless length($directory) > $longest;
-            my $prefix = $directory eq '/' ? '/' : "$directory/";
-            next unless $path eq $directory || index( $path, $prefix ) == 0;
-            my $suffix = $path eq $directory ? '' : '/' . substr( $path, length($prefix) );
-            $display = ( $name eq 'HOME' ? '~' : "\$$name" ) . $suffix;
-            $longest = length($directory);
+    local ( $!, $? );
+    if ( length( $ENV{DIRALIS} // '' ) ) {
+        my $fish = <<'DIRALI';
+__COMMIT_DIRALI__
+set -g diralis $(string split -n : -- "$DIRALIS")
+contains -- HOME $diralis; or set -a diralis HOME
+dirali "$argv[1]"
+DIRALI
+        if (
+            open my $pipe,
+            '-|', '/bin/sh', '-c', 'exec fish --no-config -c "$1" -- "$2" 2>/dev/null',
+            'dirali', $fish, $path
+          )
+        {
+            local $/ = "\0";
+            my $display = <$pipe>;
+            return $display if close($pipe) && defined($display) && chomp($display);
         }
     }
-    return $display;
+    my $home = $ENV{HOME} // '';
+    if ( $home =~ m{^/} && -d $home ) {
+        for my $directory ( $home, abs_path($home) // () ) {
+            $directory =~ s{/+$}{};
+            return '~'   if $path eq ( $directory || '/' );
+            return "~$1" if $path =~ m{^\Q$directory\E(/.*)$};
+        }
+    }
+    return $path;
 }
 
 sub read_file {
