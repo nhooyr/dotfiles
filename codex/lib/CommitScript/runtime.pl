@@ -86,6 +86,14 @@ sub run {
 }
 sub git { run( 'git', '--no-pager', @_ ) }
 
+sub update_index {
+    my ( $input, @options ) = @_;
+    local $SIG{PIPE} = 'IGNORE';
+    open my $pipe, '|-', 'git', '--no-pager', 'update-index', '-z', @options or die "Cannot run Git: $!\n";
+    my $written = print {$pipe} $input;
+    return close($pipe) && $written;
+}
+
 sub display_path {
     my ($path) = @_;
     local ( $!, $? );
@@ -130,27 +138,6 @@ sub write_file {
     open my $file, '>:raw', $_[0] or die 'Cannot write ' . display_path( $_[0] ) . ": $!\n";
     print {$file} $_[1] or die 'Cannot write ' . display_path( $_[0] ) . ": $!\n";
     close $file         or die 'Cannot finish writing ' . display_path( $_[0] ) . ": $!\n";
-}
-
-sub applies {
-    my ( $cached, @args ) = @_;
-    open my $saved, '>&', \*STDERR    or die "Cannot save stderr: $!\n";
-    open STDERR,    '>',  '/dev/null' or die "Cannot redirect stderr: $!\n";
-    my $status = system 'git', '--no-pager', 'apply', '--check',
-      '--whitespace=nowarn', ( $cached ? '--cached' : () ), @args;
-    open STDERR, '>&', $saved or die "Cannot restore stderr: $!\n";
-    return 0 if $status != 0;
-    my $patch = read_file( $args[-1] );
-    return 1 unless $cached && $patch =~ /^old mode /m && $patch !~ /^(?:@@|GIT binary patch)/m;
-
-    # Git accepts mode-only patches in either direction; require an actual change.
-    my $source = $ENV{GIT_INDEX_FILE} // capture( 'rev-parse', '--git-path', 'index' );
-    my $trial  = "$work/mode-index";
-    copy( $source, $trial ) or die "Cannot check file modes: $!\n";
-    local $ENV{GIT_INDEX_FILE} = $trial;
-    my $before = capture('write-tree');
-    git( 'apply', '--cached', '--quiet', @args );
-    return capture('write-tree') ne $before;
 }
 
 sub finish {
@@ -442,17 +429,16 @@ sub merge_adjacent_files {
         my ($partial)  = $current =~ /\A\Q$mode\E ([a-f0-9]+) 2\t\Q$path\E\z/;
         my ($prepared) = $target  =~ /\A\Q$mode\E ([a-f0-9]+) 3\t\Q$path\E\z/;
         return unless defined($partial) && defined($prepared);
-        my @oids = ( $old, $partial, $prepared );
-        for my $i ( 0 .. 2 ) {
-            my ( $exists, $oid ) = capture_result( 'rev-parse', '--verify', '--quiet', "$trees->[$i]:$path" );
-            return unless $exists && $oid eq $oids[$i];
-        }
+        my @oids     = ( $old, $partial, $prepared );
+        my $original = capture( 'rev-parse', '--revs-only', '--no-flags', map { "$_:$path" } @$trees );
+        return unless $original eq join( "\n", @oids );
         my $oid = merge_blob_edits(@oids) // return;
-        push @resolved, "$mode,$oid,$path";
+        push @resolved, "$mode $oid\t$path\0";
     }
     local $ENV{GIT_INDEX_FILE} = "$work/partial-index";
     git( 'read-tree', $merged );
-    git( 'update-index', '--cacheinfo', $_ ) for @resolved;
+    update_index( join( '', @resolved ), '--index-info' )
+      or die "Cannot update the merged index.\n";
     return capture('write-tree');
 }
 
@@ -467,8 +453,8 @@ sub merge_trees {
     return $merged if $clean;
     my $resolved = merge_adjacent_files( $merged, [ $base, $current, $target ], @entries );
     return $resolved if defined $resolved;
-    return $current  if tree_contains_changes( $base, $target,  $current );
-    return $target   if tree_contains_changes( $base, $current, $target );
+    return $current if changes_contained( tree_changes( $base, $target ), tree_changes( $target, $current ) );
+    return $target if changes_contained( tree_changes( $base, $current ), tree_changes( $current, $target ) );
     return;
 }
 
@@ -502,25 +488,16 @@ for my $i ( reverse 0 .. $#groups ) {
 }
 
 sub contains_prepared_changes {
-    my ( $head, $tree ) = @_;
-    my $patch = capture( 'diff', '--binary', '--full-index', '--no-ext-diff', $head, $tree );
-    my $path  = "$work/final.patch";
-    write_file( $path, "$patch\n" );
-    return 1 if applies( 0, '--reverse', $path ) || applies( 1, '--reverse', $path );
+    my ( $head, $prepared ) = @_;
+    my $planned       = tree_changes( $head, $prepared );
+    my @compare_index = ( '--cached', '--ita-invisible-in-index', $prepared );
+    return 1 if changes_contained( $planned, tree_changes(@compare_index) );
 
-    my $index = $ENV{GIT_INDEX_FILE} // $index_path;
     local $ENV{GIT_INDEX_FILE} = "$work/verify-index";
-    if ( copy( $index, $ENV{GIT_INDEX_FILE} ) ) {
-        my ( $read, $staged ) = capture_result('write-tree');
-        return 1 if $read && tree_contains_changes( $head, $tree, $staged );
-    }
-    my $paths = capture( 'diff', '--no-renames', '--name-only', '-z', $head, $tree );
     git( 'read-tree', $head );
-    local $SIG{PIPE} = 'IGNORE';
-    open my $add, '|-', 'git', '--no-pager', 'update-index', '--add', '--remove', '--replace', '-z', '--stdin'
-      or die "Cannot run Git: $!\n";
-    my $written = print {$add} $paths;
-    return close($add) && $written && tree_contains_changes( $head, $tree, capture('write-tree') );
+    my $paths = join '', map { "$_\0" } sort keys %$planned;
+    return update_index( $paths, qw(--add --remove --replace --stdin) )
+      && changes_contained( $planned, tree_changes(@compare_index) );
 }
 
 sub tree_changes {
@@ -530,21 +507,20 @@ sub tree_changes {
         my ( $entry, $path ) = splice @entries, 0, 2;
         $changes{$path} = [ split / /, substr( $entry, 1 ) ];
     }
-    return %changes;
+    return \%changes;
 }
 
-sub tree_contains_changes {
-    my ( $base, $prepared, $actual ) = @_;
-    my %planned = tree_changes( $base,     $prepared );
-    my %later   = tree_changes( $prepared, $actual );
-    for my $path ( keys %planned ) {
-        next unless exists $later{$path};
-        my ( $old_mode, $mode,      $old,  $wanted ) = @{ $planned{$path} };
-        my ( undef,     $live_mode, undef, $live )   = @{ $later{$path} };
+sub changes_contained {
+    my ( $planned, $later ) = @_;
+    return 0 if grep { $_->[4] eq 'U' } values %$later;
+    for my $path ( keys %$planned ) {
+        next unless exists $later->{$path};
+        my ( $old_mode, $mode,      $old,  $wanted ) = @{ $planned->{$path} };
+        my ( undef,     $live_mode, undef, $live )   = @{ $later->{$path} };
         return 0
           unless $mode eq $live_mode || ( $mode eq $old_mode && $mode =~ /^100/ && $live_mode =~ /^100/ );
         next if $live eq $wanted || $old eq $wanted;
-        return 0 unless $mode =~ /^100/;
+        return 0 if $live eq $old || $mode !~ /^100/;
         if ( $old_mode eq '000000' ) {
             my $lines = blob_lines($live) // return 0;
             return 0 if grep { $_->[1] } blob_edits( $wanted, $live, $lines );
