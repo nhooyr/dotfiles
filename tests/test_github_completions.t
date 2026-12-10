@@ -106,11 +106,12 @@ sub native_git_wrappers {
     my ($self) = @_;
     my $output = fish( $self, <<'FISH' );
 source "$TEST_WRAPPERS"
-for query in 'git_log --oneline' 'git_rebase --interactive' 'gg --recurse-submodules' 'gacm --amend' 'gacma --no-edit' 'gacmp --amend'
+for query in 'git log --oneline' 'git show --for' 'git_rebase --interactive' 'gg --recurse-submodules' 'gacm --amend' 'gacma --no-edit' 'gacmp --amend'
     printf '%s\n' "$(complete -C "$query")"
 end
 FISH
-    like( $output, qr/^--oneline$/m,             'git_log inherits native log completion' );
+    like( $output, qr/^--oneline$/m,             'wrapped Git offers native log completion' );
+    like( $output, qr/^--format=?\t/m,           'wrapped Git offers native show completion' );
     like( $output, qr/^--interactive\t/m,        'git_rebase inherits native rebase completion' );
     like( $output, qr/^--recurse-submodules\t/m, 'gg inherits native grep completion' );
     is( scalar( () = $output =~ /^--amend\t/gm ), 2, 'gacm and gacmp inherit commit completion' );
