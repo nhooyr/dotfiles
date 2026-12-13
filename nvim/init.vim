@@ -341,6 +341,10 @@ inoremap <expr> <CR> <SID>insert_abbreviation_key()
 		\ . "\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
 snoremap <C-u> <C-g>"_c<C-u>
 snoremap <C-k> <C-g>"_c<C-\><C-o>D
+vnoremap <C-a> <Esc>`<i
+vnoremap <c-e> <Esc>`>a
+xnoremap I <Esc>`<i
+xnoremap A <Esc>`>a
 
 function s:is_config_file(path) abort
 	let path = resolve(a:path)
