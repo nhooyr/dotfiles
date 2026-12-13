@@ -33,8 +33,9 @@ the plan. Supply full messages following the repository's commit conventions;
 bodies are wrapped to 80 columns. Names are optional. Use patch_file for
 partial changes or sequential groups that edit the same file.
 
-The generated script preserves unrelated changes, resumes after interruption,
-and moves itself to the Trash after the sequence is complete.
+Each review includes staged edits except changes planned for later or skipped
+steps. The script resumes after interruption and moves itself to the Trash
+after the sequence is complete.
 
   -h, --help         Show this help.
   -o, --output PATH  Path inside this repository (default: ./.commit).

@@ -17,7 +17,8 @@ my @identity              = stat $script;
 my $usage                 = <<'USAGE';
 Usage: ./.commit [--skip | -h | --help | --completions fish]
 
-Review and commit the prepared changes, preserving unrelated changes.
+Review each prepared step with your staged edits. Changes planned for later
+or skipped steps stay separate.
 Use --skip to pass over the next pending step and keep its edits in the checkout.
 Branches may change when the same prepared patches still apply.
 Rerun after interruption to resume. The helper moves to the Trash on success.
@@ -540,6 +541,25 @@ sub prepare_remaining {
     return ( $head_tree, $expected, $tree );
 }
 
+sub review_tree {
+    my ( $base, $expected, $final, $staged ) = @_;
+    return $expected if $staged eq $base || $staged eq $expected;
+
+    # Include skipped edits in the changes to set aside, even on resume.
+    for my $i ( 0 .. $#skipped ) {
+        next unless $skipped[$i];
+        my ( $before, $after ) = @{ $plan_trees[$i] };
+        $final = merge_trees( $before, $final, $after ) // return;
+    }
+
+    # The index may contain the current version or a later edit to the same line.
+    # Combine the plan and index, then undo just the other steps for review.
+    my $now = merge_trees( $base, $expected, $staged );
+    my $all = defined $now ? merge_trees( $expected, $final, $now ) : merge_trees( $base, $final, $staged );
+    return unless defined $all;
+    return merge_trees( $final, $expected, $all );
+}
+
 sub publish_commit {
     my ($state) = @_;
     local $SIG{PIPE} = 'IGNORE';
@@ -610,9 +630,13 @@ GROUP: for my $i ( 0 .. $#groups ) {
         next GROUP;
     }
     my $commit_index = "$work/commit-index";
+    my $review;
     {
         local $ENV{GIT_INDEX_FILE} = $commit_index;
-        git( 'read-tree', $expected );
+        copy( $index_path, $commit_index ) or die "Cannot copy the Git index: $!\n";
+        $review = review_tree( $base, $expected, $final, capture('write-tree') )
+          // die "Staged changes conflict with the prepared sequence; no commit was published.\n";
+        git( 'read-tree', $review );
     }
     my $attempt = tempdir( 'XXXX', DIR => $progress );
     write_file( "$attempt/HEAD", "$head\n" );
@@ -622,7 +646,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
     my $state = {
         patch        => sha256_hex( $group->{patch} ),
         base         => $head,
-        tree         => $expected,
+        tree         => $review,
         head_content => $head_content,
         attempt      => $attempt,
         recovery_ref => 'refs/commitgen/' . $script_key . '/' . basename($attempt),

@@ -250,6 +250,11 @@ sub help_and_completion_are_read_only {
 sub commits_groups_and_cleans_up {
     my ($self) = @_;
     prepare_two($self);
+    make_path("$self->{repo}/2026/11");
+    my $extra = "$self->{repo}/2026/11/page.html";
+    write_file( $extra, "staged page\n" );
+    git( $self, 'add', '2026/11', 'two.txt' );
+    write_file( $extra, "unstaged revision\n" );
     my $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     like(
@@ -268,7 +273,14 @@ sub commits_groups_and_cleans_up {
         "one.txt: Update one\ntwo.txt: Update two",
         'each group becomes its own commit'
     );
-    is( git( $self, 'status', '--porcelain' ), '', 'prepared changes are fully committed' );
+    like( decode_json($review)->{text}, qr/^\+staged page$/m, 'first review shows the staged page' );
+    is( git( $self, 'show', 'HEAD^:2026/11/page.html' ), 'staged page',
+        'first step adds the staged version' );
+    is( git( $self, 'show', 'HEAD^:two.txt' ), 'two original',    'staged second step waits its turn' );
+    is( git( $self, 'show', 'HEAD:two.txt' ),  'two prepared',    'second step commits its own edit' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), '',      'no staged changes remain' );
+    is( git( $self, 'diff', '--name-only' ), '2026/11/page.html', 'only the unstaged edit remains' );
+    is( read_file($extra), "unstaged revision\n",                 'working copy keeps the unstaged version' );
     ok( !-e "$self->{repo}/.commit",            'successful sequence moves the helper to Trash' );
     ok( -x "$self->{temporary}/trashed-commit", 'trashed helper remains recoverable' );
 }
@@ -562,15 +574,13 @@ sub partially_committed_group_commits_only_the_remainder {
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is( git( $self, 'diff-tree', '--no-commit-id', '-r', '--name-only', 'HEAD' ),
-        'one.txt', 'the already committed file is absent from the review commit' );
+        "one.txt\nunrelated.txt", 'the already committed file is absent from the review commit' );
     is(
         git( $self, 'show', 'HEAD:one.txt' ),
         trim( join '', @prepared ),
         'only the outstanding hunk is added to the partially committed file'
     );
-    is( git( $self, 'diff', '--cached', '--name-only' ),
-        'unrelated.txt', 'the original staging is preserved' );
-    is( git( $self, 'show', ':unrelated.txt' ), 'unrelated staged', 'staged content is unchanged' );
+    is( git( $self, 'show', 'HEAD:unrelated.txt' ), 'unrelated staged', 'staged content is committed' );
 }
 
 sub conflicting_later_group_stops_before_review {
@@ -617,15 +627,12 @@ sub same_file_staged_and_unstaged_changes_survive {
     is( $result->{returncode}, 0, $result->{stderr} );
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
-    my @committed = @original;
-    $committed[2] = "prepared change\n";
     is(
         git( $self, 'show', 'HEAD:one.txt' ),
-        trim( join '', @committed ),
-        'commit contains only the selected hunk'
+        trim( join '', @prepared ),
+        'commit contains the selected and staged hunks'
     );
-    is( git( $self, 'show', ':one.txt' ), trim( join '', @prepared ),
-        'unrelated staged hunk remains staged' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), '', 'no staged hunk remains' );
     is(
         read_file("$self->{repo}/one.txt"),
         join( '', @working ),
@@ -690,13 +697,8 @@ sub adjacent_edits_after_generation_survive {
     is( git( $self, 'log', '-1', '--format=%s' ), 'one.txt: Update one', 'the prepared step commits' );
     is(
         git( $self, 'show', 'HEAD:one.txt' ),
-        trim( join '', $location eq 'HEAD' ? @later : @prepared ),
-        'commit adds only prepared content'
-    );
-    is(
-        git( $self, 'show', ':one.txt' ),
         trim( join '', $location eq 'worktree' ? @prepared : @later ),
-        'later staging is preserved'
+        'commit includes adjacent staged edits'
     );
     is( read_file($path), join( '', @working ), 'later worktree edits are preserved' );
 }
@@ -710,10 +712,13 @@ sub later_staged_lines_in_new_file_survive {
     write_file( $path, "prepared file\nlater line\n" );
     git( $self, 'add', 'new.txt' );
     $result = run_commit($self);
-    is( $result->{returncode},                0,               $result->{stderr} );
-    is( git( $self, 'show', 'HEAD:new.txt' ), 'prepared file', 'commit adds only prepared content' );
-    is( git( $self, 'show', ':new.txt' ), "prepared file\nlater line",   'later line remains staged' );
-    is( read_file($path),                 "prepared file\nlater line\n", 'the working file stays intact' );
+    is( $result->{returncode}, 0, $result->{stderr} );
+    is(
+        git( $self, 'show', 'HEAD:new.txt' ),
+        "prepared file\nlater line",
+        'commit includes the later staged line'
+    );
+    is( read_file($path), "prepared file\nlater line\n", 'the working file stays intact' );
 }
 
 sub replaced_running_helper_is_preserved {
@@ -915,9 +920,10 @@ sub staged_final_state_allows_overlapping_groups {
         'staged final content permits separate overlapping commits'
     );
     is( git( $self, 'show', 'HEAD:one.txt' ), 'one final', 'overlapping sequence reaches its final content' );
-    is( git( $self, 'diff', '--cached', '--name-only' ),
-        'unrelated.txt', 'unrelated staging remains after the sequence' );
-    is( git( $self, 'show', ':unrelated.txt' ), 'unrelated staged', 'unrelated staged content is preserved' );
+    is( git( $self, 'show', 'HEAD^:one.txt' ), 'one intermediate', 'first step keeps the intermediate edit' );
+    is( git( $self, 'show', 'HEAD^:unrelated.txt' ), 'unrelated staged',
+        'first step includes extra staging' );
+    is( git( $self, 'diff', '--cached', '--name-only' ), '', 'all staged changes are committed' );
 }
 
 sub conflicting_staged_content_preserves_index {
@@ -1409,8 +1415,7 @@ sub interrupted_index_preparation_recovers_owned_lock {
 use strict;
 use warnings;
 my $marker = "$ENV{TEST_ROOT}/killed-index-preparation";
-if ((grep { $_ eq 'merge-tree' } @ARGV) && !-e $marker) {
-    die "missing index lock at interruption\n" unless -e "$ENV{TEST_REPO}/.git/index.lock";
+if ((grep { $_ eq 'write-tree' } @ARGV) && -e "$ENV{TEST_REPO}/.git/index.lock" && !-e $marker) {
     open my $file, '>', $marker or die $!;
     close $file;
     kill 'KILL', getppid();
@@ -1433,7 +1438,7 @@ PERL
     $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is( git( $self, 'show', 'HEAD:one.txt' ), 'one prepared',     'rerun completes the prepared commit' );
-    is( git( $self, 'show', ':two.txt' ),     'unrelated staged', 'rerun preserves unrelated staging' );
+    is( git( $self, 'show', 'HEAD:two.txt' ), 'unrelated staged', 'rerun includes staged edits' );
     ok( !-e "$self->{repo}/.git/index.lock", 'rerun releases its recovered index lock' );
 }
 
