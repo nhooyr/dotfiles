@@ -366,11 +366,10 @@ abbrali gcleanu git clean -fdn
 abbrali gcleana git clean -fdxn
 
 abbrali .c 'gcd ./.commit'
-abbrali .co 'gcd ./.commit'
-abbrali .fmt 'gcd ./ci/fmt.sh'
-abbrali .lint 'gcd ./ci/lint.sh'
-abbrali .test 'gcd ./ci/test.sh'
-abbrali .run 'gcd ./ci/run.sh'
+abbrali .f 'gcd ./ci/fmt.sh'
+abbrali .l 'gcd ./ci/lint.sh'
+abbrali .t 'gcd ./ci/test.sh'
+abbrali .a 'gcd ./ci/all'
 abbrali gapp git apply
 
 alias gh='NO_COLOR=1 command gh'
