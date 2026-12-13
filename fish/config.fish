@@ -367,6 +367,7 @@ abbrali gcleana git clean -fdxn
 
 abbrali .c 'gcd ./.commit'
 abbrali .f 'gcd ./ci/fmt.sh'
+abbrali .fa 'gcd ./ci/fast.sh'
 abbrali .l 'gcd ./ci/lint.sh'
 abbrali .t 'gcd ./ci/test.sh'
 abbrali .a 'gcd ./ci/all'
