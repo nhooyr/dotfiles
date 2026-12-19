@@ -1,0 +1,1225 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>bundleid</key>
+	<string>ca.aqsnow.alfred.spotify</string>
+	<key>connections</key>
+	<dict>
+		<key>CLEAR_ACTION</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>REAUTH_RESULT</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>COMMANDS</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>ROUTE_COMMAND</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>HOTKEY</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>HOTKEY_PLAYER</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+		<key>REAUTH_RESULT</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>PLAYER</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+		<key>REMOTE_NEXT</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>REMOTE_NEXT_ACTION</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+		<key>REMOTE_PLAYPAUSE</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>REMOTE_PLAYPAUSE_ACTION</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+		<key>REMOTE_PREV</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>REMOTE_PREV_ACTION</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+		<key>ROUTE_COMMAND</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>PLAYER</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_MINI</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_LIKE</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_LIKE</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_UNLIKE</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_UNLIKE</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_SHUFFLE</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_SHUFFLE</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_NOSHUFFLE</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_NOSHUFFLE</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_REFRESH</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_REFRESH</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>CLEAR_ACTION</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_REAUTH</string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_SCREENSHOT</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_SCREENSHOT</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+			<dict>
+				<key>destinationuid</key>
+				<string>ACTION_QUIT</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>sourceoutputuid</key>
+				<string>ROUTE_QUIT</string>
+				<key>vitoclose</key>
+				<true/>
+			</dict>
+		</array>
+	</dict>
+	<key>createdby</key>
+	<string>Adam Quinn Snow</string>
+	<key>description</key>
+	<string>Spotify Mini Player</string>
+	<key>disabled</key>
+	<false/>
+	<key>name</key>
+	<string>Spotify</string>
+	<key>objects</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>49</integer>
+				<key>hotmod</key>
+				<integer>1310720</integer>
+				<key>hotstring</key>
+				<string>Space</string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>2</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>HOTKEY</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --hotkey</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>HOTKEY_PLAYER</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>keyword</key>
+				<string>{var:keyword}</string>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string></string>
+				<key>script</key>
+				<string>exec ./show --commands "$1"</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>subtext</key>
+				<string>Choose a command or type its name</string>
+				<key>title</key>
+				<string>Spotify commands</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<true/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>COMMANDS</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>conditions</key>
+				<array>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>mini</string>
+						<key>outputlabel</key>
+						<string>mini</string>
+						<key>uid</key>
+						<string>ROUTE_MINI</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>like</string>
+						<key>outputlabel</key>
+						<string>like</string>
+						<key>uid</key>
+						<string>ROUTE_LIKE</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>unlike</string>
+						<key>outputlabel</key>
+						<string>unlike</string>
+						<key>uid</key>
+						<string>ROUTE_UNLIKE</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>shuffle</string>
+						<key>outputlabel</key>
+						<string>shuf</string>
+						<key>uid</key>
+						<string>ROUTE_SHUFFLE</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>noshuffle</string>
+						<key>outputlabel</key>
+						<string>unshuf</string>
+						<key>uid</key>
+						<string>ROUTE_NOSHUFFLE</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>refresh</string>
+						<key>outputlabel</key>
+						<string>refresh</string>
+						<key>uid</key>
+						<string>ROUTE_REFRESH</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>reauth</string>
+						<key>outputlabel</key>
+						<string>reauth</string>
+						<key>uid</key>
+						<string>ROUTE_REAUTH</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>screenshot</string>
+						<key>outputlabel</key>
+						<string>demo</string>
+						<key>uid</key>
+						<string>ROUTE_SCREENSHOT</string>
+					</dict>
+					<dict>
+						<key>inputstring</key>
+						<string>{query}</string>
+						<key>matchcasesensitive</key>
+						<false/>
+						<key>matchmode</key>
+						<integer>0</integer>
+						<key>matchstring</key>
+						<string>quit</string>
+						<key>outputlabel</key>
+						<string>quit</string>
+						<key>uid</key>
+						<string>ROUTE_QUIT</string>
+					</dict>
+				</array>
+				<key>elselabel</key>
+				<string>Else, do nothing</string>
+				<key>hideelse</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.utility.conditional</string>
+			<key>uid</key>
+			<string>ROUTE_COMMAND</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>PLAYER</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --like</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_LIKE</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --unlike</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_UNLIKE</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --shuffle</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_SHUFFLE</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --noshuffle</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_NOSHUFFLE</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --refresh</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_REFRESH</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec './Spotify Mini Player.app/Contents/MacOS/SpotifyMiniPlayer' --clear-connection</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>CLEAR_ACTION</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>alfredfiltersresults</key>
+				<false/>
+				<key>argumenttype</key>
+				<integer>1</integer>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>queuedelayimmediatelyinitially</key>
+				<true/>
+				<key>queuedelaymode</key>
+				<integer>0</integer>
+				<key>queuemode</key>
+				<integer>1</integer>
+				<key>runningsubtext</key>
+				<string></string>
+				<key>script</key>
+				<string>exec './Spotify Mini Player.app/Contents/MacOS/SpotifyMiniPlayer' --reauth-result</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>title</key>
+				<string>Open Spotify Mini Player</string>
+				<key>type</key>
+				<integer>0</integer>
+				<key>withspace</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.input.scriptfilter</string>
+			<key>uid</key>
+			<string>REAUTH_RESULT</string>
+			<key>version</key>
+			<integer>3</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --screenshot</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_SCREENSHOT</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec ./show --quit</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>ACTION_QUIT</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string></string>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.spotify.prev</string>
+				<key>triggername</key>
+				<string>Previous</string>
+				<key>workflowonly</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.remote</string>
+			<key>uid</key>
+			<string>REMOTE_PREV</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec /usr/bin/osascript -e 'tell application "Spotify" to previous track'</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>REMOTE_PREV_ACTION</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string></string>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.spotify.playpause</string>
+				<key>triggername</key>
+				<string>Play/Pause</string>
+				<key>workflowonly</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.remote</string>
+			<key>uid</key>
+			<string>REMOTE_PLAYPAUSE</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec /usr/bin/osascript -e 'tell application "Spotify" to playpause'</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>REMOTE_PLAYPAUSE_ACTION</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string></string>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.spotify.next</string>
+				<key>triggername</key>
+				<string>Next</string>
+				<key>workflowonly</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.remote</string>
+			<key>uid</key>
+			<string>REMOTE_NEXT</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<true/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string>exec /usr/bin/osascript -e 'tell application "Spotify" to next track'</string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string></string>
+				<key>type</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>REMOTE_NEXT_ACTION</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+	</array>
+	<key>readme</key>
+	<string># Spotify.alfredworkflow
+
+Search and play music from Spotify with the `spot mini` keyword or &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Space&lt;/kbd&gt;.
+
+![Spotify Mini Player](./docs/ss.png)
+
+## Install
+
+The workflow requires a **Spotify Premium** account and a **Spotify Client ID** from a Spotify developer
+application.
+
+1. Download **Spotify.alfredworkflow** from the [latest release](https://github.com/nhooyr/Spotify.alfredworkflow/releases), or build it with [`./build.sh`](./build.sh).
+
+![Screenshot for install step 1](./docs/install-1.png)
+
+2. Double click **Spotify.alfredworkflow** to install the workflow.
+
+![Screenshot for install step 2](./docs/install-2.png)
+
+3. Select the **Hotkey** object at the top of the workflow canvas to set a hotkey.
+   I use &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Space&lt;/kbd&gt;.
+
+![Screenshot for install step 3](./docs/install-3.png)
+
+4. Create a [Spotify developer application](https://developer.spotify.com/dashboard/applications) to get a
+   **Spotify Client ID**. Enable the **Web API** and set the app’s redirect URI to
+   `http://127.0.0.1:8765/spotify_callback`.
+
+![Screenshot for install step 4](./docs/install-4.png)
+
+5. Open the Spotify Mini Player and enter your **Spotify Client ID**.
+
+   *note*: The workflow stores your **Spotify Client ID** and sign-in tokens in your local macOS Keychain,
+   outside Alfred's synced preferences for optimal security.
+
+![Screenshot for install step 5](./docs/install-5.png)
+
+6. Sign-in will load automatically in your browser. Allow access.
+
+   *note*: If you close the browser tab, press &lt;kbd&gt;Enter&lt;/kbd&gt; on the **Connecting to Spotify...** menu to
+   open sign-in again.
+
+![Screenshot for install step 6](./docs/install-6.png)
+
+7. The Spotify Mini Player will reopen automatically if sign-in was successful and begin syncing your Spotify
+   library metadata.
+
+![Spotify Mini Player](./docs/ss.png)
+
+If you encounter a hiccup, open an issue at [github.com/nhooyr/Spotify.alfredworkflow](https://github.com/nhooyr/Spotify.alfredworkflow/issues).
+
+## Usage
+
+Browse **Playlists**, **Albums**, **Artists**, **Liked Songs** and **Queue**, or type
+to search library music.
+
+### Browsing and search
+
+You can type or paste these paths directly. Category names accept singular or
+plural forms and ignore case. Named folders resolve from library music; append
+text after any folder path to filter its contents.
+
+| Typed path | Action |
+| --- | --- |
+| `playlists/` | Browse playlists in Spotify’s custom order when available. |
+| `playlists/&lt;playlist&gt;/` | Browse a playlist’s songs. |
+| `albums/` | Browse albums saved to your library. |
+| `albums/&lt;album&gt;/` | Browse an album’s songs. |
+| `artists/` | Browse artists you follow. |
+| `artists/&lt;artist&gt;/` | Browse an artist’s albums or play all their tracks. |
+| `artists/&lt;artist&gt;/&lt;album&gt;/` | Browse an artist’s album. |
+| `liked songs`, `liked songs/` or `songs/` | Browse Liked Songs. |
+| `liked songs/all`, `songs/all` or `songs/liked songs` | Press &lt;kbd&gt;Enter&lt;/kbd&gt; on **Liked Songs** at the top to play the collection. |
+| `&lt;playlist&gt;/`, `&lt;album&gt;/` or `&lt;artist&gt;/` | Open a library folder directly, as from library search. |
+| `&lt;artist&gt;/&lt;album&gt;/` | Open a library artist’s album directly. |
+| `/` | Open Spotify catalogue search, ready for a query. |
+| `/query` | Search Spotify’s full catalogue (for example, `/meow`). |
+| `queue/` | Browse recently played songs, the current song and what’s next. |
+
+Local results prioritise playlists, albums, artists, then songs. For one-track
+albums, the song appears before its album in search.
+
+**Search** updates catalogue results as you type. Reopening resumes the query;
+removing the leading `/` returns to library search.
+
+### Playback
+
+* **＋/✓** likes or unlikes the current song.
+* **Shuffle** toggles shuffle.
+* **Repeat** cycles **off → all → one**
+  ([Spotify Premium required](https://developer.spotify.com/documentation/web-api/reference/set-repeat-mode-on-users-playback)).
+
+Active like, shuffle and repeat controls stay Spotify green.
+
+**Queue** opens on the current song, with recently played songs above and upcoming
+songs below. Select a song to play it. History is kept between launches; Spotify’s
+recent history is included when your sign-in grants access.
+
+The second header line always shows the current song’s artist and album.
+The third line shows its playback source when known: playlist, album, artist,
+or Liked Songs. This source can stay the same when Spotify continues with autoplay.
+
+Playback uses the Web API online and keeps Spotify’s active output device, including
+your phone or speaker. It starts Spotify on the Mac when no device is active.
+AppleScript is used without internet access or when the API cannot report whether
+Spotify is playing, and may bring Spotify forward.
+
+### Offline and caching
+
+Offline, browsing and search show downloaded music only, including artists with
+downloaded songs. Connect once online before using this mode.
+
+The player reuses Spotify’s desktop metadata and covers. Missing covers download
+in the background while online; unavailable artwork shows a grey question mark.
+Spotify manages downloaded audio; this workflow caches only metadata and artwork.
+
+The bottom-left footer shows sync progress during the initial library import,
+errors in red and brief queue confirmations. Queue confirmations clear when you
+next use the menu, type, or close the player.
+
+The workflow checks its own cache hourly. Above **1 GB**, it removes the oldest
+unused artwork, protecting covers for your saved/downloaded library and anything
+used in the last day. This is a soft limit so needed offline artwork is retained;
+Spotify’s cache is never changed.
+
+### Commands
+
+The default keyword is `spot`. Change **Keyword** in the Workflow’s Configuration
+to update every command below; for example, `spotify` gives you `spotify shuf`
+and `spotify demo`.
+
+| Keyword | Action |
+| --- | --- |
+| `spot mini` | Open Spotify Mini Player. |
+| `spot like` | Save the current song to Liked Songs. |
+| `spot unlike` | Remove the current song from Liked Songs. |
+| `spot shuf` | Turn shuffle on. |
+| `spot unshuf` | Turn shuffle off. |
+| `spot refresh` | Refresh the desktop cache index and connected library. |
+| `spot reauth` | Clear sign-in to reauthorize |
+| `spot demo` | Toggle demo mode for taking screenshots. |
+| `spot quit` | Quit Spotify Mini Player |
+
+The like, unlike, shuf and unshuf commands set a state rather than toggling it.
+
+Your Client ID and sign-in tokens are stored locally in macOS Keychain and cached in memory.
+
+After `spot reauth`, open the Spotify Mini Player in Alfred to set up again.
+This clears the Client ID and sign-in tokens from Keychain. The next open prompts for a Client ID again.
+
+Cached artwork, saved library lists and playlist order are kept for the same account, including when Spotify
+rate limits a refresh. A confirmed account change clears the previous account’s saved lists.
+
+### Shortcuts
+
+* &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Space&lt;/kbd&gt; Open the player from any app.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Left&lt;/kbd&gt; / &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Left&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Shift&lt;/kbd&gt;&lt;kbd&gt;P&lt;/kbd&gt; Previous Spotify track.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Right&lt;/kbd&gt; / &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Right&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;N&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Shift&lt;/kbd&gt;&lt;kbd&gt;N&lt;/kbd&gt; Next Spotify track.
+* &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Up&lt;/kbd&gt; / &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Down&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;P&lt;/kbd&gt; Play/pause Spotify.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;L&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;S&lt;/kbd&gt; Like/unlike the current Spotify song.
+* &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;N&lt;/kbd&gt; / &lt;kbd&gt;Ctrl&lt;/kbd&gt;&lt;kbd&gt;P&lt;/kbd&gt; Select the next/previous menu item, like Down/Up.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Shift&lt;/kbd&gt;&lt;kbd&gt;Left&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Shift&lt;/kbd&gt;&lt;kbd&gt;Right&lt;/kbd&gt; Seek backward/forward five seconds.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;O&lt;/kbd&gt; Open the selection in Spotify, or open Spotify if it has no direct destination.
+* &lt;kbd&gt;Enter&lt;/kbd&gt; Browse the selection from its first item or play a song.
+* &lt;kbd&gt;Opt&lt;/kbd&gt;&lt;kbd&gt;Enter&lt;/kbd&gt; Play the selected song, album, playlist, artist or all Liked Songs directly; browse-only items open normally.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Down&lt;/kbd&gt; Open the selection, restoring its previous selection and filter.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Up&lt;/kbd&gt; Go up one level, restoring the parent selection and filter.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;1&lt;/kbd&gt;–&lt;kbd&gt;9&lt;/kbd&gt;, &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;0&lt;/kbd&gt; and &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;-&lt;/kbd&gt; Open the eleven fully visible menu items; shortcuts follow scrolling.
+* &lt;kbd&gt;Fn&lt;/kbd&gt;&lt;kbd&gt;Up&lt;/kbd&gt; / &lt;kbd&gt;Fn&lt;/kbd&gt;&lt;kbd&gt;Down&lt;/kbd&gt; Scroll one page without changing the selection.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;5&lt;/kbd&gt; Open **Search** from the home menu.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;6&lt;/kbd&gt; Open **Queue** from the home menu.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Enter&lt;/kbd&gt; Add the selected song, album or playlist to Spotify’s queue while online.
+* &lt;kbd&gt;Backspace&lt;/kbd&gt; Delete text; at a folder path with no filter, go up and restore the parent selection.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;R&lt;/kbd&gt; Refresh the library and desktop cache index in the mini player.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Comma&lt;/kbd&gt; Open the Workflow’s Configuration.
+* &lt;kbd&gt;Esc&lt;/kbd&gt; / &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;W&lt;/kbd&gt; Hide the player.
+* &lt;kbd&gt;Cmd&lt;/kbd&gt;&lt;kbd&gt;Q&lt;/kbd&gt; Quit the player, like `spot quit`.
+
+Only the launch Hotkey is global and configurable. All other shortcuts are fixed
+and active only in the mini player. Alfred clears the launch assignment on a fresh
+import; set it once in the Hotkey object.
+
+Press the launch Hotkey again while the player is focused to open Spotify. The
+player stays ready in the background while Alfred is running.
+
+Reopening selects your filter so typing replaces it; using the results
+or controls clears that selection. Editing a filter selects the first result.
+Switching Spaces hides the player while keeping its filter and window ready.
+
+In demo mode, the player stays visible and focusable when it loses focus.
+Run `spot demo` again to return to normal mode with the player open.
+Press &lt;kbd&gt;Esc&lt;/kbd&gt; to hide the player and reset demo mode.
+
+The player follows your Alfred theme’s colours, cursor, fonts and window styling,
+while retaining its layout. Built-in themes use the available background and
+selection colours.
+</string>
+	<key>uidata</key>
+	<dict>
+		<key>ACTION_LIKE</key>
+		<dict>
+			<key>note</key>
+			<string>like</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>360</integer>
+		</dict>
+		<key>ACTION_NOSHUFFLE</key>
+		<dict>
+			<key>note</key>
+			<string>unshuf</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>750</integer>
+		</dict>
+		<key>ACTION_QUIT</key>
+		<dict>
+			<key>note</key>
+			<string>quit</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>1320</integer>
+		</dict>
+		<key>ACTION_REFRESH</key>
+		<dict>
+			<key>note</key>
+			<string>refresh</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>880</integer>
+		</dict>
+		<key>ACTION_SCREENSHOT</key>
+		<dict>
+			<key>note</key>
+			<string>demo</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>1190</integer>
+		</dict>
+		<key>ACTION_SHUFFLE</key>
+		<dict>
+			<key>note</key>
+			<string>shuf</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>620</integer>
+		</dict>
+		<key>ACTION_UNLIKE</key>
+		<dict>
+			<key>note</key>
+			<string>unlike</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>490</integer>
+		</dict>
+		<key>CLEAR_ACTION</key>
+		<dict>
+			<key>note</key>
+			<string>reauth</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>1010</integer>
+		</dict>
+		<key>COMMANDS</key>
+		<dict>
+			<key>xpos</key>
+			<integer>50</integer>
+			<key>ypos</key>
+			<integer>220</integer>
+		</dict>
+		<key>HOTKEY</key>
+		<dict>
+			<key>note</key>
+			<string>Launch Spotify Mini Player — global
+Default: ⌃⌘Space; press again in the player to open Spotify</string>
+			<key>xpos</key>
+			<integer>50</integer>
+			<key>ypos</key>
+			<integer>20</integer>
+		</dict>
+		<key>HOTKEY_PLAYER</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>20</integer>
+		</dict>
+		<key>PLAYER</key>
+		<dict>
+			<key>note</key>
+			<string>mini</string>
+			<key>xpos</key>
+			<integer>650</integer>
+			<key>ypos</key>
+			<integer>220</integer>
+		</dict>
+		<key>REAUTH_RESULT</key>
+		<dict>
+			<key>xpos</key>
+			<integer>950</integer>
+			<key>ypos</key>
+			<integer>1010</integer>
+		</dict>
+		<key>REMOTE_NEXT</key>
+		<dict>
+			<key>xpos</key>
+			<integer>50</integer>
+			<key>ypos</key>
+			<integer>790</integer>
+		</dict>
+		<key>REMOTE_NEXT_ACTION</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>790</integer>
+		</dict>
+		<key>REMOTE_PLAYPAUSE</key>
+		<dict>
+			<key>xpos</key>
+			<integer>50</integer>
+			<key>ypos</key>
+			<integer>640</integer>
+		</dict>
+		<key>REMOTE_PLAYPAUSE_ACTION</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>640</integer>
+		</dict>
+		<key>REMOTE_PREV</key>
+		<dict>
+			<key>xpos</key>
+			<integer>50</integer>
+			<key>ypos</key>
+			<integer>490</integer>
+		</dict>
+		<key>REMOTE_PREV_ACTION</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>490</integer>
+		</dict>
+		<key>ROUTE_COMMAND</key>
+		<dict>
+			<key>xpos</key>
+			<integer>300</integer>
+			<key>ypos</key>
+			<integer>220</integer>
+		</dict>
+	</dict>
+	<key>userconfigurationconfig</key>
+	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>default</key>
+				<string>spot</string>
+				<key>placeholder</key>
+				<string></string>
+				<key>required</key>
+				<false/>
+				<key>trim</key>
+				<true/>
+			</dict>
+			<key>description</key>
+			<string>Shared prefix for every command. Set to spotify if you prefer.</string>
+			<key>label</key>
+			<string>Keyword</string>
+			<key>type</key>
+			<string>textfield</string>
+			<key>variable</key>
+			<string>keyword</string>
+		</dict>
+	</array>
+	<key>version</key>
+	<string>0.8.3-dev</string>
+	<key>webaddress</key>
+	<string>https://github.com/nhooyr/Spotify.alfredworkflow</string>
+</dict>
+</plist>

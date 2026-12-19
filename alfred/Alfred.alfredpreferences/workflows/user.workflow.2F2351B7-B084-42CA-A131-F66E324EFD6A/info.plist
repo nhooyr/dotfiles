@@ -6,6 +6,32 @@
 	<string>ca.aqsnow.airfoil</string>
 	<key>connections</key>
 	<dict>
+		<key>0D475C5B-AF17-4B8B-BF98-C05B9971C969</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>B342273E-AA57-4125-8697-62C23B0F0718</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
+		<key>4E46D6E8-D859-482C-91F3-A221A5F34E93</key>
+		<array>
+			<dict>
+				<key>destinationuid</key>
+				<string>EC2FD233-6FDF-4F4D-976D-B7D079443680</string>
+				<key>modifiers</key>
+				<integer>0</integer>
+				<key>modifiersubtext</key>
+				<string></string>
+				<key>vitoclose</key>
+				<false/>
+			</dict>
+		</array>
 		<key>A373AED1-FEEC-4D50-A528-AD4B18C17776</key>
 		<array>
 			<dict>
@@ -43,6 +69,81 @@
 	<string>Airfoil</string>
 	<key>objects</key>
 	<array>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>concurrently</key>
+				<false/>
+				<key>escaping</key>
+				<integer>0</integer>
+				<key>script</key>
+				<string></string>
+				<key>scriptargtype</key>
+				<integer>1</integer>
+				<key>scriptfile</key>
+				<string>~/code/nhooyr/dotfiles/airfoil/airfoil-down.sh</string>
+				<key>type</key>
+				<integer>8</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.action.script</string>
+			<key>uid</key>
+			<string>B342273E-AA57-4125-8697-62C23B0F0718</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>action</key>
+				<integer>0</integer>
+				<key>argument</key>
+				<integer>0</integer>
+				<key>focusedappvariable</key>
+				<false/>
+				<key>focusedappvariablename</key>
+				<string></string>
+				<key>hotkey</key>
+				<integer>27</integer>
+				<key>hotmod</key>
+				<integer>1310720</integer>
+				<key>hotstring</key>
+				<string>-</string>
+				<key>leftcursor</key>
+				<false/>
+				<key>modsmode</key>
+				<integer>0</integer>
+				<key>relatedAppsMode</key>
+				<integer>0</integer>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.hotkey</string>
+			<key>uid</key>
+			<string>A373AED1-FEEC-4D50-A528-AD4B18C17776</string>
+			<key>version</key>
+			<integer>2</integer>
+		</dict>
+		<dict>
+			<key>config</key>
+			<dict>
+				<key>argument</key>
+				<string></string>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>triggerid</key>
+				<string>ca.aqsnow.Airfoil.volume_down</string>
+				<key>triggername</key>
+				<string>Volume Down</string>
+				<key>workflowonly</key>
+				<false/>
+			</dict>
+			<key>type</key>
+			<string>alfred.workflow.trigger.remote</string>
+			<key>uid</key>
+			<string>0D475C5B-AF17-4B8B-BF98-C05B9971C969</string>
+			<key>version</key>
+			<integer>1</integer>
+		</dict>
 		<dict>
 			<key>config</key>
 			<dict>
@@ -100,89 +201,70 @@
 		<dict>
 			<key>config</key>
 			<dict>
-				<key>action</key>
-				<integer>0</integer>
 				<key>argument</key>
-				<integer>0</integer>
-				<key>focusedappvariable</key>
-				<false/>
-				<key>focusedappvariablename</key>
 				<string></string>
-				<key>hotkey</key>
-				<integer>27</integer>
-				<key>hotmod</key>
-				<integer>1310720</integer>
-				<key>hotstring</key>
-				<string>-</string>
-				<key>leftcursor</key>
+				<key>argumenttype</key>
+				<integer>0</integer>
+				<key>triggerid</key>
+				<string>ca.aqsnow.Airfoil.volume_up</string>
+				<key>triggername</key>
+				<string>Volume Up</string>
+				<key>workflowonly</key>
 				<false/>
-				<key>modsmode</key>
-				<integer>0</integer>
-				<key>relatedAppsMode</key>
-				<integer>0</integer>
 			</dict>
 			<key>type</key>
-			<string>alfred.workflow.trigger.hotkey</string>
+			<string>alfred.workflow.trigger.remote</string>
 			<key>uid</key>
-			<string>A373AED1-FEEC-4D50-A528-AD4B18C17776</string>
+			<string>4E46D6E8-D859-482C-91F3-A221A5F34E93</string>
 			<key>version</key>
-			<integer>2</integer>
-		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>concurrently</key>
-				<false/>
-				<key>escaping</key>
-				<integer>0</integer>
-				<key>script</key>
-				<string></string>
-				<key>scriptargtype</key>
-				<integer>1</integer>
-				<key>scriptfile</key>
-				<string>~/code/nhooyr/dotfiles/airfoil/airfoil-down.sh</string>
-				<key>type</key>
-				<integer>8</integer>
-			</dict>
-			<key>type</key>
-			<string>alfred.workflow.action.script</string>
-			<key>uid</key>
-			<string>B342273E-AA57-4125-8697-62C23B0F0718</string>
-			<key>version</key>
-			<integer>2</integer>
+			<integer>1</integer>
 		</dict>
 	</array>
 	<key>readme</key>
 	<string></string>
 	<key>uidata</key>
 	<dict>
+		<key>0D475C5B-AF17-4B8B-BF98-C05B9971C969</key>
+		<dict>
+			<key>xpos</key>
+			<real>30</real>
+			<key>ypos</key>
+			<real>120</real>
+		</dict>
+		<key>4E46D6E8-D859-482C-91F3-A221A5F34E93</key>
+		<dict>
+			<key>xpos</key>
+			<real>30</real>
+			<key>ypos</key>
+			<real>355</real>
+		</dict>
 		<key>A373AED1-FEEC-4D50-A528-AD4B18C17776</key>
 		<dict>
 			<key>xpos</key>
-			<real>70</real>
+			<real>30</real>
 			<key>ypos</key>
-			<real>245</real>
+			<real>15</real>
 		</dict>
 		<key>B342273E-AA57-4125-8697-62C23B0F0718</key>
 		<dict>
 			<key>xpos</key>
-			<real>255</real>
+			<real>215</real>
 			<key>ypos</key>
-			<real>270</real>
+			<real>15</real>
 		</dict>
 		<key>B47594B8-499C-4003-B756-EC87A45CA2FA</key>
 		<dict>
 			<key>xpos</key>
-			<real>40</real>
+			<real>30</real>
 			<key>ypos</key>
-			<real>90</real>
+			<real>245</real>
 		</dict>
 		<key>EC2FD233-6FDF-4F4D-976D-B7D079443680</key>
 		<dict>
 			<key>xpos</key>
-			<real>245</real>
+			<real>215</real>
 			<key>ypos</key>
-			<real>115</real>
+			<real>245</real>
 		</dict>
 	</dict>
 	<key>userconfigurationconfig</key>
