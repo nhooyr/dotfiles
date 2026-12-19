@@ -17,6 +17,8 @@ esac
 cd -- "$(dirname "$0")"
 PATH="$PWD/bin:$PATH"
 
+./brew/install.sh
+
 dotln ./bin ~/.local/bin/dotfiles
 dotln ./less/lesskey ~/.config/lesskey
 dotln ./tmux/tmux.conf ~/.tmux.conf
@@ -29,8 +31,9 @@ dotln ./tmux/tmux.conf ~/.tmux.conf
 ./codex/install.sh
 ./vscode/install.sh
 ./bat/install.sh
-./sudo/install.sh
 ./airfoil/install.sh
+
+./sudo/touchid.sh
 
 mkdir -p ~/.parallel
 touch ~/.parallel/will-cite
