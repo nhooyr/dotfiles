@@ -208,11 +208,13 @@ vim.pack.add = function(specs, opts)
     assert(vim.g.copilot_timer == nil, 'the installer does not schedule Copilot warmup')
     assert(vim.o.packlockfile == vim.env.TEST_DIRECTORY .. '/pack-lock.json')
     assert(opts.confirm == false)
-    assert(#specs == 2)
+    assert(#specs == 3)
     assert(specs[1].src == 'https://github.com/nhooyr/copilot.vim.git')
     assert(specs[1].version == 'refresh-partial-accept-preview')
-    assert(specs[2].src == 'https://github.com/nvim-treesitter/nvim-treesitter')
+    assert(specs[2].src == 'https://github.com/nvim-treesitter/nvim-treesitter.git')
     assert(specs[2].version == 'main')
+    assert(specs[3].src == 'https://github.com/mityu/vim-applescript.git')
+    assert(specs[3].version == 'master')
     calls[#calls + 1] = 'plugins installed'
 end
 vim.pack.update = function(names, opts)
@@ -298,29 +300,35 @@ sub installed_plugins_load_without_installing {
     my ($self) = @_;
     die 'Neovim is required' unless $nvim;
     my $packages = "$self->{env}{XDG_DATA_HOME}/nvim/site/pack/core/opt";
-    for my $name (qw(copilot.vim nvim-treesitter)) {
+    for my $name (qw(copilot.vim nvim-treesitter vim-applescript)) {
         make_path("$packages/$name/plugin");
         write_file( "$packages/$name/plugin/loaded.lua", "vim.g['loaded_$name'] = true\n" );
     }
+    make_path("$packages/vim-applescript/ftplugin");
+    write_file( "$packages/vim-applescript/ftplugin/applescript.lua", "vim.b.applescript_loaded = true\n" );
     my $init = "$self->{temporary}/init.lua";
     write_file( $init, <<'LUA' );
 vim.pack.add = function() error('startup must not install plugins') end
 dofile(vim.env.TEST_DIRECTORY .. '/lua/plugins.lua')
 LUA
+    write_file( "$self->{temporary}/other",     "#!/usr/bin/myosascript\n" );
+    write_file( "$self->{temporary}/script",    "#!/usr/bin/osascript\n" );
+    write_file( "$self->{temporary}/check.lua", <<'LUA' );
+assert(not vim.g['loaded_copilot.vim'] and not vim.g['loaded_nvim-treesitter'])
+vim.cmd.setfiletype('go')
+assert(vim.g['loaded_nvim-treesitter'])
+vim.cmd.edit('other')
+assert(not vim.g['loaded_vim-applescript'])
+for _, name in ipairs({ 'script', 'example.applescript', 'example.scpt' }) do
+    vim.cmd.edit(name)
+    assert(vim.g['loaded_vim-applescript'] and vim.b.applescript_loaded, name)
+end
+LUA
     my $result = run_command(
-        [
-            $nvim,  '--headless',
-            '-u',   $init,
-            '-n',   '-i',
-            'NONE', '-c',
-            "lua assert(not vim.g['loaded_copilot.vim'] and not vim.g['loaded_nvim-treesitter'])", '-c',
-            "setfiletype go",                                                                      '-c',
-            "lua assert(vim.g['loaded_nvim-treesitter'])",                                         '-c',
-            'qa'
-        ],
-        { cwd => $self->{temporary}, env => $self->{env} }
-    );
-    is( $result->{returncode}, 0, "installed plugins load at startup or on first use: $result->{stderr}" );
+        [ $nvim, '--headless', '-u', $init, '-n', '-i', 'NONE', '-c', 'luafile check.lua', '-c', 'qa' ],
+        { cwd => $self->{temporary}, env => $self->{env} } );
+    is( $result->{returncode}, 0,  "installed plugins load at startup or on first use: $result->{stderr}" );
+    is( $result->{stderr},     '', 'plugin loading assertions passed without Neovim errors' );
 }
 
 run_cases(
