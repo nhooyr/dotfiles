@@ -1,12 +1,12 @@
 {
   "plugins": {
     "copilot.vim": {
-      "rev": "413a934f5bb65df5c0c31e4ae5a02d1d705ed950",
+      "rev": "72608df6cb47c353d41f88411bf2408ddec5865b",
       "src": "https://github.com/nhooyr/copilot.vim.git",
       "version": "'refresh-partial-accept-preview'"
     },
     "nvim-treesitter": {
-      "rev": "d3b72927d068ca6d30a7e2abf2eea660a14414a9",
+      "rev": "feafc7bc77acdd9b9cb27b1c9a5f511940957130",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter",
       "version": "'main'"
     }
