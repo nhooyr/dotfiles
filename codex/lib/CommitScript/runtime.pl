@@ -303,6 +303,14 @@ sub finish_attempt {
     unlink $pending or die "Cannot clear the completed commit: $!\n";
     unlink message_path($group);
     remove_tree( $state->{attempt} );
+
+    # Report the published commit, not the detached candidate used for review.
+    my $branch = $state->{head_content} =~ m{^ref: refs/heads/(.+)$} ? $1 : 'detached HEAD';
+    my ( $shown, $summary ) = capture_result(
+        'show', '--format=format:%h] %s', '--shortstat', '--summary', '--no-notes', '--no-show-signature',
+        $state->{candidate}
+    );
+    print "[$branch $summary\n" if $shown;
 }
 
 sub recover_pending {
@@ -660,7 +668,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
             $ENV{GIT_COMMON_DIR} = $common_dir;
             $ENV{GIT_WORK_TREE}  = $repository;
             $ENV{GIT_INDEX_FILE} = "$attempt/index";
-            git( 'commit', '--verbose', '--edit', '--file', $message );
+            git( 'commit', '--quiet', '--verbose', '--edit', '--file', $message );
         }
         preserve_attempt( $state, $group );
         defined( $state->{candidate} ) or die "No reviewed commit was created.\n";

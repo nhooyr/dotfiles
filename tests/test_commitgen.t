@@ -529,6 +529,15 @@ PERL
     );
 }
 
+sub detached_commit_summary {
+    my ($self) = @_;
+    prepare_one($self);
+    git( $self, 'switch', '--quiet', '--detach' );
+    my $result = run_commit($self);
+    is( $result->{returncode}, 0, $result->{stderr} );
+    like( $result->{stdout}, qr/^\[detached HEAD [0-9a-f]+\] one.txt: Update one$/m, 'reports a detached checkout' );
+}
+
 sub unrelated_new_commit_does_not_pin_head {
     my ($self) = @_;
     prepare_two($self);
@@ -538,6 +547,9 @@ sub unrelated_new_commit_does_not_pin_head {
     git( $self, 'commit', '--quiet', '-m', 'Unrelated' );
     my $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
+    my $short = git( $self, 'rev-parse', '--short', 'HEAD' );
+    like( $result->{stdout}, qr/^\[new-base $short\] two.txt: Update two$/m, 'summary names the publication branch' );
+    unlike( $result->{stdout}, qr/detached HEAD/, 'hides the temporary checkout' );
     is(
         git( $self, 'log', '--reverse', '--format=%s', "$self->{base}..HEAD" ),
         "Unrelated\none.txt: Update one\ntwo.txt: Update two",
@@ -1226,6 +1238,7 @@ git('switch', '--quiet', 'other');
 PERL
     my $result = run_commit($self);
     isnt( $result->{returncode}, 0, 'branch switch stops publication' );
+    unlike( $result->{stdout}, qr/one.txt: Update one/, 'no success summary for an unpublished commit' );
     concurrent_index_preserved($self);
     is( git( $self, 'symbolic-ref', 'HEAD' ), 'refs/heads/other', 'concurrent branch selection is retained' );
     is( git( $self, 'rev-parse',    'refs/heads/main' ), $self->{base}, 'original branch is not changed' );
@@ -1483,6 +1496,7 @@ run_cases(
         interrupted_sequence_resumes_after_branch_switch =>
           \&interrupted_sequence_resumes_after_branch_switch,
         retry_restores_only_the_commit_message               => \&retry_restores_only_the_commit_message,
+        detached_commit_summary                              => \&detached_commit_summary,
         unrelated_new_commit_does_not_pin_head               => \&unrelated_new_commit_does_not_pin_head,
         partially_committed_group_commits_only_the_remainder =>
           \&partially_committed_group_commits_only_the_remainder,
