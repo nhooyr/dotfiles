@@ -29,6 +29,7 @@ dotln ./tmux/tmux.conf ~/.tmux.conf
 ./codex/install.sh
 ./vscode/install.sh
 ./bat/install.sh
+./sudo/install.sh
 ./airfoil/install.sh
 
 mkdir -p ~/.parallel
