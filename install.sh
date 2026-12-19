@@ -18,6 +18,7 @@ cd -- "$(dirname "$0")"
 PATH="$PWD/bin:$PATH"
 
 ./brew/install.sh
+git lfs pull
 
 dotln ./bin ~/.local/bin/dotfiles
 dotln ./less/lesskey ~/.config/lesskey
