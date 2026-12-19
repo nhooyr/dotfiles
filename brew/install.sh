@@ -1,0 +1,24 @@
+#!/bin/sh
+set -eu
+
+if ! command -v brew >/dev/null; then
+	printf 'dotfiles: brew: %s\n' "${0##*/}" >&2
+	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+	eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+else
+	printf 'dotfiles: brew: %s: skipping.\n' "${0##*/}" >&2
+fi
+
+brew install --quiet bat \
+	duti \
+	fish \
+	fish-lsp \
+	fzf \
+	git \
+	git-lfs \
+	neovim \
+	ripgrep \
+	rust \
+	tree-sitter-cli \
+	vsce \
+	yq
