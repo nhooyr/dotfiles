@@ -1,4 +1,4 @@
 #!/bin/sh
 set -eu
-cd "$(dirname "$0")"
-exec osascript ./lib.applescript down
+script=$(realpath "$0")
+exec "${script%/*}/.build/airfoil-hud" down ${1:+"$@"}
