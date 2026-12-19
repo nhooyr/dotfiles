@@ -14,8 +14,8 @@ on run argv
     tell application "Airfoil"
         if linked volume then error "Disable linked volume in Airfoil first."
         set aqblu to first speaker whose name is "aqblu"
-        set aqhomLiving to first speaker whose name is "aqhom-living"
-        set aqhomOffice to first speaker whose name is "aqhom-office"
+        set aqhomLiving to first speaker whose name starts with "aqhom-living"
+        set aqhomOffice to first speaker whose name starts with "aqhom-office"
         set levelPercent to peak
         if mode is not "set" then
             set anchorSpeaker to aqblu
