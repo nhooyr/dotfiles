@@ -36,7 +36,7 @@
 	<key>createdby</key>
 	<string>Adam Quinn Snow</string>
 	<key>description</key>
-	<string>My Airfoil volume hotkeys. ctrl+shift+cmd+(-,=)</string>
+	<string>My Airfoil volume hotkeys. ⌃⌘− and ⌃⌘+</string>
 	<key>disabled</key>
 	<false/>
 	<key>name</key>
@@ -57,7 +57,7 @@
 				<key>hotkey</key>
 				<integer>24</integer>
 				<key>hotmod</key>
-				<integer>1441792</integer>
+				<integer>1310720</integer>
 				<key>hotstring</key>
 				<string>=</string>
 				<key>leftcursor</key>
@@ -111,7 +111,7 @@
 				<key>hotkey</key>
 				<integer>27</integer>
 				<key>hotmod</key>
-				<integer>1441792</integer>
+				<integer>1310720</integer>
 				<key>hotstring</key>
 				<string>-</string>
 				<key>leftcursor</key>
