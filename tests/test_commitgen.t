@@ -535,7 +535,11 @@ sub detached_commit_summary {
     git( $self, 'switch', '--quiet', '--detach' );
     my $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
-    like( $result->{stdout}, qr/^\[detached HEAD [0-9a-f]+\] one.txt: Update one$/m, 'reports a detached checkout' );
+    like(
+        $result->{stdout},
+        qr/^\[detached HEAD [0-9a-f]+\] one.txt: Update one$/m,
+        'reports a detached checkout'
+    );
 }
 
 sub unrelated_new_commit_does_not_pin_head {
@@ -548,7 +552,11 @@ sub unrelated_new_commit_does_not_pin_head {
     my $result = run_commit($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     my $short = git( $self, 'rev-parse', '--short', 'HEAD' );
-    like( $result->{stdout}, qr/^\[new-base $short\] two.txt: Update two$/m, 'summary names the publication branch' );
+    like(
+        $result->{stdout},
+        qr/^\[new-base $short\] two.txt: Update two$/m,
+        'summary names the publication branch'
+    );
     unlike( $result->{stdout}, qr/detached HEAD/, 'hides the temporary checkout' );
     is(
         git( $self, 'log', '--reverse', '--format=%s', "$self->{base}..HEAD" ),
