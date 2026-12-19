@@ -46,7 +46,24 @@ plugins = {
 	{ src = 'https://github.com/nvim-treesitter/nvim-treesitter.git', version = 'main' },
 	{ src = 'https://github.com/mityu/vim-applescript.git', version = 'master' },
 }
-vim.cmd.packadd('vim-applescript')
+
+local function applescript()
+	return 'applescript', function() vim.cmd.packadd('vim-applescript') end
+end
+
+local function detect_shebang(buf, basename)
+	local first = vim.fn.getbufline(buf, 1)[1]
+	return first ~= nil and first:match('^#!.*[/%s]([^/%s]+)%s*$') == basename
+end
+
+vim.filetype.add({
+	extension = { applescript = applescript, scpt = applescript },
+	pattern = {
+		['.*'] = { function(_, buf)
+			if detect_shebang(buf, 'osascript') then return applescript() end
+		end, { priority = -math.huge } },
+	},
+})
 
 local config_dir = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
 if vim.api.nvim_list_runtime_paths()[1] ~= config_dir then
