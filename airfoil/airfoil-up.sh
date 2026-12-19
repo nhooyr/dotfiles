@@ -1,4 +1,4 @@
 #!/bin/sh
-set -eux
+set -eu
 cd "$(dirname "$0")"
 exec osascript ./lib.applescript up
