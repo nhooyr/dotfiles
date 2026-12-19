@@ -234,6 +234,7 @@ xnoremap S "_S
 nnoremap <BS><BS> "_dd
 nnoremap <BS> "_d
 xnoremap <BS> "_d
+snoremap <BS> <BS>a
 nnoremap gp `[v`]
 nnoremap <Leader>p "+p
 nnoremap <Leader>P "+P
