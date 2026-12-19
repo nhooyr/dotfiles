@@ -34,4 +34,5 @@ brew install --quiet \
 	fastrawviewer \
 	google-chrome \
 	spotify \
-	visual-studio-code
+	visual-studio-code \
+	slack
