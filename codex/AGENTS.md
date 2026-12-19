@@ -4,6 +4,8 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Never automatically create a PR. You can create the branch and even the commits but never even push without
   my explicit approval.
 - In general, show me commands to run and write scripts I can run myself, so I remain in control.
+- Use `~/Downloads` for scratch work and standalone outputs. Never create files or directories
+  directly under `~/code` unless I explicitly ask.
 - Group related changes and their regression tests into separate logical commits.
 - Put follow-up changes I suggest after a commit in a new commit, unless I explicitly ask you to update
   the original commit.
