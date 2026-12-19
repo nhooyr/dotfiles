@@ -20,6 +20,9 @@ import AppKit
 final class Overlay {
     static func run() { dispatchMain() }
 
+    let meter = Meter()
+    var visible = false
+
     func show(_ volume: Volume) {
         let history = scriptURL.appendingPathExtension("history")
         let entries = (try? String(contentsOf: history, encoding: .utf8)) ?? ""
@@ -27,11 +30,25 @@ final class Overlay {
         let bars = volume.segments(width: 213, scale: 2)
         let snapshot = "\(getpid()) \(volume.level) \(bars.count) \(bars.last!.width)"
         try! snapshot.write(to: scriptURL.appendingPathExtension("snapshot"), atomically: true, encoding: .utf8)
-        let meter = Meter()
-        meter.show(volume, scale: 2, visible: false, reduceMotion: false)
+        // Inspect the animation before Core Animation commits the unattached layers.
+        CATransaction.begin()
+        meter.show(volume, scale: 2, visible: visible, reduceMotion: false)
+        visible = true
         let animation = meter.fill.animation(forKey: "level") as? CABasicAnimation
+        if let animation, let curve = animation.timingFunction {
+            let points = [1, 2].flatMap { index -> [Float] in
+                var point = [Float](repeating: 0, count: 2)
+                curve.getControlPoint(at: index, values: &point)
+                return point
+            }
+            let glide = "\(animation.duration) \(points)"
+            try! glide.write(to: scriptURL.appendingPathExtension("glide"), atomically: true, encoding: .utf8)
+        }
         let from = (animation?.fromValue as? NSNumber)?.doubleValue ?? -1
         let motion = "\(from) \(meter.fill.frame.minX) \(meter.fill.frame.width)"
+        // Simulate a completed glide before the next press.
+        meter.fill.removeAnimation(forKey: "level")
+        CATransaction.commit()
         try! motion.write(to: scriptURL.appendingPathExtension("motion"), atomically: true, encoding: .utf8)
     }
 }
@@ -73,12 +90,19 @@ APPLESCRIPT
     $run->("$dir/bin/airfoil-up.sh");
     my ($pid) = split ' ', read_file($snapshot);
     like( read_file($snapshot), qr/^$pid 80\.0 10 /, 'symlink raises volume in ten steps' );
-    is( read_file("$script.motion"), '149.1 0.0 170.4', 'right edge moves from 70% to 80%' );
+    is( read_file("$script.motion"), '-1.0 0.0 170.4', 'first press reveals the new level immediately' );
     $run->("$dir/airfoil/airfoil-down.sh");
     like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'direct hotkey reuses the helper and compiled script' );
     is( read_file("$script.motion"), '170.4 0.0 149.1', 'right edge moves back from 80% to 70%' );
+    is(
+        read_file("$script.glide"),
+        '0.064 [0.2, 0.4, 0.55, 1.0]',
+        'visible meter follows the measured easing curve over 64 ms'
+    );
 
     write_file( $script, $fake =~ s/: 70/: 95/r );
+    $run->( $hud, 95 );
+    is( read_file("$script.motion"), '149.1 0.0 202.35', 'right edge moves from the displayed level to 95%' );
     $run->( $hud, 'up' );
     is( read_file("$script.motion"), '202.35 0.0 213.0', 'clamped step starts at the actual prior level' );
     $run->( $hud, 'up' );

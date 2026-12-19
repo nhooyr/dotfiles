@@ -59,20 +59,20 @@ final class Meter {
             mask.path = path
         }
 
-        // A fresh press starts at the speaker's actual level. An interrupted
-        // animation starts at the visible edge, even if the direction changes.
+        // macOS reveals the new level with the capsule. Only subsequent
+        // presses move the fill, starting at its current visible edge.
         let target = width * volume.level / 100
         if visible && !reduceMotion && fill.bounds.width == target { return }
-        let start = visible ? (fill.presentation() ?? fill).bounds.width : width * volume.previous / 100
+        let start = (fill.presentation() ?? fill).bounds.width
         fill.removeAnimation(forKey: "level")
         fill.bounds.size = CGSize(width: target, height: track.bounds.height)
-        guard !reduceMotion, start != target else { return }
+        guard visible, !reduceMotion, start != target else { return }
 
         let animation = CABasicAnimation(keyPath: "bounds.size.width")
         animation.fromValue = start
         animation.toValue = target
-        animation.duration = 0.14
-        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        animation.duration = 0.064
+        animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.4, 0.55, 1)
         fill.add(animation, forKey: "level")
     }
 }
