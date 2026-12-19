@@ -25,7 +25,8 @@ brew install --quiet \
 	yq \
 	perltidy \
 	coreutils \
-	parallel
+	parallel \
+	fd
 
 brew install --quiet \
 	airfoil \
