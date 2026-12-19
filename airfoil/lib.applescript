@@ -1,7 +1,7 @@
 -- Edit percentages here. Run without arguments to restore this mix.
 property bluPercent : 70
 property homePercent : 30
-property stepPercent : 5
+property stepPercent : 10
 
 on run argv
     set mode to "set"
