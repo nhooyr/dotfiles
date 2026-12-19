@@ -7,6 +7,8 @@ Usage: airfoil-hud up | down | PERCENT | start | quit
   PERCENT    Preview a level from 0 to 100 without changing the speakers.
   start      Warm up the overlay without displaying it.
   quit       Quit the background helper. The next press starts it again.
+
+Hold either volume shortcut configured in Alfred to repeat at the macOS keyboard rate.
 """
 
 func fail(_ message: String) -> Never {
@@ -18,6 +20,60 @@ let executable = Bundle.main.executableURL!.resolvingSymlinksInPath()
 let scriptURL = executable.deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("lib.applescript")
 
+struct Hotkey: Codable {
+    let key: CGKeyCode
+    let modifiers: UInt64
+
+    @MainActor var held: Bool {
+        let required = CGEventFlags(rawValue: modifiers)
+        var mask: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        // Arrow and function keys can set Fn even without a physical Fn press.
+        if required.contains(.maskSecondaryFn) { mask.insert(.maskSecondaryFn) }
+        return Keyboard.modifiers.intersection(mask) == required.intersection(mask) && Keyboard.isDown(key)
+    }
+
+    // Follow the connections from hotkey triggers to the requested volume script.
+    static func read(_ command: String, from url: URL) -> [Hotkey] {
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+              let objects = plist["objects"] as? [[String: Any]],
+              let connections = plist["connections"] as? [String: [[String: Any]]] else { return [] }
+        let actions = Set(objects.compactMap { object -> String? in
+            guard object["type"] as? String == "alfred.workflow.action.script",
+                  let config = object["config"] as? [String: Any],
+                  let path = config["scriptfile"] as? String,
+                  (path as NSString).lastPathComponent == "airfoil-\(command).sh" else { return nil }
+            return object["uid"] as? String
+        })
+        return objects.compactMap { object in
+            guard object["type"] as? String == "alfred.workflow.trigger.hotkey",
+                  let uid = object["uid"] as? String, let links = connections[uid],
+                  links.contains(where: { actions.contains($0["destinationuid"] as? String ?? "") }),
+                  let config = object["config"] as? [String: Any],
+                  let key = config["hotkey"] as? CGKeyCode, key < 128,
+                  let modifiers = config["hotmod"] as? UInt64, key != 0 || modifiers != 0 else { return nil }
+            return Hotkey(key: key, modifiers: modifiers)
+        }
+    }
+}
+
+struct Request: Codable {
+    let command: String
+    // The server may have been started outside Alfred. Resolve the active
+    // workflow in each client. An unbound Alfred action is still asynchronous.
+    let hotkeys: [Hotkey]?
+
+    init(_ command: String) {
+        self.command = command
+        let env = ProcessInfo.processInfo.environment
+        hotkeys = env["alfred_workflow_uid"].map { uid in
+            guard let preferences = env["alfred_preferences"], command == "up" || command == "down" else { return [] }
+            let url = URL(fileURLWithPath: preferences).appendingPathComponent("workflows/\(uid)/info.plist")
+            return Hotkey.read(command, from: url)
+        }
+    }
+}
+
 // Main-thread presentation state. A reply settles one press, never the whole burst.
 @MainActor
 final class Controller {
@@ -27,13 +83,41 @@ final class Controller {
     private var anchor: Double?
     private var step = 0.0
     private var displayed: Double?
+    private var repetition: Task<Void, Error>?
 
     func reset() {
         anchor = nil
         displayed = nil
     }
 
-    func enqueue(_ direction: Double) {
+    func stopRepeating() {
+        repetition?.cancel()
+        repetition = nil
+    }
+
+    func press(_ command: String, hotkeys: [Hotkey]) {
+        let direction = command == "up" ? 1.0 : -1.0
+        enqueue(direction)
+        guard let hotkey = hotkeys.first(where: { $0.held }) else { return }
+        let delay = Keyboard.repeatDelay
+        guard delay.isFinite, delay > 0 else { return }
+        repetition = Task {
+            try await Task.sleep(for: .seconds(delay))
+            while !Task.isCancelled && hotkey.held {
+                let interval = Keyboard.repeatInterval
+                guard interval.isFinite, interval > 0 else { return }
+                // Skip busy ticks so a slow speaker can't queue steps past release.
+                if pending.isEmpty {
+                    guard let anchor, direction > 0 ? anchor < 100 : anchor > 0 else { return }
+                    enqueue(direction)
+                    Airfoil.shared.submit(command)
+                }
+                try await Task.sleep(for: .seconds(interval))
+            }
+        }
+    }
+
+    private func enqueue(_ direction: Double) {
         pending.append(direction)
         render(force: true)
     }
@@ -47,6 +131,7 @@ final class Controller {
     func finish(_ confirmed: Double?) {
         pending.removeFirst()
         if let confirmed { anchor = confirmed }
+        else if pending.isEmpty { stopRepeating() }
         render()
     }
 
@@ -68,8 +153,11 @@ final class Airfoil: @unchecked Sendable {
     private var source = ""
     private var script: NSAppleScript?
 
-    func handle(_ command: String, hotkey: Bool) throws -> String {
+    func handle(_ request: Request) throws -> String {
         dispatchPrecondition(condition: .onQueue(requests))
+        let command = request.command
+        // End the previous hold before draining the worker or changing scripts.
+        DispatchQueue.main.sync { Controller.shared.stopRepeating() }
         if command == "quit" {
             worker.sync {}
             requests.async { exit(0) }
@@ -85,16 +173,20 @@ final class Airfoil: @unchecked Sendable {
             DispatchQueue.main.sync { Controller.shared.reset() }
         }
         if adjust {
-            DispatchQueue.main.sync { Controller.shared.enqueue(command == "up" ? 1 : -1) }
+            DispatchQueue.main.sync { Controller.shared.press(command, hotkeys: request.hotkeys ?? []) }
         }
-        if hotkey && adjust {
-            worker.async {
-                let message = self.perform(command)
-                if !message.isEmpty { NSLog("Airfoil: %@", message) }
-            }
+        if request.hotkeys != nil && adjust {
+            submit(command)
             return ""
         }
         return worker.sync { perform(command) }
+    }
+
+    func submit(_ command: String) {
+        worker.async {
+            let message = self.perform(command)
+            if !message.isEmpty { NSLog("Airfoil: %@", message) }
+        }
     }
 
     private func perform(_ command: String) -> String {
@@ -160,12 +252,12 @@ guard args.count == 1 else { fail(usage) }
 let command = args[0]
 
 if command == "--serve" {
-    let port = CFMessagePortCreateLocal(nil, name, { @Sendable _, kind, data, _ in
+    let port = CFMessagePortCreateLocal(nil, name, { @Sendable _, _, data, _ in
         guard let data else { return nil }
-        let request = String(decoding: data as Data, as: UTF8.self)
         let message: String
         do {
-            message = try Airfoil.shared.handle(request, hotkey: kind == 1)
+            let request = try JSONDecoder().decode(Request.self, from: data as Data)
+            message = try Airfoil.shared.handle(request)
         } catch {
             message = error.localizedDescription
         }
@@ -203,8 +295,8 @@ if remote == nil {
 guard let remote else { fail("Cannot reach Airfoil overlay.") }
 var reply: Unmanaged<CFData>?
 // Alfred serializes repeated runs of each hotkey until its script returns.
-let hotkey = ProcessInfo.processInfo.environment["alfred_workflow_uid"] != nil
-let status = CFMessagePortSendRequest(remote, hotkey ? 1 : 0, Data(command.utf8) as CFData, 1, 60,
+let request = try JSONEncoder().encode(Request(command))
+let status = CFMessagePortSendRequest(remote, 0, request as CFData, 1, 60,
                                       CFRunLoopMode.defaultMode.rawValue, &reply)
 guard status == kCFMessagePortSuccess else { fail("Airfoil overlay did not respond.") }
 if let reply {

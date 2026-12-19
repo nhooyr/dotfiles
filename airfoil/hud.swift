@@ -1,6 +1,17 @@
 import AppKit
 
 @MainActor
+enum Keyboard {
+    static var repeatDelay: TimeInterval { NSEvent.keyRepeatDelay }
+    static var repeatInterval: TimeInterval { NSEvent.keyRepeatInterval }
+    static var modifiers: CGEventFlags { CGEventSource.flagsState(.hidSystemState) }
+
+    static func isDown(_ key: CGKeyCode) -> Bool {
+        CGEventSource.keyState(.hidSystemState, key: key)
+    }
+}
+
+@MainActor
 final class Highlight: NSView {
     override func draw(_ dirtyRect: NSRect) {
         let path = NSBezierPath(roundedRect: bounds, xRadius: 32, yRadius: 32)

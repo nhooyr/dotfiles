@@ -5,6 +5,7 @@ use FindBin;
 use lib $FindBin::Bin;
 use TestHelpers;
 use Test::More;
+use Time::HiRes qw(sleep);
 
 my $source = "$FindBin::Bin/../airfoil";
 
@@ -16,6 +17,25 @@ sub overlay {
     make_path( $build, "$dir/bin" );
     write_file( "$dir/Overlay.swift", <<'SWIFT' );
 import AppKit
+@MainActor
+enum Keyboard {
+    static var repeatDelay: TimeInterval { keys.contains("slow") ? 2 : 0.15 }
+    static var repeatInterval: TimeInterval { keys.contains("off") ? 0 : 0.06 }
+    static var keys: [String] {
+        let text = try? String(contentsOf: scriptURL.appendingPathExtension("keys"), encoding: .utf8)
+        return (text ?? "").components(separatedBy: " ")
+    }
+    static var modifiers: CGEventFlags {
+        var flags = CGEventFlags()
+        if keys.contains("cmd") { flags.insert(.maskCommand) }
+        if keys.contains("opt") { flags.insert(.maskAlternate) }
+        if keys.contains("ctrl") { flags.insert(.maskControl) }
+        if keys.contains("shift") { flags.insert(.maskShift) }
+        return flags
+    }
+    static func isDown(_ key: CGKeyCode) -> Bool { keys.contains(String(key)) }
+}
+
 @MainActor
 final class Overlay {
     static func run() { dispatchMain() }
@@ -134,15 +154,55 @@ APPLESCRIPT
 APPLESCRIPT
     write_file( $script,
         "property rejected : false\n" . ( $fake =~ s/set currentLevel to targetLevel/$gate/r ) );
+
+    # Start from an ordinary CLI session, then change the calling workflow in place.
+    local $ENV{alfred_preferences} = "$dir/Alfred Preferences";
+    my $workflow = "$ENV{alfred_preferences}/workflows/airfoil";
+    make_path($workflow);
+    my $shortcuts = sub {
+        my ( $up, $modifiers ) = @_;
+        my $plist = {
+            objects => [
+                {
+                    type   => 'alfred.workflow.trigger.hotkey',
+                    uid    => 'a',
+                    config => { hotkey => $up, hotmod => $modifiers }
+                },
+                {
+                    type   => 'alfred.workflow.trigger.hotkey',
+                    uid    => 'b',
+                    config => { hotkey => 27, hotmod => 1572864 }
+                },
+                {
+                    type   => 'alfred.workflow.action.script',
+                    uid    => 'c',
+                    config => { scriptfile => '/bin/airfoil-down.sh' }
+                },
+                {
+                    type   => 'alfred.workflow.action.script',
+                    uid    => 'd',
+                    config => { scriptfile => '/bin/airfoil-up.sh' }
+                }
+            ],
+            connections => { a => [ { destinationuid => 'd' } ], b => [ { destinationuid => 'c' } ] }
+        };
+        run_command( [ 'plutil', '-convert', 'xml1', '-o', "$workflow/info.plist", '-' ],
+            { input => encode_json($plist), check => 1 } );
+    };
+    $shortcuts->( 24, 1572864 );
     write_file( "$script.history", '' );
     {
         local $ENV{alfred_workflow_uid} = 'airfoil';
+        write_file( "$script.keys", 'cmd opt 24' );
         $run->( $hud, 'up' );
         for ( 1 .. 200 ) {
             last if -s "$script.history";
-            select undef, undef, undef, 0.01;
+            sleep 0.01;
         }
         is( read_file("$script.history"), '80.0 ', 'first step appears before the write completes' );
+        sleep 0.3;
+        is( read_file("$script.history"), '80.0 ', 'hold skips repeat ticks while a speaker is busy' );
+        write_file( "$script.keys", '' );
         $run->( $hud, 'up' );
         is( read_file("$script.history"), '80.0 90.0 ', 'a second press advances the pending level' );
     }
@@ -151,6 +211,100 @@ APPLESCRIPT
     is( read_file("$script.history"), '80.0 90.0 80.0 ', 'failure removes only its own step' );
     $run->( $hud, 'down' );
     like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'next press starts from confirmed volume' );
+
+    my $wait_for = sub {
+        my ($level) = @_;
+        for ( 1 .. 200 ) {
+            last if read_file("$script.history") =~ /$level\.0 /;
+            sleep 0.01;
+        }
+    };
+    write_file( $script,           $fake );
+    write_file( "$script.history", '' );
+    {
+        local $ENV{alfred_workflow_uid} = 'airfoil';
+        write_file( "$script.keys", 'cmd opt 27' );
+        $run->("$dir/bin/airfoil-down.sh");
+        $wait_for->(40);
+        write_file( "$script.keys", 'cmd 27' );
+        sleep 0.2;
+        is( read_file("$script.history"), '60.0 50.0 40.0 ', 'releasing Option stops a held decrease' );
+
+        write_file( "$script.keys", 'cmd opt 24' );
+        $run->("$dir/bin/airfoil-up.sh");
+        write_file( "$script.keys", 'cmd opt' );
+        sleep 0.3;
+        is( read_file("$script.history"), '60.0 50.0 40.0 50.0 ', 'key released during delay stays a tap' );
+
+        write_file( "$script.history", '' );
+        write_file( "$script.keys",    'cmd opt 24 27' );
+        $run->( $hud, 'down' );
+        $run->( $hud, 'up' );
+        $wait_for->(100);
+        sleep 0.15;
+        is(
+            read_file("$script.history"),
+            '40.0 50.0 60.0 70.0 80.0 90.0 100.0 ',
+            'new direction cancels the earlier hold and stops at maximum'
+        );
+    }
+    write_file( "$script.history", '' );
+    $run->( $hud, 'down' );
+    sleep 0.3;
+    is( read_file("$script.history"), '90.0 ', 'command-line adjustment never repeats' );
+    {
+        local $ENV{alfred_workflow_uid} = 'airfoil';
+        write_file( "$script.keys", '' );
+        $run->( $hud, 'down' );
+        sleep 0.3;
+        is( read_file("$script.history"),
+            '90.0 80.0 ', 'Alfred Remote without a shortcut stays a single step' );
+
+        write_file( $script, $fake =~ s/set currentLevel to targetLevel/error "Speaker unavailable"/r );
+        write_file( "$script.history", '' );
+        write_file( "$script.keys",    'cmd opt 24' );
+        $run->( $hud, 'up' );
+        $wait_for->(70);
+        sleep 0.3;
+        is( read_file("$script.history"), '80.0 70.0 ', 'a failed write rolls back and ends the hold' );
+
+        write_file( $script,           $fake );
+        write_file( "$script.history", '' );
+        $shortcuts->( 0, 393216 );    # Control-Shift-A
+        $run->( $hud, 'up' );
+        sleep 0.3;
+        is( read_file("$script.history"), '80.0 ', 'previous shortcut stops repeating after an Alfred edit' );
+        write_file( "$script.keys", 'ctrl shift 0' );
+        $run->( $hud, 'up' );
+        $wait_for->(100);
+        is(
+            read_file("$script.history"),
+            '80.0 90.0 100.0 ',
+            'edited key and modifiers repeat without restart'
+        );
+        like( read_file($snapshot), qr/^$pid /, 'same helper reads the new binding' );
+        $run->( $hud, 'down' );
+        sleep 0.3;
+        is( read_file("$script.history"), '80.0 90.0 100.0 90.0 ', 'only the connected action repeats' );
+
+        write_file( "$script.history", '' );
+        for my $setting (qw(slow off)) {
+            write_file( "$script.keys", "cmd opt 27 $setting" );
+            $run->( $hud, 'down' );
+            sleep 0.3;
+        }
+        is( read_file("$script.history"),
+            '80.0 70.0 ', 'new delay and disabled interval apply to later holds' );
+        write_file( "$workflow/info.plist", '' );
+        write_file( "$script.keys",         'cmd opt 27' );
+        $run->( $hud, 'down' );
+        sleep 0.3;
+        is(
+            read_file("$script.history"),
+            '80.0 70.0 60.0 ',
+            'unreadable bindings still allow one adjustment'
+        );
+    }
     isnt( run_command( [ $hud, 101 ] )->{returncode}, 0, 'rejects out-of-range levels' );
     $run->( $hud, 'quit' );
 }
