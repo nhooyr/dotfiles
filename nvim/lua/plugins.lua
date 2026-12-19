@@ -43,8 +43,10 @@ end
 
 plugins = {
 	{ src = 'https://github.com/nhooyr/copilot.vim.git', version = 'refresh-partial-accept-preview' },
-	{ src = 'https://github.com/nvim-treesitter/nvim-treesitter', version = 'main' },
+	{ src = 'https://github.com/nvim-treesitter/nvim-treesitter.git', version = 'main' },
+	{ src = 'https://github.com/mityu/vim-applescript.git', version = 'master' },
 }
+vim.cmd.packadd('vim-applescript')
 
 local config_dir = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
 if vim.api.nvim_list_runtime_paths()[1] ~= config_dir then

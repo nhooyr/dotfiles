@@ -7,8 +7,13 @@
     },
     "nvim-treesitter": {
       "rev": "feafc7bc77acdd9b9cb27b1c9a5f511940957130",
-      "src": "https://github.com/nvim-treesitter/nvim-treesitter",
+      "src": "https://github.com/nvim-treesitter/nvim-treesitter.git",
       "version": "'main'"
+    },
+    "vim-applescript": {
+      "rev": "a39af8fc7e4caf581366e2917d558f6232e4db36",
+      "src": "https://github.com/mityu/vim-applescript.git",
+      "version": "'master'"
     }
   }
 }
