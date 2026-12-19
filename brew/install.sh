@@ -21,4 +21,5 @@ brew install --quiet bat \
 	rust \
 	tree-sitter-cli \
 	vsce \
-	yq
+	yq \
+	perltidy
