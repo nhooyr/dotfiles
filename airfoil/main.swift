@@ -18,50 +18,135 @@ let executable = Bundle.main.executableURL!.resolvingSymlinksInPath()
 let scriptURL = executable.deletingLastPathComponent().deletingLastPathComponent()
     .appendingPathComponent("lib.applescript")
 
+// Main-thread presentation state. A reply settles one press, never the whole burst.
 @MainActor
 final class Controller {
     static let shared = Controller()
     let overlay = Overlay()
-    var script: NSAppleScript?
-    var source = ""
+    private var pending: [Double] = []
+    private var anchor: Double?
+    private var step = 0.0
+    private var displayed: Double?
 
-    func handle(_ command: String) throws -> String {
+    func reset() {
+        anchor = nil
+        displayed = nil
+    }
+
+    func enqueue(_ direction: Double) {
+        pending.append(direction)
+        render(force: true)
+    }
+
+    func prepared(_ volume: Volume) {
+        anchor = volume.previous
+        step = volume.step
+        render()
+    }
+
+    func finish(_ confirmed: Double?) {
+        pending.removeFirst()
+        if let confirmed { anchor = confirmed }
+        render()
+    }
+
+    private func render(force: Bool = false) {
+        guard let anchor else { return }
+        let target = pending.reduce(anchor) { min(100, max(0, $0 + $1 * step)) }
+        if !force, let displayed, abs(displayed - target) < 0.0001 { return }
+        overlay.show(Volume(level: target, step: step, previous: displayed ?? anchor))
+        displayed = target
+    }
+}
+
+// The serial request queue orders hotkeys. Only the worker touches the compiled
+// AppleScript, leaving AppKit free to animate while Airfoil processes writes.
+final class Airfoil: @unchecked Sendable {
+    static let shared = Airfoil()
+    let requests = DispatchQueue(label: "airfoil.requests", qos: .userInteractive)
+    private let worker = DispatchQueue(label: "airfoil.speakers", qos: .userInitiated)
+    private var source = ""
+    private var script: NSAppleScript?
+
+    func handle(_ command: String, hotkey: Bool) throws -> String {
+        dispatchPrecondition(condition: .onQueue(requests))
         if command == "quit" {
-            DispatchQueue.main.async { exit(0) }
+            worker.sync {}
+            requests.async { exit(0) }
             return ""
         }
         let preview = Double(command)
         let adjust = command == "up" || command == "down"
         guard adjust || command == "start" || (0...100).contains(preview ?? -1) else { return usage }
-
-        // Reuse the compiled script but pick up edits to the mix on the next press.
         let text = try String(contentsOf: scriptURL, encoding: .utf8)
         if text != source {
-            script = NSAppleScript(source: text)
+            worker.sync { script = NSAppleScript(source: text) }
             source = text
+            DispatchQueue.main.sync { Controller.shared.reset() }
         }
+        if adjust {
+            DispatchQueue.main.sync { Controller.shared.enqueue(command == "up" ? 1 : -1) }
+        }
+        if hotkey && adjust {
+            worker.async {
+                let message = self.perform(command)
+                if !message.isEmpty { NSLog("Airfoil: %@", message) }
+            }
+            return ""
+        }
+        return worker.sync { perform(command) }
+    }
+
+    private func perform(_ command: String) -> String {
+        let adjust = command == "up" || command == "down"
+        var confirmed: Double?
+        defer {
+            if adjust {
+                DispatchQueue.main.sync { Controller.shared.finish(confirmed) }
+            }
+        }
+        do {
+            let result = try call("preparelevel", NSAppleEventDescriptor(string: adjust ? command : "preview"))
+            guard let level = result.atIndex(1)?.doubleValue, let step = result.atIndex(2)?.doubleValue,
+                  let previous = result.atIndex(3)?.doubleValue, (0...100).contains(previous),
+                  (0...100).contains(level), step > 0, step <= 100 else { return "Invalid Airfoil volume response." }
+            if adjust {
+                let volume = Volume(level: level, step: step, previous: previous)
+                DispatchQueue.main.sync { Controller.shared.prepared(volume) }
+                _ = try call("applylevel", NSAppleEventDescriptor(double: level))
+                confirmed = level
+            } else if let preview = Double(command) {
+                DispatchQueue.main.sync {
+                    Controller.shared.reset()
+                    Controller.shared.overlay.show(Volume(level: preview, step: step, previous: preview))
+                }
+            }
+            return ""
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    private func call(_ handler: String, _ argument: NSAppleEventDescriptor) throws -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: AEEventClass(kASAppleScriptSuite), eventID: AEEventID(kASSubroutineEvent),
             targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
             transactionID: AETransactionID(kAnyTransactionID))
-        event.setParam(NSAppleEventDescriptor(string: "adjust"), forKeyword: AEKeyword(keyASSubroutineName))
+        event.setParam(NSAppleEventDescriptor(string: handler), forKeyword: AEKeyword(keyASSubroutineName))
         let arguments = NSAppleEventDescriptor.list()
-        arguments.insert(NSAppleEventDescriptor(string: adjust ? command : "preview"), at: 1)
+        arguments.insert(argument, at: 1)
         event.setParam(arguments, forKeyword: AEKeyword(keyDirectObject))
         var error: NSDictionary?
         let result = script?.executeAppleEvent(event, error: &error)
-        if let message = error?[NSAppleScript.errorMessage] as? String { return message }
-        guard let level = result?.atIndex(1)?.doubleValue, let step = result?.atIndex(2)?.doubleValue,
-              let previous = result?.atIndex(3)?.doubleValue, (0...100).contains(previous),
-              (0...100).contains(level), step > 0, step <= 100 else { return "Invalid Airfoil volume response." }
-        if command != "start" {
-            overlay.show(Volume(level: preview ?? level, step: step, previous: preview ?? previous))
+        guard let result, error == nil else {
+            let message = error?[NSAppleScript.errorMessage] as? String ?? "Cannot run Airfoil script."
+            throw NSError(domain: "Airfoil", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
         }
-        return ""
+        return result
     }
 }
 
-// A single per-build message port keeps hotkeys ordered and returns script errors to Alfred.
+// A single per-build message port keeps hotkeys ordered and reports errors to CLI callers.
 let binary = open(executable.path, O_RDONLY | O_CLOEXEC)
 var info = stat()
 guard binary >= 0, fstat(binary, &info) == 0 else { fail("Cannot identify Airfoil helper.") }
@@ -75,19 +160,19 @@ guard args.count == 1 else { fail(usage) }
 let command = args[0]
 
 if command == "--serve" {
-    let port = CFMessagePortCreateLocal(nil, name, { _, _, data, _ in
+    let port = CFMessagePortCreateLocal(nil, name, { @Sendable _, kind, data, _ in
         guard let data else { return nil }
         let request = String(decoding: data as Data, as: UTF8.self)
         let message: String
         do {
-            message = try MainActor.assumeIsolated { try Controller.shared.handle(request) }
+            message = try Airfoil.shared.handle(request, hotkey: kind == 1)
         } catch {
             message = error.localizedDescription
         }
         return Unmanaged.passRetained(Data(message.utf8) as CFData)
     }, nil, nil)
     guard let port else { fail("Cannot start Airfoil message port.") }
-    CFMessagePortSetDispatchQueue(port, .main)
+    CFMessagePortSetDispatchQueue(port, Airfoil.shared.requests)
     let replacement = DispatchSource.makeFileSystemObjectSource(fileDescriptor: binary, eventMask: [.delete, .rename], queue: .main)
     replacement.setEventHandler { exit(0) }
     replacement.resume()
@@ -117,7 +202,9 @@ if remote == nil {
 }
 guard let remote else { fail("Cannot reach Airfoil overlay.") }
 var reply: Unmanaged<CFData>?
-let status = CFMessagePortSendRequest(remote, 0, Data(command.utf8) as CFData, 1, 60,
+// Alfred serializes repeated runs of each hotkey until its script returns.
+let hotkey = ProcessInfo.processInfo.environment["alfred_workflow_uid"] != nil
+let status = CFMessagePortSendRequest(remote, hotkey ? 1 : 0, Data(command.utf8) as CFData, 1, 60,
                                       CFRunLoopMode.defaultMode.rawValue, &reply)
 guard status == kCFMessagePortSuccess else { fail("Airfoil overlay did not respond.") }
 if let reply {

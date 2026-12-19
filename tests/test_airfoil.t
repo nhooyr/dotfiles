@@ -21,6 +21,9 @@ final class Overlay {
     static func run() { dispatchMain() }
 
     func show(_ volume: Volume) {
+        let history = scriptURL.appendingPathExtension("history")
+        let entries = (try? String(contentsOf: history, encoding: .utf8)) ?? ""
+        try! (entries + "\(volume.level) ").write(to: history, atomically: true, encoding: .utf8)
         let bars = volume.segments(width: 213, scale: 2)
         let snapshot = "\(getpid()) \(volume.level) \(bars.count) \(bars.last!.width)"
         try! snapshot.write(to: scriptURL.appendingPathExtension("snapshot"), atomically: true, encoding: .utf8)
@@ -41,14 +44,17 @@ SWIFT
     my $fake     = <<'APPLESCRIPT';
 property stepPercent : 10
 property currentLevel : 70
-on adjust(mode)
-    set previousLevel to currentLevel
-    if mode is "up" then set currentLevel to currentLevel + stepPercent
-    if mode is "down" then set currentLevel to currentLevel - stepPercent
-    if currentLevel > 100 then set currentLevel to 100
-    if currentLevel < 0 then set currentLevel to 0
-    return {currentLevel, stepPercent, previousLevel}
-end adjust
+on prepareLevel(mode)
+    set targetLevel to currentLevel
+    if mode is "up" then set targetLevel to targetLevel + stepPercent
+    if mode is "down" then set targetLevel to targetLevel - stepPercent
+    if targetLevel > 100 then set targetLevel to 100
+    if targetLevel < 0 then set targetLevel to 0
+    return {targetLevel, stepPercent, currentLevel}
+end prepareLevel
+on applyLevel(targetLevel)
+    set currentLevel to targetLevel
+end applyLevel
 APPLESCRIPT
     write_file( $script, $fake );
 
@@ -61,6 +67,7 @@ APPLESCRIPT
     }
 
     my $run = sub { run_command( [@_], { check => 1, timeout => 15 } ) };
+    local $ENV{AIRFOIL_RELEASE} = "$dir/release";
     $run->( $hud, 'start' );
     ok( !-e $snapshot, 'warm-up leaves the panel hidden' );
     $run->("$dir/bin/airfoil-up.sh");
@@ -87,8 +94,39 @@ APPLESCRIPT
     like( read_file($snapshot), qr/^$pid 0\.0 4 /, 'zero level retains the empty segments' );
     write_file( $script, $fake =~ s/: 10/: 0/r );
     isnt( run_command( [ $hud, 'up' ] )->{returncode}, 0, 'invalid step fails without drawing' );
-    write_file( $script, qq{on adjust(mode)\nerror "Disable linked volume"\nend adjust\n} );
+    write_file( $script, $fake =~ s/set currentLevel to targetLevel/error "Disable linked volume"/r );
     like( run_command( [ $hud, 'down' ] )->{stderr}, qr/Disable linked volume/, 'returns script errors' );
+    like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'failed decrease restores the prior level' );
+    is( read_file("$script.motion"), '127.8 0.0 149.1', 'rollback animates from the rejected level' );
+
+    # Hold the first write open and reject it only after a second press.
+    my $gate = <<'APPLESCRIPT';
+    if not rejected then
+        set rejected to true
+        do shell script "for i in {1..100}; do [ -f \"$AIRFOIL_RELEASE\" ] && exit 0; sleep 0.05; done; exit 1"
+        error "Speaker unavailable"
+    end if
+    set currentLevel to targetLevel
+APPLESCRIPT
+    write_file( $script,
+        "property rejected : false\n" . ( $fake =~ s/set currentLevel to targetLevel/$gate/r ) );
+    write_file( "$script.history", '' );
+    {
+        local $ENV{alfred_workflow_uid} = 'airfoil';
+        $run->( $hud, 'up' );
+        for ( 1 .. 200 ) {
+            last if -s "$script.history";
+            select undef, undef, undef, 0.01;
+        }
+        is( read_file("$script.history"), '80.0 ', 'first step appears before the write completes' );
+        $run->( $hud, 'up' );
+        is( read_file("$script.history"), '80.0 90.0 ', 'a second press advances the pending level' );
+    }
+    write_file( $ENV{AIRFOIL_RELEASE}, '' );
+    $run->( $hud, 'start' );
+    is( read_file("$script.history"), '80.0 90.0 80.0 ', 'failure removes only its own step' );
+    $run->( $hud, 'down' );
+    like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'next press starts from confirmed volume' );
     isnt( run_command( [ $hud, 101 ] )->{returncode}, 0, 'rejects out-of-range levels' );
     $run->( $hud, 'quit' );
 }
