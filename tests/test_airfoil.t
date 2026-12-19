@@ -96,8 +96,8 @@ APPLESCRIPT
     is( read_file("$script.motion"), '170.4 0.0 149.1', 'right edge moves back from 80% to 70%' );
     is(
         read_file("$script.glide"),
-        '0.064 [0.2, 0.4, 0.55, 1.0]',
-        'visible meter follows the measured easing curve over 64 ms'
+        '0.124 [0.2, 0.4, 0.55, 1.0]',
+        'visible meter follows the measured easing curve over 124 ms'
     );
 
     write_file( $script, $fake =~ s/: 70/: 95/r );

@@ -71,7 +71,7 @@ final class Meter {
         let animation = CABasicAnimation(keyPath: "bounds.size.width")
         animation.fromValue = start
         animation.toValue = target
-        animation.duration = 0.064
+        animation.duration = 0.124
         animation.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.4, 0.55, 1)
         fill.add(animation, forKey: "level")
     }
