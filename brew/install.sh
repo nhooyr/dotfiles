@@ -9,7 +9,8 @@ else
 	printf 'dotfiles: brew: %s: skipping.\n' "${0##*/}" >&2
 fi
 
-brew install --quiet bat \
+brew install --quiet \
+	bat \
 	duti \
 	fish \
 	fish-lsp \
@@ -22,4 +23,15 @@ brew install --quiet bat \
 	tree-sitter-cli \
 	vsce \
 	yq \
-	perltidy
+	perltidy \
+	fastrawviewer
+
+brew install --quiet \
+	airfoil \
+	alfred \
+	chatgpt \
+	discord \
+	fastrawviewer \
+	google-chrome \
+	spotify \
+	visual-studio-code
