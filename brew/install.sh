@@ -24,7 +24,8 @@ brew install --quiet \
 	vsce \
 	yq \
 	perltidy \
-	fastrawviewer
+	coreutils \
+	parallel
 
 brew install --quiet \
 	airfoil \
