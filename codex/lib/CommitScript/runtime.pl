@@ -306,10 +306,8 @@ sub finish_attempt {
 
     # Report the published commit, not the detached candidate used for review.
     my $branch = $state->{head_content} =~ m{^ref: refs/heads/(.+)$} ? $1 : 'detached HEAD';
-    my ( $shown, $summary ) = capture_result(
-        'show', '--format=format:%h] %s', '--shortstat', '--summary', '--no-notes', '--no-show-signature',
-        $state->{candidate}
-    );
+    my ( $shown, $summary ) = capture_result( 'show', '--format=format:%h] %s',
+        '--shortstat', '--summary', '--no-notes', '--no-show-signature', $state->{candidate} );
     print "[$branch $summary\n" if $shown;
 }
 
