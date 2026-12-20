@@ -20,7 +20,13 @@ case "$*" in
 '-t output -a') echo "$OUTPUT" ;;
 '-t input -a') echo "$INPUT" ;;
 '-t output -c') echo "$CURRENT_OUTPUT" ;;
-'-t input -c') echo "$CURRENT_INPUT" ;;
+'-t input -c')
+    if [ -n "$NEXT_INPUT" ] && [ -s "$SLEEPS" ]; then
+        echo "$NEXT_INPUT"
+    else
+        echo "$CURRENT_INPUT"
+    fi
+    ;;
 *) echo "$*" ;;
 esac
 SH
@@ -32,10 +38,12 @@ case "$*" in
 *) exit 1 ;;
 esac
 SH
-    write_file( "$dir/sleep",     "#!/bin/sh\nexit 0\n" );
+    local $ENV{SLEEPS} = "$dir/sleeps";
+    write_file( "$dir/sleep",     "#!/bin/sh\necho sleep >>\"\$SLEEPS\"\n" );
     write_file( "$dir/osascript", "#!/bin/sh\necho playback\n" );
     chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript sleep);
     my $run = sub { run_command( [@_], { check => 1 } )->{stdout} };
+
     for my $command (@commands) {
         for my $flag (qw(-h --help)) {
             like( $run->( $command, $flag ), qr/^Usage:/, "$command $flag" );
@@ -55,10 +63,13 @@ SH
         'aqblu-up still connects Bluetooth first'
     );
     is(
-        $run->( 'aqair-up.sh', '--mic-only' ),
+        $run->( 'aqblu-up.sh', '--mic-only' ),
         "-t input -s $ENV{INPUT}\n",
         'a Bluetooth automation leaves aqblu output alone'
     );
+    ok( !-e $ENV{SLEEPS}, 'does not sleep when Bluetooth already took the mic' );
+    is( run_command( [ 'aqblu-up.sh', '--devices-only', '--mic-only' ] )->{returncode},
+        2, 'rejects conflicting audio options' );
     $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
     is(
         $run->('aqblu-up.sh'),
@@ -81,6 +92,11 @@ SH
     $ENV{OUTPUT} .= "\naqair";
     $ENV{CURRENT_INPUT} = 'aqair';
     is(
+        $run->( 'aqair-up.sh', '--mic-only' ),
+        "-t input -s $ENV{INPUT}\n",
+        'restores the laptop microphone without connecting AirPods or changing output'
+    );
+    is(
         $run->('aqair-up.sh'),
         "connect 74-3f-8e-e9-b8-5b\n-t output -s aqair\n-t input -s MacBook Pro Microphone\n",
         'connects by Bluetooth address, selects aqair by audio name and restores the laptop microphone'
@@ -94,7 +110,22 @@ SH
         'keeps connected AirPods and selects the display mic'
     );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
-    is( $run->( 'aqair-up.sh', '--mic-only' ), '', 'leaves the preferred microphone alone' );
+
+    for my $device (qw(aqair aqblu)) {
+        my $command = "$device-up.sh";
+        write_file( $ENV{SLEEPS}, '' );
+        local $ENV{NEXT_INPUT} = $device;
+        is(
+            $run->( $command, '--mic-only' ),
+            "-t input -s $ENV{INPUT}\n",
+            "restores input after a late switch to $device"
+        );
+        is( read_file( $ENV{SLEEPS} ), "sleep\n", "stops waiting as soon as $device takes over" );
+        write_file( $ENV{SLEEPS}, '' );
+        $ENV{NEXT_INPUT} = $device eq 'aqair' ? 'aqblu' : 'aqair';
+        is( $run->( $command, '--mic-only' ), '',             "$command leaves the other microphone alone" );
+        is( read_file( $ENV{SLEEPS} ),        "sleep\n" x 10, "stops polling if $device never takes over" );
+    }
 }
 
 sub playback {

@@ -1,10 +1,10 @@
 # Make Homebrew commands available when launched from Shortcuts.
 PATH="$PATH:/opt/homebrew/bin"
 
-# Wait for an available (-a) or current (-c) output.
-wait_for_audio_output() {
+# Match a current (-c) or available (-a) device by its full name.
+wait_for_audio_device() {
 	attempts=0
-	until SwitchAudioSource -t output "$1" | grep -Fxq "$2"; do
+	until SwitchAudioSource -t "$1" "$2" | grep -Fxq "$3"; do
 		if [ "$attempts" -ge 10 ]; then return 1; fi
 		sleep 1
 		attempts=$((attempts + 1))
