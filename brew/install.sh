@@ -29,7 +29,8 @@ brew install --quiet \
 	fd \
 	blueutil \
 	switchaudio-osx \
-	gh
+	gh \
+	go
 
 brew install --quiet \
 	airfoil \
@@ -42,3 +43,13 @@ brew install --quiet \
 	visual-studio-code \
 	slack \
 	zoom
+
+npm install -g \
+	@olrtg/emmet-language-server \
+	vscode-langservers-extracted \
+	pyright \
+	typescript-language-server \
+	typescript-language-server
+
+export GOPATH=~/.local/share/gopath
+go install golang.org/x/tools/gopls@latest
