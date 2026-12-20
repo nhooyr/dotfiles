@@ -3,3 +3,4 @@
 __pycache__
 alfred/Alfred.alfredpreferences/snippets/*
 !alfred/Alfred.alfredpreferences/snippets/aqsnow
+alfred/Alfred.alfredpreferences/workflows/
