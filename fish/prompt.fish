@@ -26,8 +26,9 @@ function fish_prompt
     set -l last_status "$status"
     git_prompt_ensure
 
+    set -l prompt_status
     test "$last_status" -ne 0; and \
-        set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
+        set prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
 
     printf '%s %s%s%s\n' "$(prompt_login)" "$__prompt_cwd_color$(dirali "$PWD")$__prompt_normal" \
         "$__git_prompt" "$prompt_status"
@@ -36,8 +37,9 @@ function fish_prompt
         "$__prompt_normal"
 end
 function fish_title
+    set -l ssh
     set -q SSH_TTY; and \
-        set -l ssh "[$(string sub -l 10 -- "$hostname")] "
+        set ssh "[$(string sub -l 10 -- "$hostname")] "
     set -l command "$argv[1]"
     if test -z "$command"
         set command "$(status current-command)"
