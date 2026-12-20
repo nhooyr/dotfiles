@@ -350,6 +350,7 @@ vnoremap <C-a> <Esc>`<i
 vnoremap <c-e> <Esc>`>a
 xnoremap I <Esc>`<i
 xnoremap A <Esc>`>a
+snoremap <C-d> <Esc><C-d>
 
 function s:is_config_file(path) abort
 	let path = resolve(a:path)
