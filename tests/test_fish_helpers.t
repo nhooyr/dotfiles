@@ -728,6 +728,19 @@ FISH
     is( $result->{stdout}, "0\n", 'registration and initialization do not rewrite exported names or values' );
 }
 
+sub directory_aliases_can_share_local_names {
+    my ($self) = @_;
+    my $result = fish( $self, <<'FISH' );
+set -eg diralis
+set -g name "$TEST_ROOT"
+set -g target "$TEST_ROOT/bin"
+diralis_add name target; or exit 1
+dirali "$TEST_ROOT/file"
+dirali "$TEST_ROOT/bin/file"
+FISH
+    is( $result->{stdout}, "\$name/file\n\$target/file\n", 'local variables do not hide directory aliases' );
+}
+
 sub relative_directory_aliases_are_rejected {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
@@ -783,6 +796,7 @@ FISH
 
 run_cases(
     {
+        directory_aliases_can_share_local_names           => \&directory_aliases_can_share_local_names,
         relative_directory_aliases_are_rejected           => \&relative_directory_aliases_are_rejected,
         alias_reregistration_refreshes_resolved_paths     => \&alias_reregistration_refreshes_resolved_paths,
         rendezvous_routes_both_file_pickers               => \&rendezvous_routes_both_file_pickers,

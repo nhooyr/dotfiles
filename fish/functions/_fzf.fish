@@ -123,10 +123,11 @@ function fzf_path_widget --argument-names widget
 
     set -l dirs
     for name in $diralis
-        test -d "$$name"; or continue
+        set -l directory "$(__dirali_value "$name")"
+        test -d "$directory"; or continue
         set -l direnv '$'$name
         test "$name" = HOME; and set direnv '~'
-        set -a dirs --dirali "$direnv" "$$name"
+        set -a dirs --dirali "$direnv" "$directory"
         test "$name" = nhooyr; and set global_alias "$direnv"
     end
 
@@ -206,7 +207,7 @@ function fzf_path_widget --argument-names widget
                         test "$name" = HOME; and set direnv '~'
                         if test "$target" = "$direnv"; or string match -q -- "$direnv/*" "$target"
                             set -l suffix $(string split --max 1 -- "$direnv" "$target")[2]
-                            set target "$$name$suffix"
+                            set target "$(__dirali_value "$name")$suffix"
                             break
                         end
                     end

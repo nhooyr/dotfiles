@@ -525,8 +525,15 @@ fzf_path_widget "$current_widget"
 test "$inserted" = '-- $secrets/init.sh '; or exit 5
 set -e test_command
 chmod -x "$secrets/init.sh"
-fzf_path_widget "$current_widget"
-test "$inserted" = 'nvim -- $secrets/init.sh '; or exit 6
+# The search directory and selected path must not shadow these aliases.
+for alias in dir target
+    set -g "$alias" "$secrets"
+    set -g diralis nhooyr "$alias"
+    set -g requested '$'"$alias/init.sh"
+    fzf_path_widget "$current_widget"
+    test "$inserted" = "nvim -- $requested "; or exit 6
+end
+set -g diralis nhooyr secrets
 chmod +x "$secrets/init.sh"
 printf '#!/bin/sh\n' > "$secrets/second.sh"
 chmod +x "$secrets/second.sh"

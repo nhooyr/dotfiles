@@ -6,7 +6,7 @@ function dirali --argument-names target
     set -l aliased "$target"
     set -l longest 0
     for name in $diralis
-        set -l source "$$name"
+        set -l source "$(__dirali_value "$name")"
         test -n "$source"; or continue
         if not string match -q '/*' -- "$source"
             printf 'dirali: alias %s requires an absolute path: %s\n' "$name" "$source" >&2

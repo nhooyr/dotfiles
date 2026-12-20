@@ -877,7 +877,8 @@ sub custom_output_is_standalone_and_wraps_messages {
     my $installation = "$self->{temporary}/installation";
     make_path( "$installation/codex/lib/CommitScript", "$installation/fish/functions" );
     for my $path (
-        qw(codex/commitgen codex/lib/CommitScript.pm codex/lib/CommitScript/runtime.pl fish/functions/dirali.fish)
+        qw(codex/commitgen codex/lib/CommitScript.pm codex/lib/CommitScript/runtime.pl
+        fish/functions/__dirali_value.fish fish/functions/dirali.fish)
       )
     {
         copy_preserve( "$root/$path", "$installation/$path" );
@@ -892,14 +893,14 @@ sub custom_output_is_standalone_and_wraps_messages {
     ok( -x $output,                  'custom output path with spaces is executable' );
     ok( !-e "$self->{repo}/.commit", 'custom output leaves the default path untouched' );
     remove_tree($installation);
-    $self->{env}{DIRALIS}          = 'project';
-    $self->{env}{project}          = $self->{repo};
+    $self->{env}{DIRALIS}          = 'target';
+    $self->{env}{target}           = $self->{repo};
     $self->{env}{TEST_FAIL_EDITOR} = 1;
     $result = run_command( [$output], { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
     isnt( $result->{returncode}, 0, 'cancel the first standalone review' );
     like(
         $result->{stderr},
-        qr{^Recovery files: \$project/\.git/commitgen/\w+$}m,
+        qr{^Recovery files: \$target/\.git/commitgen/\w+$}m,
         'standalone helper can abbreviate recovery paths after its generator is removed'
     );
     delete $self->{env}{TEST_FAIL_EDITOR};

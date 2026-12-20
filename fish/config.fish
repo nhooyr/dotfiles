@@ -476,13 +476,14 @@ function diralis_add
         set -gx DIRALIS ''
     end
     for name in $argv
-        if test -n "$$name"; and not string match -q '/*' -- "$$name"
-            printf 'diralis_add: alias %s requires an absolute path: %s\n' "$name" "$$name" >&2
+        set -l value "$(__dirali_value "$name")"
+        if test -n "$value"; and not string match -q '/*' -- "$value"
+            printf 'diralis_add: alias %s requires an absolute path: %s\n' "$name" "$value" >&2
             return 1
         end
         set -e "__dirali_$name"
-        if not set -qx "$name"
-            set -gx "$name" "$$name"
+        if not set -qgx "$name"
+            set -gx "$name" "$value"
         end
         contains -- "$name" $diralis; and continue
         set -ga diralis "$name"
