@@ -9,6 +9,84 @@ use Time::HiRes qw(sleep);
 
 my $source = "$FindBin::Bin/../airfoil";
 
+# Keep the real discovery, volume math and rollback. Replace only the Airfoil calls.
+sub mix_script {
+    my (@speakers) = @_;
+    my $script = read_file("$source/lib.applescript");
+    $script =~ s/^on speakerNames\(\).*//ms or die 'Cannot isolate the Airfoil handlers';
+    die 'Unexpected app access in simulated mix' if $script =~ /tell application/i;
+    $script =~ s/^property bluPercent : .*/property bluPercent : 70/m;
+    $script =~ s/^property homPercent : .*/property homPercent : 30/m;
+    $script =~ s/^property stepPercent : .*/property stepPercent : 10/m;
+    my $names = join ', ', map { qq{"$_"} } @speakers;
+    return $script . "on speakerNames()\nreturn {$names}\nend speakerNames\n" . <<'APPLESCRIPT';
+on checkUnlinked()
+end checkUnlinked
+on readLevel(outputName)
+    if outputName is "aqblu" then return 0.7
+    return 0.3
+end readLevel
+on writeLevel(outputName, newLevel)
+    log (outputName & "=" & (round (newLevel * 10000)))
+end writeLevel
+APPLESCRIPT
+}
+
+sub mix {
+    plan skip_all => 'Airfoil requires macOS' unless $^O eq 'darwin';
+    my $run = sub {
+        my ( $script, @args ) = @_;
+        return run_command( [ 'osascript', '-', @args ], { input => $script } );
+    };
+    my @names  = qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest);
+    my $all    = mix_script(@names);
+    my $result = $run->($all);
+    is( $result->{returncode}, 0, 'restore succeeds with all four speakers' );
+    is(
+        $result->{stderr},
+        "aqhom-guest=3000\naqhom-night=3000\naqhom-coffee-left=3000\naqblu=7000\n",
+        'all four receive the configured mix with the loudest last'
+    );
+
+    for my $mask ( 1 .. 15 ) {
+        my @available = @names[ grep { $mask & ( 1 << $_ ) } 0 .. $#names ];
+        my $up        = $run->( mix_script(@available), 'up' );
+        my @writes    = sort grep { /=/ } split /\n/, $up->{stderr};
+        my @expected  = sort map  { $_ . ( $_ eq 'aqblu' ? '=8000' : '=3429' ) } @available;
+        is_deeply( \@writes, \@expected, 'adjusts exactly ' . join( ', ', @available ) );
+    }
+    my $partial = mix_script(qw(aqhom-night aqhom-guest-other unrelated));
+    $result = $run->( $partial, 'up' );
+    is( $result->{returncode}, 0, 'one matching speaker is enough' );
+    is(
+        $result->{stderr},
+        "aqhom-night=3429\nMissing speakers: aqblu, aqhom-coffee, aqhom-guest\n",
+        'a quieter speaker preserves the ratio and every missing name is reported'
+    );
+    $result = $run->( $partial, 'down' );
+    like( $result->{stderr}, qr/^aqhom-night=2571\n/, 'decreases use the same full-mix scale' );
+    $result = $run->($partial);
+    like( $result->{stderr}, qr/^aqhom-night=3000\n/, 'restore preserves the quieter speaker setting' );
+    $result = $run->( $partial =~ s/homPercent : 30/homPercent : 0/r, 'up' );
+    like( $result->{stderr}, qr/^aqhom-night=0\n/, 'a zero-weight survivor stays muted' );
+
+    my $broken = $all =~ s/    log /    if outputName is "aqblu" then error "Write failed"\n    log /r;
+    $result = $run->( $broken, 'up' );
+    isnt( $result->{returncode}, 0, 'a genuine write error remains an error' );
+    like(
+        $result->{stderr},
+        qr/aqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\n.*Write failed/,
+        'failure on the fourth write restores all three earlier volumes'
+    );
+    $result = $run->( mix_script('unrelated'), 'up' );
+    isnt( $result->{returncode}, 0, 'no matching speakers is an error' );
+    like(
+        $result->{stderr},
+        qr/No configured Airfoil speakers found.*aqblu.*aqhom-coffee.*aqhom-night.*aqhom-guest/,
+        'no-match error names all configured speakers'
+    );
+}
+
 sub overlay {
     plan skip_all => 'Airfoil requires macOS' unless $^O eq 'darwin';
     my $dir   = tempdir( 'airfoil-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
@@ -91,6 +169,7 @@ on prepareLevel(mode)
 end prepareLevel
 on applyLevel(targetLevel)
     set currentLevel to targetLevel
+    return ""
 end applyLevel
 APPLESCRIPT
     write_file( $script, $fake );
@@ -305,8 +384,20 @@ APPLESCRIPT
             'unreadable bindings still allow one adjustment'
         );
     }
+    write_file( $script, mix_script('aqhom-night') );
+    my $partial = $run->( $hud, 'up' );
+    like(
+        $partial->{stderr},
+        qr/Missing speakers: aqblu, aqhom-coffee, aqhom-guest/,
+        'the helper returns missing speakers as a warning with a successful exit'
+    );
+    like( read_file($snapshot), qr/^$pid 80\.0 /, 'partial success confirms the new volume' );
+    write_file( $script, mix_script() );
+    my $offline = run_command( [ $hud, 'up' ] );
+    isnt( $offline->{returncode}, 0, 'the helper fails with no speakers' );
+    like( $offline->{stderr}, qr/No configured Airfoil speakers found/, 'the helper explains the failure' );
     isnt( run_command( [ $hud, 101 ] )->{returncode}, 0, 'rejects out-of-range levels' );
     $run->( $hud, 'quit' );
 }
 
-run_cases( { overlay => \&overlay } );
+run_cases( { mix => \&mix, overlay => \&overlay } );

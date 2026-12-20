@@ -144,6 +144,11 @@ final class Controller {
     }
 }
 
+struct Reply: Codable {
+    var warning: String?
+    var error: String?
+}
+
 // The serial request queue orders hotkeys. Only the worker touches the compiled
 // AppleScript, leaving AppKit free to animate while Airfoil processes writes.
 final class Airfoil: @unchecked Sendable {
@@ -153,7 +158,7 @@ final class Airfoil: @unchecked Sendable {
     private var source = ""
     private var script: NSAppleScript?
 
-    func handle(_ request: Request) throws -> String {
+    func handle(_ request: Request) throws -> Reply {
         dispatchPrecondition(condition: .onQueue(requests))
         let command = request.command
         // End the previous hold before draining the worker or changing scripts.
@@ -161,11 +166,11 @@ final class Airfoil: @unchecked Sendable {
         if command == "quit" {
             worker.sync {}
             requests.async { exit(0) }
-            return ""
+            return Reply()
         }
         let preview = Double(command)
         let adjust = command == "up" || command == "down"
-        guard adjust || command == "start" || (0...100).contains(preview ?? -1) else { return usage }
+        guard adjust || command == "start" || (0...100).contains(preview ?? -1) else { return Reply(error: usage) }
         let text = try String(contentsOf: scriptURL, encoding: .utf8)
         if text != source {
             worker.sync { script = NSAppleScript(source: text) }
@@ -177,19 +182,19 @@ final class Airfoil: @unchecked Sendable {
         }
         if request.hotkeys != nil && adjust {
             submit(command)
-            return ""
+            return Reply()
         }
         return worker.sync { perform(command) }
     }
 
     func submit(_ command: String) {
         worker.async {
-            let message = self.perform(command)
-            if !message.isEmpty { NSLog("Airfoil: %@", message) }
+            let reply = self.perform(command)
+            if let message = reply.error ?? reply.warning { NSLog("Airfoil: %@", message) }
         }
     }
 
-    private func perform(_ command: String) -> String {
+    private func perform(_ command: String) -> Reply {
         let adjust = command == "up" || command == "down"
         var confirmed: Double?
         defer {
@@ -201,21 +206,24 @@ final class Airfoil: @unchecked Sendable {
             let result = try call("preparelevel", NSAppleEventDescriptor(string: adjust ? command : "preview"))
             guard let level = result.atIndex(1)?.doubleValue, let step = result.atIndex(2)?.doubleValue,
                   let previous = result.atIndex(3)?.doubleValue, (0...100).contains(previous),
-                  (0...100).contains(level), step > 0, step <= 100 else { return "Invalid Airfoil volume response." }
+                  (0...100).contains(level), step > 0, step <= 100 else {
+                return Reply(error: "Invalid Airfoil volume response.")
+            }
             if adjust {
                 let volume = Volume(level: level, step: step, previous: previous)
                 DispatchQueue.main.sync { Controller.shared.prepared(volume) }
-                _ = try call("applylevel", NSAppleEventDescriptor(double: level))
+                let warning = try call("applylevel", NSAppleEventDescriptor(double: level)).stringValue
                 confirmed = level
+                if let warning, !warning.isEmpty { return Reply(warning: warning) }
             } else if let preview = Double(command) {
                 DispatchQueue.main.sync {
                     Controller.shared.reset()
                     Controller.shared.overlay.show(Volume(level: preview, step: step, previous: preview))
                 }
             }
-            return ""
+            return Reply()
         } catch {
-            return error.localizedDescription
+            return Reply(error: error.localizedDescription)
         }
     }
 
@@ -254,14 +262,14 @@ let command = args[0]
 if command == "--serve" {
     let port = CFMessagePortCreateLocal(nil, name, { @Sendable _, _, data, _ in
         guard let data else { return nil }
-        let message: String
+        let reply: Reply
         do {
             let request = try JSONDecoder().decode(Request.self, from: data as Data)
-            message = try Airfoil.shared.handle(request)
+            reply = try Airfoil.shared.handle(request)
         } catch {
-            message = error.localizedDescription
+            reply = Reply(error: error.localizedDescription)
         }
-        return Unmanaged.passRetained(Data(message.utf8) as CFData)
+        return Unmanaged.passRetained(try! JSONEncoder().encode(reply) as CFData)
     }, nil, nil)
     guard let port else { fail("Cannot start Airfoil message port.") }
     CFMessagePortSetDispatchQueue(port, Airfoil.shared.requests)
@@ -299,7 +307,7 @@ let request = try JSONEncoder().encode(Request(command))
 let status = CFMessagePortSendRequest(remote, 0, request as CFData, 1, 60,
                                       CFRunLoopMode.defaultMode.rawValue, &reply)
 guard status == kCFMessagePortSuccess else { fail("Airfoil overlay did not respond.") }
-if let reply {
-    let message = String(decoding: reply.takeRetainedValue() as Data, as: UTF8.self)
-    if !message.isEmpty { fail(message) }
-}
+guard let reply, let result = try? JSONDecoder().decode(Reply.self, from: reply.takeRetainedValue() as Data)
+else { fail("Invalid Airfoil overlay reply.") }
+if let error = result.error { fail(error) }
+if let warning = result.warning { FileHandle.standardError.write(Data((warning + "\n").utf8)) }

@@ -3,12 +3,17 @@ property bluPercent : 70
 property homPercent : 30
 property stepPercent : 10
 
+-- The helper prepares and applies one adjustment at a time.
+property currentMix : {}
+property missingNames : ""
+
 on run argv
     set mode to "set"
     if (count of argv) > 0 then set mode to item 1 of argv
     if mode is not in {"set", "up", "down"} then error "Expected set, up or down"
     set adjustment to prepareLevel(mode)
-    applyLevel(item 1 of adjustment)
+    set warningText to applyLevel(item 1 of adjustment)
+    if warningText is not "" then log warningText
     if mode is not "set" then return adjustment
 end run
 
@@ -19,19 +24,55 @@ on peakPercent()
     return peak
 end peakPercent
 
+on unavailable(labelText)
+    if missingNames is not "" then set missingNames to missingNames & ", "
+    set missingNames to missingNames & labelText
+end unavailable
+
+on prepareMix()
+    set currentMix to {}
+    set missingNames to ""
+    set availableNames to speakerNames()
+    set highestWeight to -1
+    repeat with spec in {{"aqblu", bluPercent, false}, {"aqhom-coffee", homPercent, true}, {"aqhom-night", homPercent, false}, {"aqhom-guest", homPercent, false}}
+        set {labelText, weight, prefixMatch} to contents of spec
+        set found to false
+        repeat with candidate in availableNames
+            set outputName to contents of candidate
+            if outputName is labelText or (prefixMatch and outputName starts with labelText) then
+                try
+                    set oldLevel to readLevel(outputName)
+                    set entry to {outputName, weight, oldLevel}
+                    -- Keep the highest-weight speaker last for both reading and rollback.
+                    if weight > highestWeight then
+                        set highestWeight to weight
+                        set end of currentMix to entry
+                    else
+                        set beginning of currentMix to entry
+                    end if
+                    set found to true
+                on error number -1728
+                    -- The speaker disappeared after discovery.
+                end try
+                exit repeat
+            end if
+        end repeat
+        if not found then unavailable(labelText)
+    end repeat
+    if currentMix is {} then error "No configured Airfoil speakers found. Missing: " & missingNames
+end prepareMix
+
 on prepareLevel(mode)
     if stepPercent ≤ 0 or stepPercent > 100 then error "Invalid step size"
     if mode is "preview" then return {0, stepPercent, 0}
     set peak to peakPercent()
+    prepareMix()
     if mode is "set" then return {peak, stepPercent, peak}
-    tell application "Airfoil"
-        if homPercent > bluPercent then
-            set anchorSpeaker to first speaker whose name starts with "aqhom-coffee"
-        else
-            set anchorSpeaker to first speaker whose name is "aqblu"
-        end if
-        set previousLevel to 100 * (volume of anchorSpeaker)
-    end tell
+    -- Convert a quieter speaker back to the same 0–100 scale as the full mix.
+    set {anchorName, anchorWeight, anchorLevel} to last item of currentMix
+    if anchorWeight is 0 then return {0, stepPercent, 0}
+    set previousLevel to 100 * anchorLevel * peak / anchorWeight
+    if previousLevel > 100 then set previousLevel to 100
     if mode is "up" then
         set levelPercent to previousLevel + stepPercent
     else
@@ -43,39 +84,44 @@ on prepareLevel(mode)
 end prepareLevel
 
 on applyLevel(levelPercent)
+    checkUnlinked()
     set factorValue to levelPercent / (100 * peakPercent())
-    tell application "Airfoil"
-        if linked volume then error "Disable linked volume in Airfoil first."
-        set aqblu to first speaker whose name is "aqblu"
-        set aqhomCoffee to first speaker whose name starts with "aqhom-coffee"
-        set aqhomNight to first speaker whose name is "aqhom-night"
-        set aqhomGuest to first speaker whose name is "aqhom-guest"
-
-        -- Write the anchor last so a failed mix doesn't advance the next step.
-        if homPercent > bluPercent then
-            set outputs to {aqhomGuest, aqhomNight, aqblu, aqhomCoffee}
-            set levels to {homPercent, homPercent, bluPercent, homPercent}
-        else
-            set outputs to {aqhomGuest, aqhomNight, aqhomCoffee, aqblu}
-            set levels to {homPercent, homPercent, homPercent, bluPercent}
-        end if
-        set savedLevels to {}
-        set written to 0
-        try
-            repeat with i from 1 to 4
-                set outputSpeaker to item i of outputs
-                if i < 3 then set end of savedLevels to (volume of outputSpeaker) as real
-                set (volume of outputSpeaker) to (item i of levels) * factorValue
-                set written to i
-            end repeat
-        on error reason number errorNumber
-            repeat with i from written to 1 by -1
-                try
-                    set outputSpeaker to item i of outputs
-                    set (volume of outputSpeaker) to item i of savedLevels
-                end try
-            end repeat
-            error reason number errorNumber
-        end try
-    end tell
+    set written to {}
+    try
+        repeat with entry in currentMix
+            set {outputName, weight, oldLevel} to contents of entry
+            try
+                writeLevel(outputName, weight * factorValue)
+                set beginning of written to {outputName, oldLevel}
+            on error number -1728
+                unavailable(outputName)
+            end try
+        end repeat
+    on error reason number errorNumber
+        repeat with saved in written
+            try
+                writeLevel(item 1 of saved, item 2 of saved)
+            end try
+        end repeat
+        error reason number errorNumber
+    end try
+    if written is {} then error "No configured Airfoil speakers found. Missing: " & missingNames
+    if missingNames is not "" then return "Missing speakers: " & missingNames
+    return ""
 end applyLevel
+
+on speakerNames()
+    tell application "Airfoil" to return name of every speaker
+end speakerNames
+
+on checkUnlinked()
+    tell application "Airfoil" to if linked volume then error "Disable linked volume in Airfoil first."
+end checkUnlinked
+
+on readLevel(outputName)
+    tell application "Airfoil" to return (volume of first speaker whose name is outputName) as real
+end readLevel
+
+on writeLevel(outputName, newLevel)
+    tell application "Airfoil" to set (volume of first speaker whose name is outputName) to newLevel
+end writeLevel
