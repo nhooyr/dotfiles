@@ -28,7 +28,8 @@ brew install --quiet \
 	parallel \
 	fd \
 	blueutil \
-	switchaudio-osx
+	switchaudio-osx \
+	gh
 
 brew install --quiet \
 	airfoil \
