@@ -7,6 +7,7 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Use `~/.local/share/codex/` for scratch work and standalone outputs. Never create files or directories
   directly under `~/code` unless I explicitly ask.
 - Group related changes and their regression tests into separate logical commits.
+- If a follow up change is being prepared and it improves an earlier unmerged commit, make it a squash commit instead.
 - Put follow-up changes I suggest after a commit in a new commit, unless I explicitly ask you to update
   the original commit.
 - Always write `regression test` in full when referring to a test.

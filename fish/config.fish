@@ -290,7 +290,8 @@ abbr -a fcm 'ga; and gcma'
 function gacma
     ga; and gcma $argv
 end
-abbrali gcmf git_commit --fixup
+abbrali gcmf git_commit --squash
+abbrali gcms git_commit --squash
 abbrali grb git_rebase
 abbrali grbi git_rebase -i
 abbrali grbr git_rebase -i --root
