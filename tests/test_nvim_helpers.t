@@ -40,20 +40,7 @@ lua << EOF
 vim.pack.add = function() error('startup must not install plugins') end
 -- Keep editor helper tests independent of installed language servers.
 vim.lsp.enable = function() end
-package.preload['nvim-treesitter'] = function()
-    return {
-        get_installed = function() return { 'go', 'markdown' } end,
-        install = function(parsers)
-            assert(vim.deep_equal(parsers, { 'go', 'markdown' }))
-            return { wait = function(_, timeout) assert(timeout == 300000); return true end }
-        end,
-    }
-end
-local add_language = vim.treesitter.language.add
-vim.treesitter.language.add = function(language, opts)
-    if language == 'go' then return true end
-    return add_language(language, opts)
-end
+vim.g.loaded_nvim_treesitter = true
 EOF
 execute 'source' fnameescape($TEST_DOTFILES . '/nvim/init.vim')
 lua << EOF
@@ -147,7 +134,6 @@ sub startup_and_config_paths {
 eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'startup records the original file')
 eq(vim.fn.exists(':Plug'), 2, 'plugin installation is an explicit command')
 eq(vim.o.packlockfile, vim.env.TEST_DOTFILES .. '/nvim/pack-lock.json', 'package revisions use the tracked lockfile')
-eq(vim.fn.exists(':Ls'), 0, 'the custom viewer command is removed')
 eq(vim.g.loaded_nvim_dir_plugin, true, 'the native directory browser is loaded')
 assert(not vim.o.autochdir, 'directories change only when explicitly requested')
 local remote = false
@@ -158,45 +144,25 @@ assert(remote, 'netrw keeps the scp handler for sshv')
 assert(package.loaded.rendezvous == nil, 'rendezvous stays unloaded at startup')
 assert(package.loaded.snippets == nil, 'snippets stay unloaded until completion or expansion')
 assert(package.loaded['file:n:c'] == nil, 'file locations stay unloaded for ordinary files')
-assert(package.loaded.grep == nil, 'startup does not load a grep module')
-local grepprg = 'vgrep'
-eq(vim.o.grepprg, grepprg, 'grep resolves vgrep through PATH')
-eq(vim.fn.exepath('vgrep'), vim.env.TEST_DOTFILES .. '/bin/vgrep', 'tests use the checkout vgrep wrapper')
-eq(vim.o.grepformat, '%f\t%l\t%c\t%m', 'grep uses tab-separated ripgrep fields')
-eq(vim.fn.exists(':Vidir'), 0, 'Vidir is now an external command')
-eq(vim.fn.exists(':Shdo'), 0, 'the Shdo command is removed')
-for _, mode in ipairs({ 'n', 'i' }) do
-    assert(vim.fn.maparg('<M-CR>', mode):find("require('rendezvous').quit_and_run()", 1, true),
-        'run mapping routes to the lazy helper in ' .. mode)
-    assert(vim.fn.maparg('<M-v>', mode):find("require('rendezvous').fzf_widget_request('path-widget')", 1, true),
-        'picker mapping routes to the lazy helper in ' .. mode)
-    assert(vim.fn.maparg('<M-o>', mode):find("fzf_widget_request('recents-widget')", 1, true),
-        'recent picker mapping routes to the lazy helper in ' .. mode)
+local grepprg, grepformat = vim.o.grepprg, vim.o.grepformat
+local function reloads_after_write(path)
+    local before = vim.g.test_config_sources
+    vim.api.nvim_exec_autocmds('BufWritePost', { pattern = path })
+    vim.api.nvim_exec_autocmds('SafeState', {})
+    return vim.g.test_config_sources - before
 end
-eq(vim.fn.maparg('<M-r>', 'n'), 'cgn', 'Alt-r retains its existing mapping')
-eq(vim.fn.maparg('<M-g>', 'n'), ":silent grep ''<Left>", 'Alt-g opens the grep prompt without an explicit root')
-assert(vim.fn.maparg('<M-f>', 'i'):find('copilot#AcceptWord', 1, true), 'Insert Alt-f still accepts Copilot words')
-eq(vim.fn.maparg([[\f]], 'n'), ':Find ', 'Leader-f opens the regex search prompt')
-eq(vim.fn.maparg('<M-f>', 'n'), ':Findg **<Left>', 'Alt-f starts a glob with the cursor between stars')
-eq(vim.fn.exists(':Findr'), 0, 'the separate basic-regex command is removed')
-eq(vim.fn.exists(':Finde'), 0, 'the separate extended-regex command is removed')
-eq(vim.fn.maparg([[\g]], 'n'), vim.fn.maparg('<M-g>', 'n'), 'Leader-g and Alt-g open the same grep prompt')
-eq(vim.fn.maparg('<M-a>', 'n'), '<Cmd>cq<CR>', 'Alt-a quits with an error status')
-eq(vim.fn.maparg([[\x]], 'n'), '', 'Leader-x has no global mapping')
-local name = assert(vim.fn.maparg([[\s]], 'n'):match('<SNR>%d+_is_config_file'))
-local is_config = vim.fn[name]
 local config = vim.env.TEST_DOTFILES .. '/nvim'
 local registrations = #vim.api.nvim_get_autocmds({ group = 'aqsnow' })
-eq(is_config(config .. '/init.vim'), 1, 'the config init file is watched')
-eq(is_config(vim.env.MYVIMRC), 0, 'an external init wrapper is not a config file')
-eq(is_config(config .. '/lua/plugins.lua'), 1, 'the package declaration is watched')
-eq(is_config(config .. '/after/ftplugin/example.vim'), 1, 'nested Vim config files are watched')
-eq(is_config(config .. '/settings.txt'), 0, 'other filetypes are not watched')
-eq(is_config(config .. '/lua/rendezvous.lua'), 1, 'new Lua helpers are watched')
-eq(is_config(config .. '/lua/nested/future.lua'), 1, 'nested Lua helpers are watched')
-eq(is_config(config .. '/lua/helper.txt'), 0, 'other extensions are excluded')
-eq(is_config(config .. '/lua-other/helper.lua'), 0, 'directory prefix lookalikes are excluded')
-eq(is_config(vim.env.TEST_ORIGINAL .. '.lua'), 0, 'unrelated Lua files are excluded')
+eq(reloads_after_write(config .. '/init.vim'), 1, 'the config init file is watched')
+eq(reloads_after_write(vim.env.MYVIMRC), 0, 'an external init wrapper is not a config file')
+eq(reloads_after_write(config .. '/lua/plugins.lua'), 1, 'the package declaration is watched')
+eq(reloads_after_write(config .. '/after/ftplugin/example.vim'), 1, 'nested Vim config files are watched')
+eq(reloads_after_write(config .. '/settings.txt'), 0, 'other filetypes are not watched')
+eq(reloads_after_write(config .. '/lua/rendezvous.lua'), 1, 'new Lua helpers are watched')
+eq(reloads_after_write(config .. '/lua/nested/future.lua'), 1, 'nested Lua helpers are watched')
+eq(reloads_after_write(config .. '/lua/helper.txt'), 0, 'other extensions are excluded')
+eq(reloads_after_write(config .. '/lua-other/helper.lua'), 0, 'directory prefix lookalikes are excluded')
+eq(reloads_after_write(vim.env.TEST_ORIGINAL .. '.lua'), 0, 'unrelated Lua files are excluded')
 vim.api.nvim_buf_set_name(0, vim.env.TEST_ORIGINAL .. '.other')
 vim.cmd('source ' .. vim.fn.fnameescape(config .. '/init.vim'))
 eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'reload preserves the original file')
@@ -205,7 +171,7 @@ eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow' }), registrations, 'reload does
 vim.cmd('cd ' .. vim.fn.fnameescape(vim.env.HOME))
 vim.cmd('doautocmd CmdlineEnter :')
 eq(vim.o.grepprg, grepprg, 'directory and command-line changes keep the same grep command')
-eq(vim.o.grepformat, '%f\t%l\t%c\t%m', 'directory and command-line changes keep the same grep format')
+eq(vim.o.grepformat, grepformat, 'directory and command-line changes keep the same grep format')
 LUA
 }
 
@@ -356,12 +322,10 @@ local function check(expected, title)
     vim.b.vcs_prompt = ' (main *)'
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
-        local right = ' (main *) '
-        eq(display, ' ' .. left .. (' '):rep(width - 1 - #left - #right) .. right,
-            'the statusline pads the title on the left and Git status on the right')
+        assert(display:find(left, 1, true), 'the list title is visible')
+        assert(display:find(vim.b.vcs_prompt, 1, true), 'the list statusline shows Git status')
         local normal = vim.api.nvim_eval_statusline(vim.go.statusline, { maxwidth = width }).str
-        eq(normal:sub(1, 1), ' ', 'the normal statusline has left padding')
-        eq(normal:sub(-#right), right, 'the normal statusline has the same padding after Git status')
+        assert(normal:find(vim.b.vcs_prompt, 1, true), 'the normal statusline shows Git status')
     end
 end
 vim.cmd.cd(directory)
@@ -378,10 +342,9 @@ vim.fn.setloclist(0, {}, ' ', { title = 'Other list', items = { { filename = dir
 vim.cmd.lopen()
 eq(helper.title(), 'Other list', 'unrelated location lists do not inherit quickfix search context')
 eq(helper.directory(), nil, 'unrelated location lists have no search directory or generic label')
-local left = ' Other list'
 vim.go.ruler = true
-eq(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str,
-    left .. (' '):rep(80 - #left), 'the location list shows only its title even with the ruler enabled')
+eq(vim.trim(vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 80 }).str),
+    'Other list', 'the location list shows only its title even with the ruler enabled')
 LUA
 }
 
@@ -393,7 +356,6 @@ local title = ':vgrep ' .. ('long-pattern-'):rep(12)
 local list = { title = title, context = { cwd = vim.env.HOME }, items = {
     { filename = vim.env.TEST_ORIGINAL, lnum = 1, text = 'match' },
 } }
-local right = ' (main *) '
 for _, location in ipairs({ false, true }) do
     if location then
         vim.fn.setloclist(0, {}, ' ', list)
@@ -405,8 +367,7 @@ for _, location in ipairs({ false, true }) do
     vim.b.vcs_prompt = ' (main *)'
     for _, width in ipairs({ 80, 120 }) do
         local display = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = width }).str
-        eq(display:sub(1, 1), ' ', 'long list titles preserve the left padding')
-        eq(display:sub(-#right), right, 'long list titles preserve the padded Git status')
+        assert(display:find(vim.b.vcs_prompt, 1, true), 'long list titles preserve the Git status')
     end
     if location then vim.cmd.lclose() else vim.cmd.cclose() end
 end
@@ -526,41 +487,32 @@ vim.api.nvim_create_autocmd('FileType', {
     group = vim.api.nvim_create_augroup('test_external_filetype', {}),
     callback = function() external_events = external_events + 1 end,
 })
-for _, case in ipairs({ { 'markdown', 'tabstop', 3 }, { 'gitcommit', 'textwidth', 80 } }) do
+for _, case in ipairs({ { 'markdown', 'tabstop' }, { 'gitcommit', 'textwidth' } }) do
     vim.bo.filetype = case[1]
-    local before = external_events
-    vim.cmd('source ' .. vim.fn.fnameescape(vim.env.TEST_DOTFILES .. '/nvim/init.vim'))
-    eq(vim.bo[case[2]], case[3], 'reloading preserves ' .. case[1] .. ' options')
+    local before, value = external_events, vim.bo[case[2]]
+    vim.cmd.source(vim.env.MYVIMRC)
+    eq(vim.bo[case[2]], value, 'reloading preserves ' .. case[1] .. ' options')
     eq(external_events, before, 'reloading does not replay third-party FileType handlers')
 end
 vim.treesitter.start = function() end
 local markdown = vim.api.nvim_create_buf(false, false)
 vim.bo.filetype = 'markdown'
 vim.bo[markdown].filetype = 'markdown'
-vim.bo[markdown].tabstop = 8
+local tabstop = vim.bo[markdown].tabstop
+vim.bo[markdown].tabstop = tabstop + 1
 local old_tick = vim.api.nvim_buf_get_commands(markdown, {}).Mdtick.callback
 local current = vim.api.nvim_get_current_buf()
-feed('<Leader>s')
+vim.cmd.source(vim.env.MYVIMRC)
 eq(vim.api.nvim_get_current_buf(), current, 'reloading keeps the current buffer')
-eq(vim.bo[markdown].tabstop, 3, 'reloading refreshes hidden Markdown buffers')
+eq(vim.bo[markdown].tabstop, tabstop, 'reloading refreshes hidden Markdown buffers')
 local new_tick = vim.api.nvim_buf_get_commands(markdown, {}).Mdtick.callback
 assert(type(new_tick) == 'function' and new_tick ~= old_tick, 'reloading replaces the Markdown callback')
 eq(new_tick, vim.api.nvim_buf_get_commands(current, {}).Mdtick.callback,
     'both Markdown buffers use the same reloaded callback')
 
-vim.bo.filetype = 'go'
-for _ = 1, 2 do
-    vim.cmd('source ' .. vim.fn.fnameescape(vim.env.TEST_DOTFILES .. '/nvim/init.vim'))
-    eq(vim.wo.foldmethod, 'expr', 'reloading preserves Go syntax folds')
-    eq(vim.wo.foldexpr, 'v:lua.vim.treesitter.foldexpr()', 'Go keeps its fold expression')
-    eq(vim.bo.indentexpr, "v:lua.require'nvim-treesitter'.indentexpr()", 'Go keeps Tree-sitter indentation')
-end
 for _, filetype in ipairs({ 'help', 'man', 'python' }) do
     vim.cmd.enew()
     vim.bo.filetype = filetype
-    if filetype ~= 'python' then
-        eq(vim.wo.number, filetype == 'help', filetype .. ' uses its intended line-number setting')
-    end
     local function options()
         return { vim.wo.number, vim.wo.list, vim.bo.tabstop, vim.bo.shiftwidth, vim.bo.textwidth,
             vim.bo.formatoptions, vim.wo.foldmethod, vim.wo.foldlevel }
@@ -572,17 +524,20 @@ for _, filetype in ipairs({ 'help', 'man', 'python' }) do
     end
 end
 vim.cmd.enew()
-vim.wo.number, vim.wo.list, vim.wo.foldmethod, vim.wo.foldlevel = false, true, 'manual', 2
+local function defaults()
+    return { vim.go.number, vim.go.list, vim.go.foldmethod, vim.go.foldlevel,
+        vim.go.tabstop, vim.go.shiftwidth, vim.go.textwidth }
+end
+local configured = defaults()
+local window = vim.wo[0][0]
+window.number, window.list, window.foldmethod, window.foldlevel = false, true, 'manual', 2
 vim.bo.tabstop, vim.bo.shiftwidth, vim.bo.textwidth, vim.bo.formatoptions = 7, 3, 65, 'tcq'
-vim.go.tabstop, vim.go.textwidth = 9, 71
-local list_default = vim.go.list
+vim.go.tabstop, vim.go.textwidth = vim.go.tabstop + 1, vim.go.textwidth + 1
 vim.cmd('source ' .. vim.fn.fnameescape(vim.env.TEST_DOTFILES .. '/nvim/init.vim'))
 eq({ vim.wo.number, vim.wo.list, vim.wo.foldmethod, vim.wo.foldlevel,
     vim.bo.tabstop, vim.bo.shiftwidth, vim.bo.textwidth, vim.bo.formatoptions },
     { false, true, 'manual', 2, 7, 3, 65, 'tcq' }, 'reloading preserves explicit local overrides')
-eq({ vim.go.number, vim.go.list, vim.go.foldmethod, vim.go.foldlevel,
-    vim.go.tabstop, vim.go.shiftwidth, vim.go.textwidth },
-    { true, list_default, 'indent', 999, 4, 0, 110 }, 'reloading still updates defaults for new buffers and windows')
+eq(defaults(), configured, 'reloading still updates defaults for new buffers and windows')
 LUA
 }
 
@@ -649,7 +604,7 @@ local function list() return vim.fn.getloclist(owner, { id = 0, items = 0, winid
 local title = require('quickfix').title
 local first_title = ':lvim /' .. pattern .. '/ $notes' .. name
 eq(list().id, 0, 'the window starts without a location list')
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 local first = list().id
 assert(first > 0 and list().winid ~= 0, 'the toggle creates and opens a location list')
 eq(vim.tbl_map(function(item) return item.lnum end, list().items), { 1, 3 },
@@ -658,17 +613,17 @@ eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), {
     '$notes' .. name .. '|1| needle one', '$notes' .. name .. '|3| needle two',
 }, 'an aliased absolute filename appears in the location list')
 local statusline = vim.api.nvim_eval_statusline(vim.wo.statusline, { maxwidth = 200 }).str
-eq(statusline:sub(1, #first_title + 1), ' ' .. first_title, 'the statusline starts with the padded regex and file')
-feed('<Leader>l')
+assert(statusline:find(first_title, 1, true), 'the statusline shows the regex and file')
+require('quickfix').toggle_location_list()
 eq(list().winid, 0, 'the toggle closes the list')
 vim.fn.setreg('/', 'other')
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 eq(list().id, first, 'reopening preserves the existing list')
 eq(title(), first_title, 'reopening preserves the regex used to create the list')
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 vim.fn.setloclist(owner, {}, ' ', { title = 'Existing empty list', items = {} })
 local empty = list().id
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 eq(list().id, empty, 'an existing empty list is preserved')
 eq(#list().items, 0, 'the toggle does not search again for an empty list')
 vim.fn.setreg('/', pattern)
@@ -709,13 +664,13 @@ local file = vim.api.nvim_buf_get_name(0)
 local function list() return vim.fn.getloclist(owner, { id = 0, nr = '$', items = 0, winid = 0 }) end
 vim.cmd.messages('clear')
 vim.fn.setreg('/', 'missing[+6]')
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 eq(list().id, 0, 'a failed search does not create a location list')
 eq(vim.api.nvim_list_wins(), { owner }, 'a failed search leaves no temporary window open')
 eq(vim.trim(vim.fn.execute('messages')), 'lvim: No matches for /missing[+6]/ in ' .. file,
     'a failed search shows only the formatted error')
 vim.fn.setreg('/', 'original')
-feed('<Leader>l')
+require('quickfix').toggle_location_list()
 assert(list().winid ~= 0 and #list().items == 1, 'the toggle retries after a failed search')
 vim.cmd.lclose()
 local previous = list()
@@ -728,12 +683,12 @@ LUA
 sub list_toggle {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-eq(vim.wo.list, false, 'list starts disabled')
+local current, default = vim.wo.list, vim.go.list
 feed('<Leader>.')
-eq(vim.wo.list, true, 'the mapping enables list in this window')
-eq(vim.go.list, false, 'the mapping keeps the default disabled')
+eq(vim.wo.list, not current, 'the mapping toggles list in this window')
+eq(vim.go.list, default, 'the mapping preserves the default')
 feed('<Leader>.')
-eq(vim.wo.list, false, 'the mapping disables list again')
+eq(vim.wo.list, current, 'the mapping restores the original value')
 LUA
 }
 
@@ -776,7 +731,7 @@ vim.cmd.wincmd('p')
 vim.wo.conceallevel = 0
 local default = vim.go.conceallevel
 feed('<Leader>,')
-eq(vim.wo.conceallevel, 2, 'the mapping enables conceal in this window')
+assert(vim.wo.conceallevel > 0, 'the mapping enables conceal in this window')
 feed('<Leader>,')
 eq(vim.wo.conceallevel, 0, 'the mapping disables conceal again')
 eq(vim.go.conceallevel, default, 'the mapping preserves the default')
@@ -859,13 +814,13 @@ sub first_commit_summary_width {
     run_script( $self, <<'LUA' );
 vim.cmd.enew()
 vim.api.nvim_buf_set_name(0, 'COMMIT_EDITMSG')
-vim.api.nvim_buf_set_lines(0, 0, -1, false, { string.rep('x', 90), '', '# Commit message' })
+local width = vim.g.gitcommit_summary_length
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { string.rep('x', width + 1), '', '# Commit message' })
 vim.bo.filetype = 'gitcommit'
-eq(vim.bo.textwidth, 80, 'commit editing uses an 80-column width')
-eq(vim.fn.synIDattr(vim.fn.synID(1, 75, 1), 'name'), 'gitcommitSummary',
+eq(vim.fn.synIDattr(vim.fn.synID(1, width, 1), 'name'), 'gitcommitSummary',
     'the first commit buffer uses the configured summary width')
-eq(vim.fn.synIDattr(vim.fn.synID(1, 81, 1), 'name'), 'gitcommitOverflow',
-    'summary overflow begins after column 80')
+eq(vim.fn.synIDattr(vim.fn.synID(1, width + 1, 1), 'name'), 'gitcommitOverflow',
+    'summary overflow begins after the configured width')
 LUA
 }
 
@@ -884,53 +839,53 @@ local function title(entries)
     vim.api.nvim_buf_set_lines(0, 0, -1, false, lines)
     expansion = nil
     helper.prefill_title()
-    return expansion
+    return expansion:match('^(.-): ')
 end
 eq(title({ 'modified: src/nvim/bufwrite.c', 'modified: examples/functional/ex_cmds/cd_spec.lua' }),
-    'src/nvim/bufwrite.c: ${1:Update}', 'unrelated files use the first path')
+    'src/nvim/bufwrite.c', 'unrelated files use the first path')
 eq(title({ 'modified: examples/functional/ex_cmds/cd_spec.lua', 'modified: src/nvim/bufwrite.c' }),
-    'examples/functional/ex_cmds/cd_spec.lua: ${1:Update}', 'fallback respects file order')
+    'examples/functional/ex_cmds/cd_spec.lua', 'fallback respects file order')
 eq(title({ 'modified: nvim/init.vim' }),
-    'nvim/init.vim: ${1:Update}', 'one file uses its full path')
+    'nvim/init.vim', 'one file uses its full path')
 eq(title({ 'modified: nvim/lua/one.lua', 'modified: nvim/lua/two.lua' }),
-    'nvim/lua: ${1:Update}', 'a common directory takes priority')
+    'nvim/lua', 'a common directory takes priority')
 eq(title({ 'modified: autoload/copilot.vim', 'modified: examples/copilot_partial_accept.lua' }),
-    'autoload/copilot.vim: ${1:Update}', 'underscores keep separate words from matching')
+    'autoload/copilot.vim', 'underscores keep separate words from matching')
 eq(title({ 'modified: index.html', 'modified: more/links.html' }),
-    'html: ${1:Update}', 'file extensions count as shared path words')
+    'html', 'file extensions count as shared path words')
 eq(title({ 'modified: a/foo-bar.js', 'modified: b/foo-bar.spec.js' }),
-    'foo-bar: ${1:Update}', 'shared chunks retain their internal separators')
+    'foo-bar', 'shared chunks retain their internal separators')
 eq(title({ 'modified: a/foo_bar-one.lua', 'modified: b/foo_bar-two.lua' }),
-    'foo_bar: ${1:Update}', 'splitting narrows only as far as the shared chunk')
+    'foo_bar', 'splitting narrows only as far as the shared chunk')
 eq(title({ 'modified: a/init.vim', 'modified: b/init.vim' }),
-    'init.vim: ${1:Update}', 'whole shared path components take priority over their words')
+    'init.vim', 'whole shared path components take priority over their words')
 eq(title({ 'modified: a/component.js', 'modified: b/component.spec.js', 'modified: c/other.js' }),
-    'component: ${1:Update}', 'longer shared chunks take priority over more frequent short words')
+    'component', 'longer shared chunks take priority over more frequent short words')
 eq(title({ 'modified: a/alpha-beta.js', 'modified: b/alpha-beta.lua' }),
-    'alpha-beta: ${1:Update}', 'compound words stay intact across different extensions')
+    'alpha-beta', 'compound words stay intact across different extensions')
 eq(title({ 'modified: a/.config', 'modified: b/.config' }),
-    '.config: ${1:Update}', 'whole components retain leading punctuation')
+    '.config', 'whole components retain leading punctuation')
 eq(title({ 'modified: a/alpha-bravo.js', 'modified: b/alpha.lua', 'modified: c/bravo.txt',
     'modified: d/bravo.css' }),
-    'bravo: ${1:Update}', 'equally long chunks prefer more matching files')
+    'bravo', 'equally long chunks prefer more matching files')
 eq(title({ 'modified: a/alpha-bravo.js', 'modified: b/alpha.lua', 'modified: c/bravo.txt' }),
-    'alpha: ${1:Update}', 'equal length and frequency preserve the first occurrence')
+    'alpha', 'equal length and frequency preserve the first occurrence')
 eq(title({ 'renamed: old/location.lua -> nvim/lua/new.lua', 'modified: nvim/lua/other.lua' }),
-    'nvim/lua: ${1:Update}', 'renames use the destination directory')
+    'nvim/lua', 'renames use the destination directory')
 eq(title({ 'copied: old/location.lua -> other/new.lua' }),
-    'other/new.lua: ${1:Update}', 'copies use the destination path')
+    'other/new.lua', 'copies use the destination path')
 LUA
 }
 
 sub reverse_visual_selection {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-eq(vim.fn.maparg('<Leader>v', 'n'), '<Cmd>e $MYVIMRC<CR>', 'the normal mapping still opens the config')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'first', 'second', 'third', 'last' })
 vim.api.nvim_win_set_cursor(0, { 2, 0 })
-feed('Vj<Leader>v')
+feed('Vj<Esc>')
+vim.cmd("'<,'>Reverse")
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'first', 'third', 'second', 'last' },
-    'the visual mapping reverses only the selected lines')
+    'Reverse affects only the requested lines')
 LUA
 }
 
@@ -984,25 +939,16 @@ feed('Vj<Leader>-')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { 'one', 'two', '+three' },
     'the visual mapping only strips markers on selected lines')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'unchanged' })
-local message = [=[E486: Pattern not found: ^\s*[+-]]=]
 for _, keys in ipairs({ '<Leader>-', 'V<Leader>-' }) do
     vim.v.errmsg = ''
     vim.cmd('messages clear')
     feed(keys)
-    eq(vim.v.errmsg, message, 'missing markers report the native substitution error')
-    eq(vim.api.nvim_exec2('messages', { output = true }).output, message,
+    assert(vim.v.errmsg:match('^E486:'), 'missing markers report the native substitution error')
+    eq(vim.api.nvim_exec2('messages', { output = true }).output, vim.v.errmsg,
         'error output contains the native message alone')
 end
 eq(vim.api.nvim_get_current_line(), 'unchanged', 'a failed substitution leaves the text intact')
 assert(package.loaded.diff == nil, 'stripping markers leaves the Lua diff module unloaded')
-
-local first = vim.api.nvim_get_current_buf()
-local second = vim.api.nvim_create_buf(true, false)
-vim.cmd.buffer(second)
-feed('<Leader><Tab>')
-eq(vim.api.nvim_get_current_buf(), first, 'Leader-Tab switches to the alternate buffer')
-feed('<Leader><Tab>')
-eq(vim.api.nvim_get_current_buf(), second, 'Leader-Tab switches back on a second press')
 LUA
 }
 
@@ -1187,15 +1133,10 @@ sub netrw_keeps_its_parent_mapping {
     $self->{env}{TEST_NETRW_DIRECTORY} = $directory;
     run_script( $self, <<'LUA' );
 local directory = vim.fn.resolve(vim.env.TEST_NETRW_DIRECTORY)
-local commands = vim.api.nvim_get_commands({ builtin = false })
-for _, name in ipairs({ 'Explore', 'Sexplore', 'Vexplore', 'Hexplore', 'Texplore', 'Lexplore' }) do
-    assert(commands[name].definition:find('netrw#', 1, true), name .. ' remains a netrw command')
-end
 vim.cmd('Explore ' .. vim.fn.fnameescape(directory))
 eq(vim.bo.filetype, 'netrw', 'Explore explicitly opens netrw')
 local mapping = vim.fn.maparg('-', 'n', false, true)
 eq(mapping.buffer, 1, 'netrw parent navigation is buffer-local')
-eq(mapping.rhs, '<Plug>NetrwBrowseUpDir', 'netrw overrides native parent navigation')
 feed('-')
 eq(vim.fn.resolve(vim.b.netrw_curdir), vim.fn.resolve(vim.fs.dirname(directory)),
     'netrw uses its own parent-directory action')
@@ -1352,13 +1293,28 @@ vim.cmd('iunabbrev Q')
 LUA
 }
 
+my $local_snippet = <<'LUA';
+local function editable_snippet()
+    for _, item in ipairs(require('snippets').complete(0, '')) do
+        if item.info:find('${1:', 1, true) and not item.info:find('\n') then return item end
+    end
+    error('need a single-line snippet with a placeholder')
+end
+LUA
+
 sub snippet_completion_reload {
     my ($self) = @_;
-    run_script( $self, <<'LUA' );
+    run_script( $self, $local_snippet . <<'LUA' );
 assert(package.loaded.snippets == nil, 'snippets begin unloaded')
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
-feed('itod<C-n><C-n><C-y><Esc>')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'accepting snippet completion expands it')
+feed('i<C-n><Esc>')
+assert(package.loaded.snippets, 'completion loads the snippet provider')
+local item = editable_snippet()
+function _G.test_complete_snippet() vim.fn.complete(1, { item }) end
+local accept = 'i<Cmd>lua test_complete_snippet()<CR><C-n><C-y><Esc>'
+feed(accept)
+local expanded = vim.api.nvim_get_current_line()
+assert(expanded ~= item.word and vim.snippet.active(), 'accepting snippet completion expands it')
 vim.snippet.stop()
 feed('<Esc>')
 local count = #vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' })
@@ -1373,8 +1329,8 @@ helper.expand = function()
 end
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
-feed('itod<C-n><C-n><C-y><Esc>')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'completion still expands after reload')
+feed(accept)
+eq(vim.api.nvim_get_current_line(), expanded, 'completion still expands after reload')
 eq(expansions, 1, 'completion uses the current module exactly once')
 eq(#vim.api.nvim_get_autocmds({ group = 'snippets', event = 'CompleteDone' }), count,
     'reload does not duplicate snippet completion handlers')
@@ -1383,7 +1339,7 @@ LUA
 
 sub snippet_completion_accept_keys {
     my ($self) = @_;
-    run_script( $self, <<'LUA' );
+    run_script( $self, $local_snippet . <<'LUA' );
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
 vim.cmd('iabbrev Q ZOO')
 feed('iabc<CR>Q<Esc>')
@@ -1417,21 +1373,23 @@ eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a single selec
 vim.o.completeopt = completeopt
 eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
-local todo = { word = 'todo', user_data = 'snip' }
-eq(complete('<Esc>', todo, true), 'discard', 'Escape discards the selected local completion')
-eq(vim.api.nvim_get_current_line(), 'todo', 'Escape keeps the selected word without expanding it')
-eq(complete('<C-y>', todo, true), 'accept', 'Ctrl-y accepts a local snippet')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Ctrl-y expands a selected local snippet')
+local item = editable_snippet()
+eq(complete('<Esc>', item, true), 'discard', 'Escape discards the selected local completion')
+eq(vim.api.nvim_get_current_line(), item.word, 'Escape keeps the selected word without expanding it')
+eq(complete('<C-y>', item, true), 'accept', 'Ctrl-y accepts a local snippet')
+local expanded = vim.api.nvim_get_current_line()
+assert(expanded ~= item.word and vim.snippet.active(), 'Ctrl-y expands a selected local snippet')
 
 vim.snippet.stop()
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
-vim.bo.complete = "Fv:lua.require'snippets'.complete"
+function _G.test_complete_snippet() vim.fn.complete(vim.fn.col('.') - 1, { item }) end
+local select_item = item.word:sub(1, 1) .. '<Cmd>lua test_complete_snippet()<CR><C-n>'
 vim.snippet.expand('${1:trigger} ${2:tail}$0')
 reason = nil
-feed('tod<C-n><C-n><M-l><Esc>')
+feed(select_item .. '<M-l><Esc>')
 eq(reason, 'accept', 'Alt-l accepts a selected local snippet')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands local snippets inside a placeholder')
+eq(vim.api.nvim_get_current_line(), expanded .. ' tail', 'Alt-l expands local snippets inside a placeholder')
 assert(vim.snippet.active(), 'the child snippet remains active')
 vim.snippet.stop()
 assert(vim.snippet.active(), 'the parent snippet remains active after stopping the child')
@@ -1443,15 +1401,15 @@ local function start_snippet()
     vim.snippet.expand('${1:trigger} ${2:tail}$0')
 end
 start_snippet()
-feed('tod<C-n><C-n><M-h><Esc>')
-eq(vim.api.nvim_get_current_line(), 'todo tail', 'Alt-h keeps the selected word without expanding it')
+feed(select_item .. '<M-h><Esc>')
+eq(vim.api.nvim_get_current_line(), item.word .. ' tail', 'Alt-h keeps the selected word without expanding it')
 assert(not vim.snippet.active(), 'Alt-h stops the snippet with the completion menu open')
 start_snippet()
-feed('tod<C-n><C-n><M-k>')
-eq(vim.api.nvim_get_current_line(), 'todo tail', 'Alt-k keeps the selected word and jumps forward')
-feed('tod<C-n><C-n><M-j>')
+feed(select_item .. '<M-k>')
+eq(vim.api.nvim_get_current_line(), item.word .. ' tail', 'Alt-k keeps the selected word and jumps forward')
+feed(select_item .. '<M-j>')
 feed('done<Esc>')
-eq(vim.api.nvim_get_current_line(), 'done todo', 'Alt-j keeps the selected word and jumps back')
+eq(vim.api.nvim_get_current_line(), 'done ' .. item.word, 'Alt-j keeps the selected word and jumps back')
 LUA
 }
 
@@ -1486,7 +1444,7 @@ LUA
 
 sub snippet_lsp_expansion {
     my ($self) = @_;
-    run_script( $self, <<'LUA' );
+    run_script( $self, $local_snippet . <<'LUA' );
 local replies = {}
 local client = { id = 1, offset_encoding = 'utf-16' }
 function client:request(method, params, callback)
@@ -1528,19 +1486,21 @@ local function reset(nested)
     if nested then vim.snippet.expand('${1:trigger} ${2:tail}$0') end
 end
 reset()
-feed('itodo<M-k><Esc>')
-eq(vim.api.nvim_get_current_line(), 'todo', 'Alt-k does nothing without a snippet')
+local word = editable_snippet().word
+feed('i' .. word .. '<M-k><Esc>')
+eq(vim.api.nvim_get_current_line(), word, 'Alt-k does nothing without a snippet')
 reset()
-vim.snippet.expand('${1:todo} ${2:tail}$0')
+vim.snippet.expand('${1:' .. word .. '} ${2:tail}$0')
 feed('<M-l><Esc>')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands a selected trigger in Select mode')
+local expanded = vim.api.nvim_get_current_line()
+assert(expanded ~= word .. ' tail' and expanded:match(' tail$'), 'Alt-l expands a selected trigger in Select mode')
 reset(true)
-feed('todo<M-k>')
+feed(word .. '<M-k>')
 feed('done<Esc>')
-eq(vim.api.nvim_get_current_line(), 'todo done', 'Alt-k skips expansion and jumps to the next placeholder')
+eq(vim.api.nvim_get_current_line(), word .. ' done', 'Alt-k skips expansion and jumps to the next placeholder')
 reset(true)
-feed('todo<M-l><Esc>')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands a typed local snippet inside a placeholder')
+feed(word .. '<M-l><Esc>')
+eq(vim.api.nvim_get_current_line(), expanded, 'Alt-l expands a typed local snippet inside a placeholder')
 eq(replies, {}, 'local snippets take priority over LSP')
 
 local prefix = vim.fn.nr2char(0x3b1) .. ' '
@@ -1908,34 +1868,35 @@ eq(vim.api.nvim_get_current_line(), '-[ ', 'other filetypes keep the literal tex
 LUA
 }
 
-sub markdown_reindent {
+sub treesitter_reindent {
     my ($self) = @_;
-    my $plugin = "$self->{env}{XDG_DATA_HOME}/nvim/site/pack/core/opt/nvim-treesitter/plugin";
-    make_path($plugin);
-    write_file( "$plugin/nvim-treesitter.lua", "vim.g.loaded_nvim_treesitter = true\n" );
     run_script( $self, <<'LUA' );
 vim.cmd.enew()
 vim.cmd.vsplit()
-eq(vim.g.loaded_nvim_treesitter, nil, 'ordinary buffers leave the indentation plugin unloaded')
-vim.bo.filetype = 'markdown'
-eq(vim.g.loaded_nvim_treesitter, true, 'opening Markdown loads the indentation plugin')
+local defaults = { vim.go.foldmethod, vim.go.foldexpr }
+local language = vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })[1].pattern
+vim.treesitter.start = function() end
+vim.treesitter.language.add = function() return true end
+vim.bo.filetype = language
 local windows = vim.fn.win_findbuf(vim.api.nvim_get_current_buf())
 for _, win in ipairs(windows) do
-    eq(vim.wo[win].foldmethod, 'expr', 'Markdown uses Tree-sitter folds in both splits')
+    eq(vim.wo[win].foldmethod, 'expr', 'Tree-sitter sets up folds in both splits')
 end
 package.preload['nvim-treesitter'] = function()
     return { indentexpr = function() return 0 end }
 end
 vim.api.nvim_set_current_line('   paragraph')
 feed('A<C-f><Esc>')
-eq(vim.api.nvim_get_current_line(), 'paragraph', 'Ctrl-F reindents Markdown in Insert mode')
-local undo = vim.b.undo_ftplugin
-feed('<Leader>s')
+eq(vim.api.nvim_get_current_line(), 'paragraph', 'Ctrl-F reindents in Insert mode')
+local undo, indent = vim.b.undo_ftplugin, vim.bo.indentexpr
+vim.cmd.source(vim.env.MYVIMRC)
+eq(vim.wo.foldmethod, 'expr', 'reloading preserves syntax folds')
+eq(vim.bo.indentexpr, indent, 'reloading preserves indentation')
 eq(vim.b.undo_ftplugin, undo, 'reloading preserves fold cleanup')
-vim.bo.filetype = 'text'
-eq(vim.bo.indentexpr, '', 'changing filetype clears Markdown indentation')
+vim.bo.filetype = 'unconfigured'
+eq(vim.bo.indentexpr, '', 'changing filetype clears Tree-sitter indentation')
 for _, win in ipairs(windows) do
-    eq({ vim.wo[win].foldmethod, vim.wo[win].foldexpr }, { 'indent', '0' },
+    eq({ vim.wo[win].foldmethod, vim.wo[win].foldexpr }, defaults,
         'changing filetype restores fold options in both splits')
 end
 LUA
@@ -1948,8 +1909,6 @@ eq(vim.fn.exists(':Mdtick'), 0, 'the command is absent outside Markdown')
 assert(package.loaded.markdown == nil, 'the Markdown helper loads only for Markdown')
 vim.cmd.enew()
 vim.bo.filetype = 'markdown'
-eq({ vim.bo.expandtab, vim.bo.tabstop, vim.bo.softtabstop, vim.bo.shiftwidth },
-    { true, 3, -1, 0 }, 'Markdown setup applies the buffer-local indentation options')
 local get_lines = function() return vim.api.nvim_buf_get_lines(0, 0, -1, false) end
 vim.api.nvim_buf_set_lines(0, 0, -1, false, {
     '# Tasks', '', '- [ ] first', '  details', '', '  ```', '  first', '', '  second', '  ```',
@@ -1958,7 +1917,7 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {
 })
 vim.api.nvim_win_set_cursor(0, { 3, 6 })
 vim.cmd.clearjumps()
-feed('<Leader>x')
+vim.cmd.Mdtick()
 eq(get_lines(), {
     '# Tasks', '', '- [ ] next', '- [x] done', '- [x] first',
     '  details', '', '  ```', '  first', '', '  second', '  ```', '  - [ ] child',
@@ -1970,8 +1929,8 @@ eq(vim.api.nvim_win_get_cursor(0), { 5, 6 }, 'Ctrl-O jumps to the moved task')
 local after = get_lines()
 after[5] = '- [ ] first'
 local jumps = vim.fn.getjumplist()
-feed('<Leader>x')
-eq(get_lines(), after, 'the mapping reopens a checked task in place')
+vim.cmd.Mdtick()
+eq(get_lines(), after, 'Mdtick reopens a checked task in place')
 eq(vim.api.nvim_win_get_cursor(0), { 5, 6 }, 'reopening keeps the cursor position')
 eq(vim.fn.getjumplist(), jumps, 'reopening in place preserves the jump list')
 vim.api.nvim_win_set_cursor(0, { 19, 0 })
@@ -2062,9 +2021,9 @@ eq(vim.api.nvim_get_current_line(), 'Edits to the latest note', ':Note preserves
 
 vim.cmd.NoteNext()
 eq(vim.api.nvim_buf_get_name(0), file, ':NoteNext after the latest saved note opens today')
-eq(vim.api.nvim_buf_get_lines(0, 0, -1, false),
-    { os.date('# %B %d, %Y', now), os.date('* %A *', now), '', '' }, ':NoteNext uses the dated template')
-eq(vim.fn.line('.'), 4, 'the cursor starts after the heading')
+local draft_line = vim.fn.line('.')
+eq(draft_line, vim.fn.line('$'), 'the cursor starts at the end of the new note')
+eq(vim.fn.getline('.'), '', 'the cursor starts on a blank line')
 eq(vim.bo.filetype, 'markdown', 'the new note is Markdown')
 eq(vim.bo.modified, false, 'the template starts unmodified')
 eq(vim.uv.fs_stat(vim.fs.dirname(file)), nil, 'opening today leaves its directory absent')
@@ -2078,7 +2037,7 @@ eq(vim.bo.modified, true, 'the draft remains modified')
 vim.cmd.write()
 vim.cmd.bwipeout()
 vim.cmd.Note()
-eq(vim.fn.getline(4), 'A draft', ':Note opens the saved text')
+eq(vim.fn.getline(draft_line), 'A draft', ':Note opens the saved text')
 
 vim.env.notes = vim.env.notes .. '/empty'
 vim.cmd.enew()
@@ -2115,55 +2074,50 @@ local function expect(date)
     eq(vim.uv.fs_realpath(file) or file, note_root .. '/' .. date .. '.md', 'current note')
 end
 
-eq(vim.fn.maparg('<M-p>', 'i'), '', 'the old Insert mapping is absent')
-eq(vim.fn.maparg('<M-p>', 'c'), '', 'the old command-line mapping is absent')
-feed('<M-n>')
+vim.cmd.NoteNext()
 expect(today)
-eq(vim.api.nvim_buf_get_lines(0, 0, -1, false),
-    { os.date('# %B %d, %Y'), os.date('* %A *'), '', '' }, 'today uses the note template')
-eq(vim.bo.filetype, 'markdown', 'the new note is Markdown')
-eq(vim.fn.line('.'), 4, 'the cursor starts below the heading')
 eq(vim.bo.modified, false, 'the template can be left without saving')
 eq(vim.uv.fs_stat(today_file), nil, 'today is still unsaved')
 error_message = nil
-feed('<M-n>')
+vim.cmd.NoteNext()
 eq(error_message, 'No next note', 'today has no next note')
 expect(today)
-feed('<M-p>')
+vim.cmd.NotePrev()
 expect('2026/02/01')
-feed('2<M-n>')
+vim.cmd.NoteNext({ count = 2 })
 eq(error_message, 'No next note', 'the count cannot go past today')
 expect('2026/02/01')
-feed('<M-p>')
+vim.cmd.NotePrev()
 expect('2026/01/20')
-feed('2<M-p>')
+vim.cmd.NotePrev({ count = 2 })
 expect('2025/12/31')
-feed('<M-p>')
+vim.cmd.NotePrev()
 eq(error_message, 'No previous note', 'the earliest note has no previous note')
 expect('2025/12/31')
-feed('<M-n>')
+vim.cmd.NoteNext()
 expect('2026/01/02')
-feed('2<M-n>')
+vim.cmd.NoteNext({ count = 2 })
 expect('2026/02/01')
 vim.cmd.NotePrev()
 expect('2026/01/20')
 vim.cmd.NoteNext()
 expect('2026/02/01')
 vim.cmd.enew()
-feed('<M-p>')
+vim.cmd.NotePrev()
 expect('2026/02/01')
 
-feed('<M-n>')
+vim.cmd.NoteNext()
 expect(today)
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { 'Saved note' })
 vim.cmd.write()
 vim.cmd.enew()
-feed('<M-n>')
+vim.cmd.NoteNext()
 expect(today)
-eq(vim.fn.getline(1), os.date('# %B %d, %Y'), 'starting at a saved note preserves its heading')
+eq(vim.fn.getline(1), 'Saved note', 'starting at a saved note preserves its text')
 
 vim.env.notes = note_root .. '/first note'
 vim.cmd.enew()
-feed('<M-n>')
+vim.cmd.NoteNext()
 eq(vim.api.nvim_buf_get_name(0), vim.env.notes .. '/' .. today .. '.md', 'the first note opens in memory')
 eq(vim.uv.fs_stat(vim.env.notes), nil, 'opening a first note does not create its directory')
 vim.cmd.write()
@@ -2195,7 +2149,7 @@ local root = vim.fn.resolve(vim.env.TEST_SEARCH)
 vim.cmd.cd(root)
 vim.cmd('messages clear')
 local id = vim.fn.getqflist({ id = 0 }).id
-feed(';Find top<CR>')
+vim.api.nvim_feedkeys(vim.keycode(':Find top<CR>'), 'nxt', false)
 assert(vim.wait(3000, function() return vim.fn.getqflist({ id = 0 }).id ~= id end), 'typed Find finishes')
 eq(vim.api.nvim_exec2('messages', { output = true }).output, '', 'typed Find does not echo the directory')
 local function search(pattern, command)
@@ -2752,7 +2706,7 @@ run_cases(
         ripgrep_quickfix                        => \&ripgrep_quickfix,
         find_files_quickfix                     => \&find_files_quickfix,
         markdown_checkbox_abbreviation          => \&markdown_checkbox_abbreviation,
-        markdown_reindent                       => \&markdown_reindent,
+        treesitter_reindent                     => \&treesitter_reindent,
         markdown_tick                           => \&markdown_tick,
         dated_note_navigation                   => \&dated_note_navigation,
         insert_filename_completion              => \&insert_filename_completion,

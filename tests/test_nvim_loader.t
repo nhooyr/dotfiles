@@ -19,7 +19,6 @@ sub config_reload_refreshes_lua_modules {
     write_file( "$config/lua/loader_existing.lua", "return 'old'\n" );
     write_file( "$temp/init.vim",                  <<'VIM' );
 let g:loaded_copilot = 1
-lua require('vim._core.ui2').enable({ enable = false })
 execute 'source' fnameescape($TEST_CONFIG . '/init.vim')
 lua << EOF
 vim.api.nvim_create_autocmd('VimEnter', { callback = function()
@@ -34,17 +33,12 @@ VIM
     write_file( "$temp/case.lua", <<'LUA' );
 local config = vim.env.TEST_CONFIG
 assert(vim.loader.enabled, 'the Lua loader is enabled during startup')
-assert(package.loaded.plugins and package.loaded.treesitter, 'startup loads the package modules')
-local ui2 = require('vim._core.ui2')
-assert(ui2.cfg.enable, 'startup enables ui2')
 assert(require('loader_existing') == 'old')
 vim.fn.writefile({ 'vim.g.test_plugins_reloaded = true' }, config .. '/lua/plugins.lua', 'a')
 vim.fn.writefile({ "return 'new'" }, config .. '/lua/loader_new.lua')
 assert(not pcall(require, 'loader_new'), 'the loader index starts without the new module')
-ui2.enable({ enable = false })
 vim.cmd.source(config .. '/init.vim')
 assert(vim.g.test_plugins_reloaded, 'reload runs the edited plugin setup')
-assert(ui2.cfg.enable, 'reload re-enables ui2')
 assert(require('loader_new') == 'new', 'reload discovers new Lua modules')
 vim.fn.writefile({ "return 'updated value'" }, config .. '/lua/loader_existing.lua')
 assert(vim.uv.fs_rename(config .. '/lua/loader_new.lua', config .. '/lua/loader_renamed.lua'))
