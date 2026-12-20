@@ -123,11 +123,11 @@ final class Controller {
         render(force: true)
     }
 
-    func prepared(_ volume: Volume) {
+    func prepared(previous: Double, step: Double) {
         // A quieter speaker may reject the write. Keep predicting from the
         // last confirmed level until we know which speaker accepted this step.
-        if anchor == nil { anchor = volume.previous }
-        step = volume.step
+        if anchor == nil { anchor = previous }
+        self.step = step
         render()
     }
 
@@ -142,7 +142,7 @@ final class Controller {
         guard let anchor else { return }
         let target = pending.reduce(anchor) { min(100, max(0, $0 + $1 * step)) }
         if !force, let displayed, abs(displayed - target) < 0.0001 { return }
-        overlay.show(Volume(level: target, step: step, previous: displayed ?? anchor))
+        overlay.show(Volume(level: target, step: step))
         displayed = target
     }
 }
@@ -213,8 +213,7 @@ final class Airfoil: @unchecked Sendable {
                 return Reply(error: "Invalid Airfoil volume response.")
             }
             if adjust {
-                let volume = Volume(level: level, step: step, previous: previous)
-                DispatchQueue.main.sync { Controller.shared.prepared(volume) }
+                DispatchQueue.main.sync { Controller.shared.prepared(previous: previous, step: step) }
                 let applied = try call("applylevel", NSAppleEventDescriptor(string: command))
                 guard let actual = applied.atIndex(1)?.doubleValue, (0...100).contains(actual) else {
                     return Reply(error: "Invalid Airfoil volume response.")
@@ -226,7 +225,7 @@ final class Airfoil: @unchecked Sendable {
             } else if let preview = Double(command) {
                 DispatchQueue.main.sync {
                     Controller.shared.reset()
-                    Controller.shared.overlay.show(Volume(level: preview, step: step, previous: preview))
+                    Controller.shared.overlay.show(Volume(level: preview, step: step))
                 }
             }
             return Reply()

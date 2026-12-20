@@ -3,7 +3,6 @@ import AppKit
 struct Volume {
     let level: Double
     let step: Double
-    let previous: Double
 
     // Keep a shorter final segment when the step doesn't divide 100 evenly.
     func segments(width: CGFloat, scale: CGFloat) -> [CGRect] {
