@@ -13,7 +13,7 @@ if set -q SSH_TTY
         printf '%s' "$hostname"
     end
 else
-    set -g fish_color_suffix_symbol "$(set_color --bold cyan)"
+    set -g fish_color_suffix_symbol "$(set_color --bold)"
     if fish_is_root_user
         set -g fish_suffix_symbol '#'
     else
@@ -63,7 +63,7 @@ function fish_mode_prompt
             set_color blue
             printf N
         case insert
-            set_color green
+            set_color black
             printf I
         case replace replace_one
             set_color cyan
@@ -72,7 +72,7 @@ function fish_mode_prompt
             set_color magenta
             printf V
         case operator f F t T
-            set_color cyan
+            set_color blue
             printf N
     end
     set_color --reset --bold
