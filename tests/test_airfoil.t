@@ -20,6 +20,9 @@ sub mix_script {
     $script =~ s/^property stepPercent : .*/property stepPercent : 10/m;
     my $names = join ', ', map { qq{"$_"} } @speakers;
     return $script . "on speakerNames()\nreturn {$names}\nend speakerNames\n" . <<'APPLESCRIPT';
+on airfoilRunning()
+    return true
+end airfoilRunning
 on checkUnlinked()
 end checkUnlinked
 on readLevel(outputName)
@@ -116,6 +119,27 @@ sub mix {
         qr/aqhom-guest=3429\nMissing speakers: aqblu/,
         'the new reference keeps the mix scale'
     );
+
+    my $returning = uneven_mix() =~ s/then return 0\.4/then return 0.01/r;
+    $returning =~ s/^on speakerNames\(\)/property firstPoll : true
+on speakerNames()
+    if firstPoll then
+        set firstPoll to false
+        return {"aqhom-night"}
+    end if/m;
+    $result = $run->( $returning, 'sync-aqblu' );
+    is( $result->{returncode}, 0,              'waits for Airfoil to discover aqblu' );
+    is( $result->{stderr},     "aqblu=2000\n", 'only aqblu follows the quietest home speaker on reconnect' );
+    my $custom = mix_script(qw(aqblu aqhom TV)) =~ s/return 0\.3/return 0.15/r;
+    $result = $run->( $custom, 'sync-aqblu' );
+    is( $result->{stderr}, "aqblu=3500\n", 'reconnect uses the configured 70:30 balance' );
+    $result = $run->( mix_script(qw(aqblu TV)), 'sync-aqblu' );
+    is( $result->{returncode}, 0,  'a missing home group is harmless on reconnect' );
+    is( $result->{stderr},     '', 'leaves aqblu alone without a reference volume' );
+    my $linked = $all =~ s/^on checkUnlinked\(\)/on checkUnlinked()\n    error "Linked volume"/mr;
+    $result = $run->( $linked, 'sync-aqblu' );
+    like( $result->{stderr}, qr/Linked volume/, 'rejects linked volume on reconnect' );
+    unlike( $result->{stderr}, qr/aqblu=/, 'refuses to change the other speakers through a linked write' );
 
     my $uneven = uneven_mix();
     $result = $run->( $uneven, 'up' );

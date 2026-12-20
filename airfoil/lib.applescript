@@ -13,6 +13,7 @@ on run argv
     set mode to "set"
     if (count of argv) > 0 then set mode to item 1 of argv
     if mode is "playback" then return preparePlayback(item 2 of argv)
+    if mode is "sync-aqblu" then return syncAqblu()
     if mode is not in {"set", "up", "down"} then error "Expected set, up or down"
     prepareLevel(mode)
     set adjustment to applyLevel(mode)
@@ -76,11 +77,40 @@ on prepareOutput(outputName, weight, peak)
     insertOutput(outputName, weight, hudLevel)
 end prepareOutput
 
+on isHome(outputName)
+    return outputName is "aqhom" or outputName starts with "aqhom-"
+end isHome
+
 on outputWeight(outputName)
     if outputName is "aqblu" then return bluPercent
-    if outputName is "aqhom" or outputName starts with "aqhom-" then return homPercent
+    if isHome(outputName) then return homPercent
     return missing value
 end outputWeight
+
+on syncAqblu()
+    set peak to peakPercent()
+    if homPercent is 0 then return
+    repeat 100 times
+        if not airfoilRunning() then return
+        set availableNames to speakerNames()
+        if "aqblu" is in availableNames then exit repeat
+        delay 0.1
+    end repeat
+    if "aqblu" is not in availableNames then return
+
+    -- The returning speaker's stale level must not influence the mix.
+    set currentMix to {}
+    repeat with candidate in availableNames
+        set outputName to contents of candidate
+        if isHome(outputName) then prepareOutput(outputName, homPercent, peak)
+    end repeat
+    if currentMix is {} then return
+    set hudLevel to item 3 of first item of currentMix
+    if hudLevel > 100 then set hudLevel to 100
+    checkUnlinked()
+    writeLevel("aqblu", bluPercent * hudLevel / (100 * peak))
+    return
+end syncAqblu
 
 on preparePlayback(active)
     checkUnlinked()
@@ -171,6 +201,10 @@ end applyLevel
 on speakerNames()
     tell application "Airfoil" to return name of every speaker
 end speakerNames
+
+on airfoilRunning()
+    return application "Airfoil" is running
+end airfoilRunning
 
 on checkUnlinked()
     tell application "Airfoil" to if linked volume then error "Disable linked volume in Airfoil first."

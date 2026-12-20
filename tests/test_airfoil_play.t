@@ -56,7 +56,15 @@ case "$sleeps" in
 2|51|99|100) echo "$NEXT_OUTPUT" >"$SPEAKERS" ;;
 esac
 SH
-    write_file( "$dir/osascript", "#!/bin/sh\necho playback\n" );
+    local $ENV{MIX_LOG} = "$dir/mix.log";
+    write_file( "$dir/osascript", <<'SH' );
+#!/bin/sh
+case "$1" in
+-) echo playback ;;
+*/lib.applescript) echo "$2" >>"$MIX_LOG" ;;
+*) exit 1 ;;
+esac
+SH
     chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript sleep);
     my $current_input  = 'aqblu';
     my $current_output = 'aqblu';
@@ -64,6 +72,7 @@ SH
         write_file( $ENV{MIC},      "$current_input\n" );
         write_file( $ENV{SPEAKERS}, "$current_output\n" );
         write_file( $ENV{SLEEPS},   "0\n" );
+        write_file( $ENV{MIX_LOG},  '' );
         return run_command( [@_], { check => 1 } )->{stdout};
     };
 
@@ -92,7 +101,8 @@ SH
     is( run_command( [ @restore, 'extra' ] )->{returncode},
         2, 'rejects extra arguments to --restore-devices' );
     is( run_command( [ 'aqblu-up.sh', '--mic-only' ] )->{returncode}, 2, 'rejects retired --mic-only' );
-    is( $run->('aqblu-up.sh'), "connect $blu\n", 'leaves both routes to the connection automation' );
+    is( $run->('aqblu-up.sh'),      "connect $blu\n", 'leaves both routes to the connection automation' );
+    is( read_file( $ENV{MIX_LOG} ), '',               'leaves volume to the connection automation too' );
     my @blu_devices = qw(aqblu-up.sh --devices-only);
     is(
         $run->(@blu_devices),
@@ -140,9 +150,10 @@ SH
     my $mic      = "-t input -s $ENV{INPUT}\n";
     my $speakers = "-t output -s $fallback Speakers\n";
     $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqair';
-    is( $run->(@air_mic),          $mic x 3, 'restores only the mic after repeated aqair takeovers' );
-    is( read_file( $ENV{SLEEPS} ), "100\n",  'aqair takeovers never restart the polling loop' );
-    is( $run->(@blu_devices),      '',       'aqblu leaves both AirPods routes alone' );
+    is( $run->(@air_mic),           $mic x 3,       'restores only the mic after repeated aqair takeovers' );
+    is( read_file( $ENV{SLEEPS} ),  "100\n",        'aqair takeovers never restart the polling loop' );
+    is( $run->(@blu_devices),       '',             'aqblu leaves both AirPods routes alone' );
+    is( read_file( $ENV{MIX_LOG} ), "sync-aqblu\n", 'syncs aqblu even when neither route changes' );
 
     $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqblu';
     is( $run->(@air_mic), '', 'aqair leaves the aqblu microphone alone' );
@@ -151,7 +162,8 @@ SH
         "$mic$speakers$mic$speakers$speakers$mic",
         'restores independent aqblu takeovers and both routes together on the last poll'
     );
-    is( read_file( $ENV{SLEEPS} ), "100\n", 'aqblu checks both devices in one polling window' );
+    is( read_file( $ENV{SLEEPS} ),  "100\n",        'aqblu checks both devices in one polling window' );
+    is( read_file( $ENV{MIX_LOG} ), "sync-aqblu\n", 'repeated takeovers only sync the volume once' );
 }
 
 sub playback {
