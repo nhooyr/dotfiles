@@ -13,7 +13,7 @@ if set -q SSH_TTY
         printf '%s' "$hostname"
     end
 else
-    set -g fish_color_suffix_symbol "$(set_color --bold)"
+    set -g fish_color_suffix_symbol "$(set_color --bold cyan)"
     if fish_is_root_user
         set -g fish_suffix_symbol '#'
     else
