@@ -72,19 +72,19 @@ function fish_mode_prompt
     switch $fish_bind_mode
         case default
             set_color blue
-            printf 'N'
+            printf N
         case insert
             set_color green
-            printf 'I'
+            printf I
         case replace replace_one
             set_color cyan
-            printf 'R'
+            printf R
         case visual
             set_color magenta
-            printf 'V'
+            printf V
         case operator f F t T
             set_color cyan
-            printf 'N'
+            printf N
     end
     set_color --reset --bold
     printf ']'
