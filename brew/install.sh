@@ -17,6 +17,7 @@ brew install --quiet \
 	fzf \
 	git \
 	git-lfs \
+	git-filter-repo \
 	neovim \
 	ripgrep \
 	rust \
@@ -32,7 +33,18 @@ brew install --quiet \
 	gh \
 	go \
 	borgbackup \
-	gopls
+	gopls \
+	gcloud-cli \
+	python \
+	uv \
+	perl \
+	openjdk \
+	fswatch \
+	exiftool \
+	gnu-sed \
+	grep \
+	jq \
+	rsync
 
 brew install --quiet \
 	airfoil \
