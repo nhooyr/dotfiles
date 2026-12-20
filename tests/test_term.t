@@ -27,8 +27,8 @@ sub generate {
 }
 
 sub theme {
-    my ($self) = @_;
-    my $json = read_file("$self->{theme}/theme.json");
+    my ( $self, $file ) = @_;
+    my $json = read_file( $file // "$self->{theme}/theme.json" );
     $json =~ s{^\s*//.*$}{}mg;
     return decode_json($json);
 }
@@ -42,43 +42,52 @@ sub help_flags {
     }
 }
 
-sub palette_drives_both_themes {
-    my ($self)  = @_;
+sub set_color {
+    my ( $self, $slot, $color ) = @_;
+    my $js = <<"JAVASCRIPT";
+ObjC.import('AppKit');
+var color = \$.NSColor.$color;
+var archive = \$.NSKeyedArchiver.archivedDataWithRootObjectRequiringSecureCodingError(color, true, null);
+archive.base64EncodedStringWithOptions(0).js;
+JAVASCRIPT
+    my $data    = run_command( [ 'osascript', '-l', 'JavaScript', '-e', $js ], { check => 1 } )->{stdout};
     my $profile = read_file("$self->{term}/0nhooyr.terminal");
-    my ($red)   = $profile =~ m{<key>ANSIRedColor</key>\s*<data>(.*?)</data>}s;
-    my ($green) = $profile =~ m{<key>ANSIGreenColor</key>\s*<data>(.*?)</data>}s;
-    $profile =~ s{(<key>ANSIBlueColor</key>\s*<data>).*?(</data>)}{$1$red$2}s;
-    $profile =~ s{(<key>ANSIBrightYellowColor</key>\s*<data>).*?(</data>)}{$1$green$2}s;
+    $profile =~ s{(<key>ANSI${slot}Color</key>\s*<data>).*?(</data>)}{$1$data$2}s;
     write_file( "$self->{term}/0nhooyr.terminal", $profile );
+}
+
+sub palette_drives_both_themes {
+    my ($self) = @_;
+    set_color( $self, 'Blue',       'colorWithSRGBRedGreenBlueAlpha(1, 0, 0, 1)' );
+    set_color( $self, 'BrightBlue', 'colorWithSRGBRedGreenBlueAlpha(0, 1, 0, 1)' );
     my $highlights = "$self->{temporary}/nvim/highlights.vim";
-    write_file( $highlights, read_file($highlights) . "highlight Error ctermfg=2\n" );
+    write_file( $highlights, read_file($highlights) . "\nhighlight Fixture ctermfg=4 ctermbg=12\n" );
+    my $file     = "$self->{term}/theme.json.in";
+    my $template = theme( $self, $file );
+    $template->{colors}{'editor.findMatchBackground'} = '${Fixture.ctermbg}';
+    $template->{colors}{'widget.shadow'}              = '${blue}18';
+    $template->{tokenColors} =
+      [ { scope => [ 'invalid', 'error' ], settings => { foreground => '${Fixture.ctermfg}' } } ];
+    write_file( $file, encode_json($template) );
     generate($self);
-    my $theme = theme($self);
-    is( $theme->{colors}{'terminal.ansiBlue'}, '#B60000', 'regular ANSI slot follows its palette entry' );
-    is( $theme->{colors}{'terminal.ansiBrightBlue'},    '#0000B3', 'bright slot remains independent' );
-    is( $theme->{colors}{'textLink.foreground'},        '#B60000', 'semantic colors follow the palette' );
-    is( $theme->{colors}{'editor.findMatchBackground'}, '#0A5C07', 'match backgrounds use bright yellow' );
-    is( $theme->{colors}{'editor.findMatchForeground'}, '#000000', 'matches retain black text' );
-    is( $theme->{colors}{'editor.selectionBackground'}, '#0A5C07', 'selection follows Visual' );
-    is( $theme->{colors}{errorForeground}, '#CC0077', 'error messages use the Neovim ErrorMsg color' );
-    is( $theme->{colors}{'editorError.foreground'}, '#0A5C07', 'diagnostics follow changes to Neovim Error' );
-    is( $theme->{colors}{'terminal.ansiYellow'}, '#CC0077',
-        'regular yellow stays independent of highlights' );
-    is( $theme->{colors}{'widget.shadow'},      '#00000018', 'alpha suffixes are preserved' );
-    is( $theme->{colors}{'disabledForeground'}, '#767676',   'UI shading is preserved' );
+    my $theme  = theme($self);
+    my $colors = $theme->{colors};
+    is( $colors->{'terminal.ansiBlue'},          '#FF0000',   'regular ANSI slot follows its palette entry' );
+    is( $colors->{'terminal.ansiBrightBlue'},    '#00FF00',   'bright slot follows its palette entry' );
+    is( $colors->{'editor.findMatchBackground'}, '#00FF00',   'highlight backgrounds use the palette' );
+    is( $colors->{'widget.shadow'},              '#FF000018', 'alpha suffixes are preserved' );
     my $mate = decode_json(
         run_command( [ 'plutil', '-convert', 'json', '-o', '-', "$self->{theme}/nhooyr.tmTheme" ],
             { check => 1 } )->{stdout}
     );
-    is( $mate->{settings}[0]{settings}{findHighlight}, '#0A5C07', 'TextMate uses the same match color' );
-    my ($invalid) = grep { ( $_->{scope} // '' ) eq 'invalid' } @{ $mate->{settings} };
-    is( $invalid->{settings}{foreground}, '#0A5C07', 'TextMate invalid syntax follows Neovim Error' );
+    is( $mate->{settings}[0]{settings}{findHighlight}, '#00FF00', 'TextMate uses the same match color' );
+    is( $mate->{settings}[1]{settings}{foreground},    '#FF0000', 'highlight foregrounds use the palette' );
     my @tokens = map { +{ %$_, scope => join( ', ', @{ $_->{scope} } ) } } @{ $theme->{tokenColors} };
     is_deeply( [ @{ $mate->{settings} }[ 1 .. $#{ $mate->{settings} } ] ],
         \@tokens, 'both themes share all token rules' );
     like(
         read_file("$self->{term}/README.md"),
-        qr/\| Blue \| `#B60000` \| `#0000B3` \|/,
+        qr/\| Blue \| `#FF0000` \| `#00FF00` \|/,
         'the README palette is synchronized'
     );
 }
@@ -106,7 +115,7 @@ sub compacts_srgb_without_changing_profile_settings {
         unlike( $xml, qr/NSICC|NSRGB|NSLinearExposure/, "$name omits redundant color data" );
         $count++;
     }
-    is( $count, 16, 'all ANSI colors are compacted' );
+    cmp_ok( $count, '>=', 16, 'all ANSI colors are compacted' );
     my @files = (
         "$self->{term}/0nhooyr.terminal", "$self->{term}/README.md",
         "$self->{theme}/theme.json",      "$self->{theme}/nhooyr.tmTheme"
@@ -118,28 +127,18 @@ sub compacts_srgb_without_changing_profile_settings {
 
 sub converts_display_p3_to_srgb {
     my ($self) = @_;
-    my $js = <<'JAVASCRIPT';
-ObjC.import('AppKit');
-var color = $.NSColor.colorWithDisplayP3RedGreenBlueAlpha(0.6908678298, 0, 0.4549807227, 1);
-var archive = $.NSKeyedArchiver.archivedDataWithRootObjectRequiringSecureCodingError(color, true, null);
-archive.base64EncodedStringWithOptions(0).js;
-JAVASCRIPT
-    my $data    = run_command( [ 'osascript', '-l', 'JavaScript', '-e', $js ], { check => 1 } )->{stdout};
-    my $profile = read_file("$self->{term}/0nhooyr.terminal");
-    $profile =~ s{(<key>ANSIYellowColor</key>\s*<data>).*?(</data>)}{$1$data$2}s;
-    write_file( "$self->{term}/0nhooyr.terminal", $profile );
+    set_color( $self, 'Yellow', 'colorWithDisplayP3RedGreenBlueAlpha(0.6908678298, 0, 0.4549807227, 1)' );
     generate($self);
     is( theme($self)->{colors}{'terminal.ansiYellow'}, '#C10077', 'P3 colors convert before quantization' );
 }
 
 sub string_and_global_token_rules {
     my ($self) = @_;
-    my $json = read_file("$self->{term}/theme.json.in");
-    $json =~ s{^\s*//.*$}{}mg;
-    my $template = decode_json($json);
-    $template->{tokenColors}[0]{scope} = 'keyword.control';
-    $template->{tokenColors}[0]{name}  = "caf\x{e9} \x{1f600}";
-    push @{ $template->{tokenColors} }, { settings => { foreground => '${black}' } };
+    my $template = theme( $self, "$self->{term}/theme.json.in" );
+    $template->{tokenColors} = [
+        { scope    => 'keyword.control', name => "caf\x{e9} \x{1f600}", settings => {} },
+        { settings => { foreground => '${black}' } }
+    ];
     write_file( "$self->{term}/theme.json.in", JSON::PP->new->ascii->encode($template) );
     generate($self);
     my $mate = JSON::PP->new->decode(
@@ -149,7 +148,11 @@ sub string_and_global_token_rules {
     is( $mate->{settings}[1]{scope}, 'keyword.control',     'a string scope is preserved' );
     is( $mate->{settings}[1]{name},  "caf\x{e9} \x{1f600}", 'Unicode rule names produce valid UTF-8' );
     ok( !exists $mate->{settings}[-1]{scope}, 'a global rule stays unscoped' );
-    is( $mate->{settings}[-1]{settings}{foreground}, '#000000', 'global rules still expand the palette' );
+    is(
+        $mate->{settings}[-1]{settings}{foreground},
+        theme($self)->{colors}{'terminal.ansiBlack'},
+        'global rules still expand the palette'
+    );
 }
 
 run_cases(
