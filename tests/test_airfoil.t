@@ -36,8 +36,9 @@ sub uneven_mix {
     my $script = mix_script(qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest));
     $script =~ s/^on readLevel.*//ms;
     return $script . <<'APPLESCRIPT';
+property bluLevel : 0.4
 on readLevel(outputName)
-    if outputName is "aqblu" then return 0.4
+    if outputName is "aqblu" then return bluLevel
     if outputName is "aqhom-night" then return 0.196
     if outputName is "aqhom-guest" then return 0.5
     return 0.6
@@ -45,6 +46,7 @@ end readLevel
 on writeLevel(outputName, newLevel)
     log (outputName & "=" & (round (newLevel * 10000)))
     if outputName is "aqhom-night" then error "Offline"
+    if outputName is "aqblu" then set bluLevel to newLevel
 end writeLevel
 APPLESCRIPT
 }
@@ -142,22 +144,28 @@ on speakerNames()
     is( $result->{returncode}, 0, 'a rejected write leaves the other speakers usable' );
     is(
         $result->{stderr},
-        "aqblu=3000\naqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\naqhom-night: Offline\n",
-        'a failed write cannot shift the step away from the lowest readable level'
+        "aqhom-night=3000\naqblu=5000\naqhom-coffee-left=5000\naqhom-night: Offline\n",
+        'volume up steps from the quietest writable speaker and skips speakers already at the target'
     );
-    like( $result->{stdout}, qr/^30(?:\.0)?, 10, 20(?:\.0)?/, 'reports the lowest level and target' );
+    like( $result->{stdout}, qr/^50(?:\.0)?, 10, 40(?:\.0)?/, 'reports the writable level and target' );
+    $result = $run->( $uneven =~ s/return 0\.196/return 0/r, 'down' );
+    like(
+        $result->{stdout},
+        qr/^30(?:\.0)?, 10, 40(?:\.0)?/,
+        'volume down skips a read-only speaker at zero'
+    );
     $result = $run->( $uneven =~ s/aqhom-night" then error/aqhom-guest" then error/r, 'down' );
     is( $result->{returncode}, 0, 'a later write failure is a warning' );
     is(
         $result->{stderr},
-        "aqblu=1000\naqhom-coffee-left=1000\naqhom-night=1000\naqhom-guest=1000\naqhom-guest: Offline\n",
-        'volume down takes one step below the lowest level'
+        "aqhom-night=1000\naqblu=1000\naqhom-guest=1000\naqhom-coffee-left=1000\naqhom-guest: Offline\n",
+        'a later failure leaves the selected level unchanged'
     );
     $result = $run->( $uneven =~ s/if outputName is "aqhom-night" then error/error/r, 'up' );
     isnt( $result->{returncode}, 0, 'failure of every write is an error' );
     like(
         $result->{stderr},
-        qr/No Airfoil speaker accepted.*aqblu.*aqhom-coffee-left.*aqhom-night.*aqhom-guest/s,
+        qr/No Airfoil speaker accepted.*aqhom-night.*aqblu.*aqhom-guest.*aqhom-coffee-left/s,
         'all failed outputs are named'
     );
     $result = $run->( mix_script('unrelated'), 'up' );
@@ -466,8 +474,18 @@ APPLESCRIPT
     like( read_file($snapshot), qr/^$pid 80\.0 /, 'partial success confirms the new volume' );
     write_file( $script, uneven_mix() );
     my $accepted = $run->( $hud, 'up' );
-    like( $accepted->{stderr},  qr/aqhom-night: Offline/, 'helper names the rejected speaker' );
-    like( read_file($snapshot), qr/^$pid 30\.0 /, 'HUD confirms one step above the lowest readable level' );
+    like( $accepted->{stderr}, qr/aqhom-night: Offline/, 'helper names the rejected speaker' );
+    like(
+        read_file($snapshot),
+        qr/^$pid 50\.0 /,
+        'HUD confirms one step above the quietest writable speaker'
+    );
+    $run->( $hud, 'up' );
+    like(
+        read_file($snapshot),
+        qr/^$pid 60\.0 /,
+        'a quieter read-only speaker cannot stall repeated presses'
+    );
     write_file( $script, mix_script() );
     my $offline = run_command( [ $hud, 'up' ] );
     isnt( $offline->{returncode}, 0, 'the helper fails with no speakers' );

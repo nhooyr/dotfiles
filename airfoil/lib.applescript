@@ -92,6 +92,16 @@ on prepareLevel(mode)
     if stepPercent ≤ 0 or stepPercent > 100 then error "Invalid step size"
     if mode is "preview" then return {0, stepPercent, 0}
     prepareMix(speakerNames())
+    -- Only volume keys need to try speakers in order, quietest first.
+    repeat with i from 2 to count of currentMix
+        set entry to item i of currentMix
+        repeat with j from i to 2 by -1
+            set prior to item (j - 1) of currentMix
+            if (item 2 of prior) ≤ (item 2 of entry) then exit repeat
+            set item j of currentMix to prior
+            set item (j - 1) of currentMix to entry
+        end repeat
+    end repeat
     return adjustmentFor(mode)
 end prepareLevel
 
@@ -105,13 +115,19 @@ on adjustmentFor(mode)
 end adjustmentFor
 
 on applyLevel(mode)
-    set adjustment to adjustmentFor(mode)
-    set levelPercent to item 1 of adjustment
+    set stepping to mode is in {"up", "down"}
     set checkedLink to false
     set targets to {}
     repeat with entry in currentMix
         set {outputName, previousLevel} to contents of entry
-        set needsWrite to previousLevel is not levelPercent
+        set choosing to stepping and targets is {}
+        if targets is {} then
+            if choosing then set mixPercent to previousLevel
+            set adjustment to adjustmentFor(mode)
+            set levelPercent to item 1 of adjustment
+        end if
+        -- Even at 0 or 100, a volume key needs a speaker that accepts the write.
+        set needsWrite to choosing or previousLevel is not levelPercent
         if needsWrite and not checkedLink then
             checkUnlinked()
             set checkedLink to true
