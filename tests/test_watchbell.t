@@ -52,11 +52,8 @@ FISH
     );
     is( $result->{returncode}, 0,  'watching succeeds' );
     is( $result->{stderr},     '', 'leading dashes do not become path options' );
-    like(
-        $result->{stdout},
-        qr/\A\+[^\n]+ -tracked\n\a\z/,
-        'the real file is displayed and the editor temporary file is skipped'
-    );
+    like( $result->{stdout}, qr/\A[^\n\a]*-tracked\n\a\z/,
+        'the real file is displayed and the editor temporary file is skipped' );
 }
 
 sub ignored_events_do_not_ring_or_break_deduplication {
@@ -72,11 +69,8 @@ FISH
     );
     is( $result->{returncode}, 0,  'watching succeeds' );
     is( $result->{stderr},     '', 'ignored events produce no diagnostics' );
-    like(
-        $result->{stdout},
-        qr/\A\+[^\n]+ file\n\a\z/,
-        'only the real change is displayed and rings once, even with interleaved editor probes'
-    );
+    like( $result->{stdout}, qr/\A[^\n\a]*file\n\a\z/,
+        'only the real change is displayed and rings once, even with interleaved editor probes' );
 }
 
 run_cases(

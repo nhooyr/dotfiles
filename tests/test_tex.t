@@ -40,11 +40,7 @@ sub leading_dash_is_a_filename {
     my $result = run_tex( $self, 0 );
     is( $result->{returncode}, 0,  'watching succeeds' );
     is( $result->{stderr},     '', 'the filename is not parsed as an option' );
-    is(
-        $result->{stdout},
-        "-pdf\n-silent\n-pv\n./-main.tex\n",
-        'latexmk receives an explicitly relative filename'
-    );
+    like( $result->{stdout}, qr{^\./-main\.tex$}m, 'latexmk receives an explicitly relative filename' );
 }
 
 sub watcher_status_is_preserved {

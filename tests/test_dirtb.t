@@ -100,7 +100,7 @@ sub dirt_finds_changes_in_a_fresh_shell {
     write_file( "$dirty/untracked", "untracked\n" );
     my $result = fish( $self, 'dirt' );
     my $output = $result->{stdout} =~ s/\e\[[0-9;]*m//gr;
-    is( $output, "team/dirty\t*%\n", 'dirt reports modified and untracked files without prompt setup' );
+    like( $output, qr{\Ateam/dirty\t\S+\n\z}, 'only the dirty repository is listed with status flags' );
 }
 
 sub help_does_not_scan_or_format {

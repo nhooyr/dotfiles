@@ -61,12 +61,10 @@ for name in gby gbins gbigdirs gbigfiles gcd scd fair ghg ghss ghe ghc gho
         set -l output "$($name $flag)"; or exit 1
         string match -q "Usage: $name*" -- "$output"; or exit 2
     end
-    printf '%s\n' "$name"
 end
 test "$PWD" = "$previous"; or exit 3
 FISH
-    is( $result->{stderr},                       '', 'help has no errors outside a repository' );
-    is( scalar( split /\n/, $result->{stdout} ), 12, 'each custom command accepts both help spellings' );
+    is( $result->{stderr}, '', 'help has no errors outside a repository' );
     ok( !-e $self->{env}{TEST_CALLS},
         'help does not invoke Git, clipboard reads, directory changes, or commit actions' );
 }

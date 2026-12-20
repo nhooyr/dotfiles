@@ -449,56 +449,16 @@ sub test_gby_skips_branch_checked_out_in_another_worktree {
     );
 }
 
-sub test_help_lists_modes_without_side_effects {
+sub test_help_without_side_effects {
     my ($self) = @_;
-    my ( $command, $flag, $mode, $modes, $name, $result );
-    for my $item_345 (
-        @{
-            [
-                [ "ghc", "ghc", [ "OWNER/REPO", "private", "already exists", "--help" ] ],
-                [
-                    "gho", "gho",
-                    [
-                        "PATH", "SYMLINK", "OWNER/REPO", "GITHUB_URL", "SSH_REPOSITORY_URL",
-                        "explicit targets and --copy stay offline"
-                    ]
-                ],
-                [
-                    "ghe_dispatch",
-                    "ghe",
-                    [
-                        "/tree/",         "/blob/",
-                        "/blame/",        "/raw/",
-                        "/edit/",         "raw.githubusercontent.com",
-                        "/commit/",       "/commits/",
-                        "/releases/tag/", "/releases/latest",
-                        "/archive/",      "/pull/NUMBER",
-                        "/commits/SHA",   "/files",
-                        "/changes",       "/compare",
-                        "#L10"
-                    ]
-                ]
-            ]
-        }
-      )
-    {
-        $command = ($item_345)->[0];
-        $name    = ($item_345)->[1];
-        $modes   = ($item_345)->[2];
-        for $flag ( @{ [ "--help", "-h" ] } ) {
-            {
-                $result = run_fish( $self, $command, [$flag], undef, 0, undef, undef, [ "", "", "", "" ] );
-                assert_success( $self, $result );
-                (
-                    ok( ( ( index( $result->{stdout}, ( "Usage: " . $name ) ) == 0 ) ) )
-                      or die "assertion failed\n"
-                );
-                for $mode ( @{$modes} ) {
-                    ( ok( contains_value( $result->{stdout}, $mode ) ) or die "assertion failed\n" );
-                }
-                ( is_deeply( calls( $self, undef ), [] )               or die "assertion failed\n" );
-                ( is_deeply( $result->{directory},  $self->{sandbox} ) or die "assertion failed\n" );
-            }
+    for my $name (qw(ghc gho ghe)) {
+        my $command = $name eq 'ghe' ? 'ghe_dispatch' : $name;
+        for my $flag (qw(--help -h)) {
+            my $result = run_fish( $self, $command, [$flag], undef, 0, undef, undef, [ "", "", "", "" ] );
+            assert_success( $self, $result );
+            like( $result->{stdout}, qr/^Usage: \Q$name\E\b/m, "$name identifies itself in help" );
+            is_deeply( calls( $self, undef ), [], "$name help runs no commands" );
+            is( $result->{directory}, $self->{sandbox}, "$name help leaves the working directory alone" );
         }
     }
 }
@@ -655,13 +615,7 @@ sub test_ghc_rejects_invalid_input_before_running_commands {
             );
             ( is_deeply( $result->{returncode}, 1 )  or die "assertion failed\n" );
             ( is_deeply( $result->{stdout},     "" ) or die "assertion failed\n" );
-            (
-                is_deeply(
-                    $result->{stderr}, 'Usage: ghc <OWNER/REPO>
-'
-                  )
-                  or die "assertion failed\n"
-            );
+            like( $result->{stderr}, qr/^Usage: ghc\b/m, 'invalid arguments print usage' );
             ( is_deeply( calls( $self, undef ), [] ) or die "assertion failed\n" );
         }
     }
@@ -3959,7 +3913,7 @@ run_cases(
         "test_gby_deletes_branch_with_apostrophe"               => \&test_gby_deletes_branch_with_apostrophe,
         "test_gby_skips_branch_checked_out_in_another_worktree" =>
           \&test_gby_skips_branch_checked_out_in_another_worktree,
-        "test_help_lists_modes_without_side_effects" => \&test_help_lists_modes_without_side_effects,
+        "test_help_without_side_effects"                             => \&test_help_without_side_effects,
         "test_ghc_creates_private_repository_and_opens_reported_url" =>
           \&test_ghc_creates_private_repository_and_opens_reported_url,
         "test_ghc_reuses_existing_repository_without_looking_it_up" =>

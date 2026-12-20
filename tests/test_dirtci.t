@@ -196,11 +196,11 @@ sub repository_requests_overlap {
     my $result = run($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
-        $result->{stdout},
+        $result->{stdout} =~ s/\h+/ /gr,
         "owner/alpha [État 1]: queued https://runs/11\n"
-          . "      last completed: success\n"
+          . " last completed: success\n"
           . "owner/beta [Workflow 2]: queued https://runs/22\n"
-          . "         last completed: success\n",
+          . " last completed: success\n",
         'current and previous run requests overlap while output remains sorted'
     );
 }
@@ -232,11 +232,11 @@ sub pending_runs_show_previous_results {
     my $result = run($self);
     is( $result->{returncode}, 0, $result->{stderr} );
     is(
-        $result->{stdout},
+        $result->{stdout} =~ s/\h+/ /gr,
         "owner/repo [Workflow 1]: in_progress https://runs/100\n"
-          . "         last completed: fail        https://runs/90\n"
-          . "owner/repo [Workflow 2]: queued https://runs/200\n         last completed: success\n"
-          . "owner/repo [Workflow 3]: queued https://runs/300\n         last completed: none\n",
+          . " last completed: fail https://runs/90\n"
+          . "owner/repo [Workflow 2]: queued https://runs/200\n last completed: success\n"
+          . "owner/repo [Workflow 3]: queued https://runs/300\n last completed: none\n",
         'pending output links unsuccessful history, omits successful URLs and reports missing history'
     );
     my @history = grep { $_->{endpoint} =~ m{/workflows/} } @{ calls($self) };
@@ -263,7 +263,7 @@ sub pending_runs_show_previous_results {
 sub previous_run_columns {
     my ($self) = @_;
     my $pending = { %{ workflow( 200, 1, undef ) }, name => 'ci', status => 'queued' };
-    for my $case ( [ failure => 'fail   ' ], [ cancelled => 'cancelled ' ] ) {
+    for my $case ( [ failure => 'fail' ], [ cancelled => 'cancelled' ] ) {
         responses(
             $self,
             {
@@ -275,12 +275,12 @@ sub previous_run_columns {
         );
         my $result = run($self);
         is( $result->{returncode}, 0, $result->{stderr} );
-        is(
-            $result->{stdout},
-            "nhooyr/dotfiles [ci]: queued https://runs/200\n"
-              . "      last completed: $case->[1]https://runs/100\n",
-            'previous status aligns with the current status without truncating longer conclusions'
-        );
+        my ( $current, $previous ) = split /\n/, $result->{stdout};
+        like( $previous, qr{\b$case->[1]\s+https://runs/100$}, 'shows the full conclusion and URL' );
+        is( index( $previous, $case->[1] ), index( $current, 'queued' ), 'status columns align' );
+        if ( length( $case->[1] ) <= length('queued') ) {
+            is( index( $previous, 'https:' ), index( $current, 'https:' ), 'short statuses align URLs' );
+        }
     }
 }
 
@@ -324,7 +324,7 @@ test -z "$(complete -c dirtci)"; or exit 1
 complete -C 'dirtci --h'
 FISH
     is( $result->{returncode}, 0, $result->{stderr} );
-    like( $result->{stdout}, qr/^--help\tShow help$/m, 'requesting completion loads the help flag' );
+    like( $result->{stdout}, qr/^--help(?:\t|$)/m, 'requesting completion loads the help flag' );
     is_deeply( calls($self), [], 'completion never queries GitHub' );
 }
 

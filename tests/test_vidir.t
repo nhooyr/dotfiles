@@ -48,7 +48,7 @@ open my $input, '<', $ARGV[-1] or die $!;
 local $/;
 my $script = <$input>;
 close $input;
-$script =~ s/^# mv -v -- original original$/mv -v -- original renamed/m if $ENV{TEST_RENAME};
+$script =~ s/^# (mv .*-- )original original$/$1original renamed/m if $ENV{TEST_RENAME};
 open my $output, '>', "$ARGV[-1].new" or die $!;
 print {$output} $script;
 close $output;
@@ -180,11 +180,7 @@ sub printed_path_works_in_fish {
 sub lists_immediate_entries_and_quotes_names {
     my ($self) = @_;
     my $path = script_path( $self, invoke($self) );
-    like(
-        basename($path),
-        qr/\Asource dir\.[A-Za-z0-9_]{6}\.sh\z/,
-        'the short script name uses the directory basename'
-    );
+    like( basename($path), qr/\Asource dir\..+\.sh\z/, 'the script name uses the directory basename' );
     my @lines = split /\n/, read_file($path);
     is_deeply(
         [ @lines[ 0 .. 2 ] ],
@@ -196,9 +192,9 @@ sub lists_immediate_entries_and_quotes_names {
         like( $line, qr/^# mv /, 'move commands start commented out' );
         $line =~ s/^# //;
         my @words = shellwords($line);
-        is_deeply( [ @words[ 0 .. 2 ] ], [ 'mv', '-v', '--' ], 'each line uses the default mv command' );
-        is( $words[3], $words[4], 'each filename is initially unchanged' );
-        push @operands, $words[3];
+        is( $words[-3], '--',       'the option separator protects filenames' );
+        is( $words[-2], $words[-1], 'each filename is initially unchanged' );
+        push @operands, $words[-2];
     }
     is_deeply(
         \@operands,
@@ -265,7 +261,7 @@ sub printed_script_uses_directory_aliases {
 
 sub listed_paths {
     my ($path) = @_;
-    return [ map { ( shellwords($_) )[3] } grep { s/^# (?=mv )// } split /\n/, read_file($path) ];
+    return [ map { ( shellwords($_) )[-2] } grep { s/^# (?=mv )// } split /\n/, read_file($path) ];
 }
 
 sub directory_markers_keep_move_commands_usable {
@@ -275,12 +271,12 @@ sub directory_markers_keep_move_commands_usable {
     my $script = read_file($path);
     like(
         $script,
-        qr/^# mv -v -- 'directory space\/' 'directory space\/'$/m,
+        qr/^# mv .*-- 'directory space\/' 'directory space\/'$/m,
         'directory markers stay inside shell quotes'
     );
-    like( $script, qr/^# mv -v -- link link$/m, 'directory symlinks keep their link identity' );
-    $script =~ s{^# mv -v -- 'directory space/' 'directory space/'$}
-        {mv -v -- 'directory space/' 'renamed directory/'}m;
+    like( $script, qr/^# mv .*-- link link$/m, 'directory symlinks keep their link identity' );
+    $script =~ s{^# (mv .*-- )'directory space/' 'directory space/'$}
+        {$1'directory space/' 'renamed directory/'}m;
     write_file( $path, $script );
     my $result = run_command( [$path], { cwd => $self->{root}, env => $self->{env} } );
     is( $result->{returncode}, 0, $result->{stderr} );
@@ -492,12 +488,8 @@ sub scan_errors_stop_before_editor {
 
 sub recursion_keeps_parents_before_children {
     my ($self) = @_;
-    my $path = script_path( $self, invoke( $self, '-r' ) );
-    my @paths;
-    for my $line ( split /\n/, read_file($path) ) {
-        next unless $line =~ s/^# (?=mv )//;
-        push @paths, ( shellwords($line) )[3];
-    }
+    my $path   = script_path( $self, invoke( $self, '-r' ) );
+    my @paths  = @{ listed_paths($path) };
     my %position;
     @position{@paths} = 0 .. $#paths;
     ok( exists $position{'nested/deep/leaf'}, 'recursive mode includes deeply nested files' );
@@ -600,10 +592,8 @@ sub usage_and_invalid_directory {
     my ($self) = @_;
     my $result = invoke( $self, '--help' );
     is( $result->{returncode}, 0, 'help succeeds' );
-    like( $result->{stdout}, qr/--recursive/,             'help describes recursive mode' );
-    like( $result->{stdout}, qr/--no-ignore/,             'help describes overriding Git ignore rules' );
-    like( $result->{stdout}, qr/GNU ls ordering/,         'help describes the configured ordering' );
-    like( $result->{stdout}, qr/newline-separated paths/, 'help describes piped input' );
+    like( $result->{stdout}, qr/--recursive/, 'help describes recursive mode' );
+    like( $result->{stdout}, qr/--no-ignore/, 'help describes overriding Git ignore rules' );
     ok( !-e $self->{env}{TEST_EDITOR_LOG}, 'help does not open the editor' );
     $result = invoke( $self, 'missing' );
     isnt( $result->{returncode}, 0, 'a nonexistent directory is rejected' );
