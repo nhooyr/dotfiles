@@ -1,6 +1,6 @@
 set -g fish_color_user --bold
 set -g fish_color_host_remote magenta
-set -g fish_color_cwd "$(set_color blue)"
+set -g __prompt_cwd_color "$(set_color blue)"
 set -g fish_color_suffix "$(set_color --bold)"
 if set -q SSH_TTY
     set -g fish_suffix_symbol '@'
@@ -19,20 +19,19 @@ else
         set -g fish_suffix_symbol '$'
     end
 end
-set -g normal "$(set_color --reset)"
+set -g __prompt_normal "$(set_color --reset)"
 
 function fish_prompt
     set -l last_status "$status"
     git_prompt_ensure
 
-    test "$last_status" -ne 0; and \
-        set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$normal"
+    test "$last_status" -ne 0; and set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
 
-    printf '%s %s%s%s\n' "$(prompt_login)" "$fish_color_cwd$(prompt_dirali)$normal" \
+    printf '%s %s%s%s\n' "$(prompt_login)" "$__prompt_cwd_color$(prompt_dirali)$__prompt_normal" \
         "$__git_prompt" "$prompt_status"
     printf '%s[%s%s%s]%s ' "$fish_color_suffix" \
-        "$normal$fish_color_suffix_symbol" "$fish_suffix_symbol" "$normal$fish_color_suffix" \
-        "$normal"
+        "$__prompt_normal$fish_color_suffix_symbol" "$fish_suffix_symbol" "$__prompt_normal$fish_color_suffix" \
+        "$__prompt_normal"
 end
 set -g fish_prompt_pwd_dir_length 0
 function prompt_dirali
