@@ -14,6 +14,7 @@ swift build -qc release
 install -C -m 755 .build/release/airfoil-hud .build/airfoil-hud
 
 dotln .build/airfoil-hud ~/.local/bin/airfoil-hud
+dotln ./airfoil-play.sh ~/.local/bin/airfoil-play.sh
 dotln ./airfoil-up.sh ~/.local/bin/airfoil-up.sh
 dotln ./airfoil-down.sh ~/.local/bin/airfoil-down.sh
 dotln ./aqblu-up.sh ~/.local/bin/aqblu-up.sh
