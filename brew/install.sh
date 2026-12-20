@@ -31,7 +31,7 @@ brew install --quiet \
 	switchaudio-osx \
 	gh \
 	go \
-	restic \
+	borgbackup \
 	gopls
 
 brew install --quiet \
