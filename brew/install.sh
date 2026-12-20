@@ -4,12 +4,13 @@ set -eu
 if ! command -v brew >/dev/null; then
 	printf 'dotfiles: brew: %s: installing Homebrew\n' "${0##*/}" >&2
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-	eval "$(/opt/homebrew/bin/brew shellenv zsh)"
+	eval "$(/opt/homebrew/bin/brew shellenv sh)"
 else
 	printf 'dotfiles: brew: %s: skipping Homebrew install.\n' "${0##*/}" >&2
 fi
 
-brew install --quiet \
+brew install --quiet --formula \
+	node \
 	bat \
 	duti \
 	fish \
@@ -35,9 +36,7 @@ brew install --quiet \
 	go \
 	borgbackup \
 	gopls \
-	gcloud-cli \
 	python \
-	uv \
 	perl \
 	openjdk \
 	fswatch \
@@ -45,19 +44,49 @@ brew install --quiet \
 	gnu-sed \
 	grep \
 	jq \
-	rsync
+	rsync \
+	bfs \
+	bun \
+	git-credential-oauth \
+	imagemagick \
+	oath-toolkit \
+	pngpaste \
+	qrencode \
+	tmux \
+	yt-dlp \
+	ffmpeg \
+	awscli \
+	fastlane \
+	rust-analyzer \
+	lua-language-server \
+	perlnavigator \
+	ruff \
+	bash-language-server \
+	yaml-language-server \
+	hashicorp/tap/terraform \
+	terraform-ls \
+	shfmt \
+	clang-format \
+	swift-format \
+	ktfmt \
+	cpanminus
 
-brew install --quiet \
+brew install --quiet --cask \
 	airfoil \
 	alfred \
 	chatgpt \
+	codex \
 	discord \
 	fastrawviewer \
 	google-chrome \
 	spotify \
 	visual-studio-code \
 	slack \
-	zoom
+	zoom \
+	android-studio \
+	mactex \
+	session-manager-plugin \
+	gcloud-cli
 
 npm install -g --ignore-scripts \
 	@olrtg/emmet-language-server \

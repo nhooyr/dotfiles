@@ -18,6 +18,7 @@ cd -- "$(dirname "$0")"
 PATH="$PWD/bin:$PATH"
 
 ./brew/install.sh
+eval "$(/opt/homebrew/bin/brew shellenv sh)"
 git lfs pull
 
 dotln ./bin ~/.local/bin/dotfiles
