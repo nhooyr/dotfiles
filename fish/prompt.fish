@@ -44,7 +44,7 @@ function fish_title
         set command "$(status current-command)"
         test "$command" = fish; and set command
     end
-    set -q command[1]; and set command "$(string sub -l 20 -- "$command") "
+    test -n "$command"; and set command "$(string sub -l 20 -- "$command") "
     printf '%s%s%s' "$ssh" "$command" "$(dirali "$PWD")"
 end
 function fish_mode_prompt
