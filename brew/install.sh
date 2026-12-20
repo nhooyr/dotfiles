@@ -69,7 +69,10 @@ brew install --quiet --formula \
 	clang-format \
 	swift-format \
 	ktfmt \
-	cpanminus
+	cpanminus \
+	sql-language-server \
+	pyright \
+	vscode-langservers-extracted
 
 brew install --quiet --cask \
 	airfoil \
@@ -90,6 +93,4 @@ brew install --quiet --cask \
 
 npm install -g --ignore-scripts \
 	@olrtg/emmet-language-server \
-	vscode-langservers-extracted \
-	pyright \
 	vim-language-server
