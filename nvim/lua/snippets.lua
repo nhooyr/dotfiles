@@ -33,7 +33,10 @@ local snippets = {
 	},
 }
 
+-- A jump can land at the same byte, so a cursor check alone cannot invalidate a pending expansion.
+local pending
 local function jump_snippet(direction)
+	pending = nil
 	if vim.snippet.active({ direction = direction }) then
 		vim.snippet.jump(direction)
 	end
@@ -70,6 +73,8 @@ local function match_lsp_snippet(result, pos, before, encoding)
 end
 
 local function expand_lsp_snippet(pos, before)
+	local request = {}
+	pending = request
 	local win = vim.api.nvim_get_current_win()
 	local tick = vim.api.nvim_buf_get_changedtick(pos.buf)
 	local method = 'textDocument/completion'
@@ -80,11 +85,13 @@ local function expand_lsp_snippet(pos, before)
 			position = pos:to_lsp(encoding),
 			context = { triggerKind = vim.lsp.protocol.CompletionTriggerKind.Invoked },
 		}, function(err, result)
-			if err or type(result) ~= 'table' or vim.fn.mode() ~= 'i' or vim.fn.pumvisible() == 1
+			if pending ~= request or err or type(result) ~= 'table'
+				or vim.fn.mode() ~= 'i' or vim.fn.pumvisible() == 1
 				or vim.api.nvim_get_current_win() ~= win or vim.api.nvim_get_current_buf() ~= pos.buf
 				or vim.api.nvim_buf_get_changedtick(pos.buf) ~= tick or vim.pos.cursor(win) ~= pos then return end
 			local body, length, edits = match_lsp_snippet(result, pos, before, encoding)
 			if not body then return end
+			pending = nil
 			if edits then vim.lsp.util.apply_text_edits(edits, pos.buf, encoding, nil, { keep_cursor = true }) end
 			expand_at(vim.pos.cursor(win), length, body)
 		end, pos.buf)
@@ -100,14 +107,6 @@ local function expand_snippet()
 		expand_at(pos, #trigger, body)
 	elseif before:find('%S') then
 		expand_lsp_snippet(pos, before)
-	end
-end
-
-local function expand_or_jump_snippet()
-	if vim.snippet.active() then
-		jump_snippet(1)
-	else
-		expand_snippet()
 	end
 end
 
@@ -141,7 +140,6 @@ vim.api.nvim_create_autocmd('CompleteDone', {
 
 return {
 	expand = expand_snippet,
-	expand_or_jump = expand_or_jump_snippet,
 	jump = jump_snippet,
 	complete = complete,
 	completion_selected = completion_selected,

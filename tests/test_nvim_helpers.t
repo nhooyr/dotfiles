@@ -1299,6 +1299,7 @@ end
 vim.cmd('iunabbrev Q')
 
 local first = snippet('')
+eq(snippet('<M-k>'), snippet('<Cmd>lua vim.snippet.jump(1)<CR>'), 'Alt-k jumps from Select mode')
 eq(snippet('<M-h>'), first, 'Alt-h does nothing at the first selected placeholder')
 eq(snippet('<Cmd>lua vim.snippet.jump(1)<CR><M-h>'), first,
     'Alt-h goes back from the second selected placeholder')
@@ -1410,6 +1411,7 @@ for _, key in ipairs({ '<CR>', '<Esc>' }) do
     eq(complete(key, lsp_item(2), true), 'discard', key .. ' retains native completion behavior')
 end
 eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a selected LSP snippet')
+eq(complete('<M-k>', lsp_item(2), true), 'cancel', 'Alt-k cancels a selected LSP snippet')
 eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
 complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
@@ -1427,6 +1429,14 @@ eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands local snip
 assert(vim.snippet.active(), 'the child snippet remains active')
 vim.snippet.stop()
 assert(vim.snippet.active(), 'the parent snippet remains active after stopping the child')
+vim.snippet.stop()
+feed('<Esc>')
+vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+vim.api.nvim_win_set_cursor(0, { 1, 0 })
+vim.snippet.expand('${1:trigger} ${2:tail}$0')
+feed('tod<C-n><C-n><M-k>')
+feed('done<Esc>')
+eq(vim.api.nvim_get_current_line(), 'tod done', 'Alt-k cancels local completion and jumps to the next placeholder')
 LUA
 }
 
@@ -1462,19 +1472,20 @@ LUA
 sub snippet_lsp_expansion {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
-local requests, reply = 0, nil
-local client = { offset_encoding = 'utf-16' }
+local replies = {}
+local client = { id = 1, offset_encoding = 'utf-16' }
 function client:request(method, params, callback)
-    eq(method, 'textDocument/completion', 'Alt-k requests LSP completion')
+    eq(method, 'textDocument/completion', 'Alt-l requests LSP completion')
     eq(params.position, { line = 0, character = 8 }, 'request uses the server position encoding')
-    requests = requests + 1
-    reply = callback
+    replies[self.id] = callback
+    return true
 end
+local clients = { client, vim.tbl_extend('force', client, { id = 2 }) }
 vim.lsp.get_clients = function(filter)
-    return filter.method == 'textDocument/completion' and { client } or {}
+    return filter.method == 'textDocument/completion' and clients or {}
 end
-function _G.test_lsp_snippet_reply()
-    reply(nil, {
+function _G.test_lsp_snippet_reply(id, match)
+    replies[id](nil, match and {
         itemDefaults = {
             insertTextFormat = 2,
             editRange = { start = { line = 0, character = 2 }, ['end'] = { line = 0, character = 8 } },
@@ -1490,28 +1501,60 @@ function _G.test_lsp_snippet_reply()
                 } },
             },
         },
-    })
+    } or {})
     eq(vim.fn.pumvisible(), 0, 'direct expansion does not open a completion menu')
 end
-local function reset()
+local function reset(nested)
+    replies = {}
     while vim.snippet.active() do vim.snippet.stop() end
     feed('<Esc>')
     vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
     vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    if nested then vim.snippet.expand('${1:trigger} ${2:tail}$0') end
 end
 reset()
 feed('itodo<M-k><Esc>')
-eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'local snippets still expand')
-eq(requests, 0, 'local snippets take priority over LSP')
+eq(vim.api.nvim_get_current_line(), 'todo', 'Alt-k does nothing without a snippet')
 reset()
+vim.snippet.expand('${1:todo} ${2:tail}$0')
+feed('<M-l><Esc>')
+eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands a selected trigger in Select mode')
+reset(true)
+feed('todo<M-k>')
+feed('done<Esc>')
+eq(vim.api.nvim_get_current_line(), 'todo done', 'Alt-k skips expansion and jumps to the next placeholder')
+reset(true)
+feed('todo<M-l><Esc>')
+eq(vim.api.nvim_get_current_line(), 'TODO: desc tail', 'Alt-l expands a typed local snippet inside a placeholder')
+eq(replies, {}, 'local snippets take priority over LSP')
+
 local prefix = vim.fn.nr2char(0x3b1) .. ' '
-local response = '<Cmd>lua test_lsp_snippet_reply()<CR><Esc>'
-feed('i' .. prefix .. 'html:5<M-k>' .. response)
+local trigger = prefix .. 'html:5'
+local miss = '<Cmd>lua test_lsp_snippet_reply(1)<CR>'
+local response = miss .. '<Cmd>lua test_lsp_snippet_reply(2, true)<CR>'
+reset()
+feed('i' .. trigger .. '<M-l>' .. response .. '<Esc>')
 eq(vim.api.nvim_buf_get_lines(0, 0, -1, false), { '<!-- header -->', prefix .. '<title>Page</title>' },
     'only the exact LSP snippet range expands, even when additional edits move it')
+reset(true)
+feed(trigger .. '<M-k>')
+feed('done<Esc>')
+eq(vim.api.nvim_get_current_line(), trigger .. ' done', 'Alt-k jumps immediately in Insert mode')
+eq(replies, {}, 'Alt-k never requests LSP completion')
+reset(true)
+feed(trigger .. '<M-l>' .. response .. '<Esc>')
+eq(vim.api.nvim_get_current_line(), prefix .. '<title>Page</title> tail',
+    'Alt-l waits for the second server to expand a snippet inside a placeholder')
+reset(true)
+feed(trigger .. '<M-l>' .. miss .. '<Cmd>lua test_lsp_snippet_reply(2)<CR>done<Esc>')
+eq(vim.api.nvim_get_current_line(), trigger .. 'done tail', 'Alt-l stays in the current placeholder on a miss')
+reset(true)
+feed(trigger .. '<M-l>x' .. response .. 'y<Esc>')
+eq(vim.api.nvim_get_current_line(), trigger .. 'xy tail', 'a late response neither expands nor jumps after typing')
 reset()
-feed('i' .. prefix .. 'html:5<M-k>x' .. response)
-eq(vim.api.nvim_get_current_line(), prefix .. 'html:5x', 'a late response preserves subsequent typing')
+vim.snippet.expand('${1:trigger}$0')
+feed(trigger .. '<M-l><M-k>' .. response .. '<Esc>')
+eq(vim.api.nvim_get_current_line(), trigger, 'a jump at the same cursor position cancels pending expansion')
 LUA
 }
 
