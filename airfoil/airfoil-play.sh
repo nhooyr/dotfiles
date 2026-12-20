@@ -2,7 +2,10 @@
 set -eu
 
 usage() {
-	printf 'Usage: airfoil-play.sh\nPlay Spotify through the aqhom and aqblu speakers visible to Airfoil.\nUse Studio Display XDR or MacBook Pro audio devices without connecting Bluetooth.\n'
+	printf '%s\n' \
+		'Usage: airfoil-play.sh [--restore-devices]' \
+		'Play Spotify through the aqhom and aqblu speakers visible to Airfoil.' \
+		'  --restore-devices  Select the Studio Display XDR or MacBook Pro speakers and mic before playback.'
 }
 
 case "${1-}" in
@@ -11,13 +14,17 @@ case "${1-}" in
 	exit 0
 	;;
 esac
-if [ "$#" -gt 0 ]; then
+
+if [ "$#" -eq 1 ] && [ "$1" = '--restore-devices' ]; then
+	script=$(realpath "$0")
+	. "${script%/*}/audio.sh"
+	select_audio_device output Speakers
+	select_audio_device input Microphone
+elif [ "$#" -gt 0 ]; then
 	usage >&2
 	exit 2
 fi
 
-script=$(realpath "$0")
-"${script%/*}/aqblu-up.sh" --devices-only
 exec osascript <<'APPLESCRIPT'
 on run
     startPlayers()

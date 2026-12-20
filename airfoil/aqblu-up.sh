@@ -3,10 +3,9 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: aqblu-up.sh [--devices-only | --mic-only]' \
+		'Usage: aqblu-up.sh [--mic-only]' \
 		'Connect aqblu and restore the Studio Display XDR or MacBook Pro speakers.' \
-		'  --devices-only  Restore speakers and microphone without connecting Bluetooth.' \
-		'  --mic-only      Restore the preferred mic if aqblu takes over input within 10 seconds.'
+		'  --mic-only  Restore the preferred mic if aqblu takes over input within 10 seconds.'
 }
 
 case "${1-}" in
@@ -24,9 +23,6 @@ if [ "$#" -eq 0 ]; then
 	if wait_for_audio_device output -c aqblu; then
 		select_audio_device output Speakers
 	fi
-elif [ "$#" -eq 1 ] && [ "$1" = '--devices-only' ]; then
-	select_audio_device output Speakers
-	select_audio_device input Microphone
 elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
 	wait_for_audio_device input -c aqblu || exit 0
 	select_audio_device input Microphone

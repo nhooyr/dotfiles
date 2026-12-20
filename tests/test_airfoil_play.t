@@ -55,9 +55,17 @@ SH
     local $ENV{CURRENT_OUTPUT} = 'aqblu';
     local $ENV{CURRENT_INPUT}  = 'aqblu';
     local $ENV{CONNECTED}      = 0;
-    my $display = "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\n";
-    is( $run->( 'aqblu-up.sh', '--devices-only' ), $display, 'restores speakers and mic without Bluetooth' );
-    is( $run->('airfoil-play.sh'), $display . "playback\n",  'sets both display devices without Bluetooth' );
+    my @restore = qw(airfoil-play.sh --restore-devices);
+    is( $run->('airfoil-play.sh'), "playback\n", 'leaves both audio devices alone by default' );
+    is(
+        $run->(@restore),
+        "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\nplayback\n",
+        'restores both display devices before playback without connecting Bluetooth'
+    );
+    is( run_command( [ @restore, 'extra' ] )->{returncode},
+        2, 'rejects extra arguments to --restore-devices' );
+    is( run_command( [ 'aqblu-up.sh', '--devices-only' ] )->{returncode},
+        2, 'rejects retired --devices-only' );
     is(
         $run->('aqblu-up.sh'),
         "connect 2c-81-bf-21-ef-8f\n-t output -s $ENV{OUTPUT}\n",
@@ -69,17 +77,19 @@ SH
         'a Bluetooth automation leaves aqblu output alone'
     );
     ok( !-e $ENV{SLEEPS}, 'does not sleep when Bluetooth already took the mic' );
-    is( run_command( [ 'aqblu-up.sh', '--devices-only', '--mic-only' ] )->{returncode},
-        2, 'rejects conflicting audio options' );
     $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
     is( $run->('aqblu-up.sh'), "connect 2c-81-bf-21-ef-8f\n", 'leaves mic restoration to the automation' );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
-    is( $run->('airfoil-play.sh'), "playback\n", 'does not switch devices already in use' );
+    is( $run->(@restore), "playback\n", 'does not switch devices already in use' );
     $ENV{INPUT} = 'MacBook Pro Microphone';
-    is( $run->('airfoil-play.sh'), "-t input -s MacBook Pro Microphone\nplayback\n", 'missing display mic' );
+    is(
+        $run->(@restore),
+        "-t input -s MacBook Pro Microphone\nplayback\n",
+        'keeps display speakers without the display mic'
+    );
     $ENV{OUTPUT} = 'MacBook Pro Speakers';
     is(
-        $run->('airfoil-play.sh'),
+        $run->(@restore),
         "-t output -s MacBook Pro Speakers\n-t input -s MacBook Pro Microphone\nplayback\n",
         'uses the laptop devices without the display'
     );
