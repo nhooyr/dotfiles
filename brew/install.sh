@@ -26,7 +26,9 @@ brew install --quiet \
 	perltidy \
 	coreutils \
 	parallel \
-	fd
+	fd \
+	blueutil \
+	switchaudio-osx
 
 brew install --quiet \
 	airfoil \

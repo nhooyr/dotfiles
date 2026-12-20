@@ -180,7 +180,8 @@ abbrali sshfs sshf -D
 abbrali pl perl
 abbr -a --set-cursor plc perl -E "'say %'"
 abbrali b brew
-abbrali bi brew install
+abbrali eb v '"$dotfiles/brew/install.sh"'
+abbrali bi '"$dotfiles/brew/install.sh"'
 abbrali bu brew upgrade
 abbrali bcl brew cleanup
 abbrali tm tmux
