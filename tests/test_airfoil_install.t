@@ -17,7 +17,11 @@ sub cache {
     write_file( "$dir/bin/swift", <<'SH' );
 #!/bin/sh
 set -eu
-[ "$*" = 'build -c release' ]
+[ "$1" = build ]
+case " $* " in
+*' release '*) ;;
+*) exit 1 ;;
+esac
 mkdir -p .build/release
 cp product .build/release/airfoil-hud
 [ ! -e fail ]
