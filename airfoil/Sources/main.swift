@@ -17,8 +17,9 @@ func fail(_ message: String) -> Never {
 }
 
 let executable = Bundle.main.executableURL!.resolvingSymlinksInPath()
-let scriptURL = executable.deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("lib.applescript")
+// Read the editable mix from the checkout for both swift run and the installed HUD.
+let scriptURL = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    .appending(path: "lib.applescript")
 
 struct Hotkey: Codable {
     let key: CGKeyCode

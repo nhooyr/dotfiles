@@ -141,11 +141,16 @@ sub mix {
 
 sub overlay {
     plan skip_all => 'Airfoil requires macOS' unless $^O eq 'darwin';
-    my $dir   = tempdir( 'airfoil-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
-    my $build = "$dir/airfoil/.build";
-    my $hud   = "$build/airfoil-hud";
-    make_path( $build, "$dir/bin" );
-    write_file( "$dir/Overlay.swift", <<'SWIFT' );
+    my $dir = tempdir( 'airfoil-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    local $ENV{HOME} = "$dir/home";
+    my $bin = "$ENV{HOME}/.local/bin";
+    my $hud = "$bin/airfoil-hud";
+    make_path( "$dir/airfoil/Sources", "$dir/bin" );
+    copy_preserve( "$source/../bin/$_", "$dir/bin/$_" )                  for qw(dotln hpath);
+    copy_preserve( $_,                  "$dir/airfoil/" . basename($_) ) for glob "$source/*.sh";
+    copy_preserve( "$source/$_",        "$dir/airfoil/$_" )
+      for qw(Package.swift Sources/main.swift Sources/meter.swift);
+    write_file( "$dir/airfoil/Sources/hud.swift", <<'SWIFT' );
 import AppKit
 @MainActor
 enum Keyboard {
@@ -203,9 +208,7 @@ final class Overlay {
     }
 }
 SWIFT
-    system( 'swiftc', '-swift-version', '6', "$source/main.swift", "$source/meter.swift",
-        "$dir/Overlay.swift", '-o', $hud ) == 0
-      or BAIL_OUT('Cannot build Airfoil helper');
+    run_command( ["$dir/airfoil/install.sh"], { check => 1, timeout => 120 } );
     my $script   = "$dir/airfoil/lib.applescript";
     my $snapshot = "$script.snapshot";
     my $fake     = <<'APPLESCRIPT';
@@ -229,10 +232,8 @@ APPLESCRIPT
     write_file( $script, $fake );
 
     for my $name (qw(airfoil-up.sh airfoil-down.sh)) {
-        copy_preserve( "$source/$name", "$dir/airfoil/$name" );
-        symlink "$dir/airfoil/$name", "$dir/bin/$name" or die $!;
         for my $flag (qw(-h --help)) {
-            like( run_command( [ "$dir/bin/$name", $flag ] )->{stdout}, qr/^Usage:/, "$name $flag" );
+            like( run_command( [ "$bin/$name", $flag ] )->{stdout}, qr/^Usage:/, "$name $flag" );
         }
     }
 
@@ -240,7 +241,7 @@ APPLESCRIPT
     local $ENV{AIRFOIL_RELEASE} = "$dir/release";
     $run->( $hud, 'start' );
     ok( !-e $snapshot, 'warm-up leaves the panel hidden' );
-    $run->("$dir/bin/airfoil-up.sh");
+    $run->("$bin/airfoil-up.sh");
     my ($pid) = split ' ', read_file($snapshot);
     like( read_file($snapshot), qr/^$pid 80\.0 10 /, 'symlink raises volume in ten steps' );
     is( read_file("$script.motion"), '-1.0 0.0 170.4', 'first press reveals the new level immediately' );
@@ -357,14 +358,14 @@ APPLESCRIPT
     {
         local $ENV{alfred_workflow_uid} = 'airfoil';
         write_file( "$script.keys", 'cmd opt 27' );
-        $run->("$dir/bin/airfoil-down.sh");
+        $run->("$bin/airfoil-down.sh");
         $wait_for->(40);
         write_file( "$script.keys", 'cmd 27' );
         sleep 0.2;
         is( read_file("$script.history"), '60.0 50.0 40.0 ', 'releasing Option stops a held decrease' );
 
         write_file( "$script.keys", 'cmd opt 24' );
-        $run->("$dir/bin/airfoil-up.sh");
+        $run->("$bin/airfoil-up.sh");
         write_file( "$script.keys", 'cmd opt' );
         sleep 0.3;
         is( read_file("$script.history"), '60.0 50.0 40.0 50.0 ', 'key released during delay stays a tap' );

@@ -14,51 +14,42 @@ sub cache {
     make_path( $src, "$dir/bin" );
     copy_preserve( "$root/bin/$_", "$dir/bin/$_" )          for qw(dotln hpath);
     copy_preserve( $_,             "$src/" . basename($_) ) for glob "$root/airfoil/*.sh";
-    write_file( "$src/$_", 'source' ) for qw(main.swift hud.swift meter.swift);
-    write_file( "$dir/bin/swiftc", <<'SH' );
+    write_file( "$dir/bin/swift", <<'SH' );
 #!/bin/sh
 set -eu
-while [ "$1" != '-o' ]; do shift; done
-printf 'build\n' >>builds
-printf '%s\n' "$2" >"$2"
-if [ -e fail ]; then exit 1; fi
-chmod +x "$2"
+[ "$*" = 'build -c release' ]
+mkdir -p .build/release
+cp product .build/release/airfoil-hud
+[ ! -e fail ]
 SH
-    chmod 0755, "$dir/bin/swiftc" or die $!;
+    chmod 0755, "$dir/bin/swift" or die $!;
     local $ENV{HOME}         = "$dir/home";
     local $ENV{NO_OVERWRITE} = 1;
     my $install = sub { run_command( [ "$src/install.sh", @_ ], { check => 1 } ) };
-    my $builds  = sub { scalar split /\n/, read_file("$src/builds") };
 
     for my $flag (qw(-h --help)) {
         like( $install->($flag)->{stdout}, qr/^Usage:/, "install $flag" );
     }
+    write_file( "$src/product", 'first build' );
     $install->();
-    is( $builds->(), 1, 'first install compiles the HUD' );
+    ok( -x $link && same_file( $hud, $link ), 'links the installed release executable' );
+    my $inode = ( stat $hud )[1];
     unlink $link or die $!;
     write_file( "$src/lib.applescript", 'updated mix' );
-    write_file( "$src/main.swift",      'source' );
     $install->();
-    is( $builds->(), 1, 'same Swift contents and changed AppleScript reuse the build' );
+    is( ( stat $hud )[1], $inode, 'unchanged release keeps the running helper alive' );
     ok( -x $link && same_file( $hud, $link ), 'cached install restores a missing link' );
-    my $expected = 1;
 
-    for my $file (qw(main.swift hud.swift meter.swift)) {
-        write_file( "$src/$file", 'changed' );
-        $install->();
-        is( $builds->(), ++$expected, "$file invalidates the build" );
-    }
-    unlink $hud or die $!;
-    $install->();
-    is( $builds->(), ++$expected, 'a missing executable is rebuilt' );
-    my $previous = read_file($hud);
-    write_file( "$src/install.sh", read_file("$src/install.sh") =~ s/-O /-Onone /r );
-    write_file( "$src/fail",       '' );
-    isnt( run_command( ["$src/install.sh"] )->{returncode}, 0, 'changed compiler options trigger a build' );
-    is( read_file($hud), $previous, 'failed build leaves the working HUD intact' );
+    write_file( "$src/product", 'next build' );
+    write_file( "$src/fail",    '' );
+    isnt( run_command( ["$src/install.sh"] )->{returncode}, 0, 'reports a failed SwiftPM build' );
+    is( read_file($link), 'first build', 'failed build leaves the working HUD intact' );
     unlink "$src/fail" or die $!;
     $install->();
-    is( $builds->(), $expected + 2, 'retry compiles again after failure' );
+    is( read_file($link), 'next build', 'retry installs the updated product' );
+    unlink $hud or die $!;
+    $install->();
+    ok( -x $link, 'restores a missing executable' );
 }
 
 run_cases( { cache => \&cache } );

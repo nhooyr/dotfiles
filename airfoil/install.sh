@@ -9,16 +9,9 @@ esac
 cd -- "$(dirname "$0")"
 PATH="$PWD/../bin:$PATH"
 
-mkdir -p .build
-set -- main.swift hud.swift meter.swift
-source_hash=$(shasum -a 256 install.sh "$@")
-if [ ! -x .build/airfoil-hud ] || [ "$source_hash" != "$(cat .build/airfoil-hud.sha256 2>/dev/null)" ]; then
-	build=$(mktemp -d .build/hud.XXXXXXXX)
-	trap 'rm -f "$build/airfoil-hud"; rmdir "$build"' EXIT
-	swiftc -swift-version 6 -O "$@" -o "$build/airfoil-hud"
-	mv "$build/airfoil-hud" .build/airfoil-hud
-	printf '%s\n' "$source_hash" >.build/airfoil-hud.sha256
-fi
+swift build -c release
+# The running helper watches this file and exits when it is replaced.
+install -C -m 755 .build/release/airfoil-hud .build/airfoil-hud
 
 dotln .build/airfoil-hud ~/.local/bin/airfoil-hud
 dotln ./airfoil-up.sh ~/.local/bin/airfoil-up.sh
