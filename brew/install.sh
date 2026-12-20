@@ -39,4 +39,5 @@ brew install --quiet \
 	google-chrome \
 	spotify \
 	visual-studio-code \
-	slack
+	slack \
+	zoom
