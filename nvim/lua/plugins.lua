@@ -42,7 +42,7 @@ if not vim.g.loaded_copilot and not installing then
 end
 
 plugins = {
-	{ src = 'https://github.com/nhooyr/copilot.vim.git', version = 'refresh-partial-accept-preview' },
+	{ src = 'https://github.com/nhooyr/copilot.vim.git', version = 'aqsnow' },
 	{ src = 'https://github.com/nvim-treesitter/nvim-treesitter.git', version = 'main' },
 	{ src = 'https://github.com/mityu/vim-applescript.git', version = 'master' },
 }
