@@ -505,6 +505,9 @@ sub test_sort_rejects_merge_history {
 
 sub assert_crowded_sort_repaired {
     my ( $self, $out_of_order ) = @_;
+
+    # Keep background repacks out of this short-lived repository during the rebase.
+    git( $self, [ 'config', 'maintenance.auto', 'false' ], undef );
     write_file( "$self->{repo}/preserved.txt", "keep this tree\n" );
     git( $self, [ 'add', 'preserved.txt' ], undef );
     git( $self, [ 'commit', '--quiet', '--amend', '--no-edit' ], undef );
