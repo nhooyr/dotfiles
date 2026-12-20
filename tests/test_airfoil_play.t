@@ -27,7 +27,7 @@ SH
     write_file( "$dir/blueutil", <<'SH' );
 #!/bin/sh
 case "$*" in
-'--is-connected aqair') echo "$CONNECTED" ;;
+'--is-connected 74-3f-8e-e9-b8-5b') echo "$CONNECTED" ;;
 '--connect '*) echo "connect $2" ;;
 *) exit 1 ;;
 esac
@@ -77,13 +77,13 @@ SH
     );
     my $missing = run_command( ['aqair-up.sh'] );
     isnt( $missing->{returncode}, 0, 'reports when AirPods never appear' );
-    is( $missing->{stdout}, "connect aqair\n", 'a failed connection leaves both devices alone' );
+    is( $missing->{stdout}, "connect 74-3f-8e-e9-b8-5b\n", 'a failed connection leaves both devices alone' );
     $ENV{OUTPUT} .= "\naqair";
     $ENV{CURRENT_INPUT} = 'aqair';
     is(
         $run->('aqair-up.sh'),
-        "connect aqair\n-t output -s aqair\n-t input -s MacBook Pro Microphone\n",
-        'connects AirPods, selects their output and restores the laptop microphone'
+        "connect 74-3f-8e-e9-b8-5b\n-t output -s aqair\n-t input -s MacBook Pro Microphone\n",
+        'connects by Bluetooth address, selects aqair by audio name and restores the laptop microphone'
     );
     $ENV{CONNECTED}      = 1;
     $ENV{CURRENT_OUTPUT} = 'aqair';

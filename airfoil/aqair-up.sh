@@ -16,8 +16,9 @@ script=$(realpath "$0")
 . "${script%/*}/audio.sh"
 
 if [ "$#" -eq 0 ]; then
-	if [ "$(blueutil --is-connected aqair)" != 1 ]; then
-		blueutil --connect aqair
+	airpods_id='74-3f-8e-e9-b8-5b'
+	if [ "$(blueutil --is-connected "$airpods_id")" != 1 ]; then
+		blueutil --connect "$airpods_id"
 	fi
 	if ! wait_for_audio_output -a aqair; then
 		printf 'aqair did not appear as an audio output.\n' >&2
