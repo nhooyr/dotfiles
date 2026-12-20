@@ -44,7 +44,7 @@ brew install --quiet \
 	slack \
 	zoom
 
-npm install -g \
+npm install -g --ignore-scripts \
 	@olrtg/emmet-language-server \
 	vscode-langservers-extracted \
 	pyright \
