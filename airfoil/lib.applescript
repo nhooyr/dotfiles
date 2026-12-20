@@ -1,6 +1,3 @@
--- Edit percentages here. Run without arguments to restore this mix.
-property bluPercent : 50
-property homPercent : 35
 property stepPercent : 10
 property playbackPercent : 30
 
@@ -10,24 +7,34 @@ property missingNames : ""
 property failures : ""
 
 on run argv
-    set mode to "set"
-    if (count of argv) > 0 then set mode to item 1 of argv
+    if argv is {} or item 1 of argv is in {"-h", "--help"} then return "Usage: osascript lib.applescript up | down | sync-aqblu | playback"
+    set mode to item 1 of argv
     if mode is "playback" then return preparePlayback(item 2 of argv)
-    if mode is "sync-aqblu" then return syncAqblu()
-    if mode is not in {"set", "up", "down"} then error "Expected set, up or down"
-    prepareLevel(mode)
+    if mode is "sync-aqblu" then
+        set availableNames to waitForAqblu()
+        if availableNames is {} then return
+        prepareMix(availableNames)
+        if (count of currentMix) < 2 then return
+    else if mode is in {"up", "down"} then
+        prepareLevel(mode)
+    else
+        error "Expected up, down, playback or sync-aqblu"
+    end if
     set adjustment to applyLevel(mode)
     set warningText to item 4 of adjustment
     if warningText is not "" then log warningText
-    if mode is not "set" then return items 1 thru 3 of adjustment
+    if mode is not "sync-aqblu" then return items 1 thru 3 of adjustment
 end run
 
-on peakPercent()
-    set peak to bluPercent
-    if homPercent > peak then set peak to homPercent
-    if peak > 100 or peak ≤ 0 or bluPercent < 0 or homPercent < 0 then error "Use percentages from 0 to 100 with at least one positive value."
-    return peak
-end peakPercent
+on waitForAqblu()
+    repeat 100 times
+        if not airfoilRunning() then return {}
+        set availableNames to speakerNames()
+        if "aqblu" is in availableNames then return availableNames
+        delay 0.1
+    end repeat
+    return {}
+end waitForAqblu
 
 on unavailable(labelText)
     if missingNames is not "" then set missingNames to missingNames & ", "
@@ -52,76 +59,36 @@ on warnings()
     return warningText
 end warnings
 
--- Compare speakers on the HUD scale. Preserve discovery order on ties.
--- Muted outputs can follow a level but cannot supply one.
-on insertOutput(outputName, weight, hudLevel)
-    set entry to {outputName, weight, hudLevel}
-    set end of currentMix to entry
-    if weight is 0 then return
-    repeat with i from (count of currentMix) to 2 by -1
-        set prior to item (i - 1) of currentMix
-        if (item 2 of prior) > 0 and (item 3 of prior) ≤ hudLevel then exit repeat
-        set item i of currentMix to prior
-        set item (i - 1) of currentMix to entry
-    end repeat
-end insertOutput
-
-on prepareOutput(outputName, weight, peak)
-    if weight is 0 then return insertOutput(outputName, weight, 0)
+-- Try the quietest speaker first, preserving discovery order on ties.
+on prepareOutput(outputName)
     try
-        set hudLevel to 100 * readLevel(outputName) * peak / weight
+        set levelPercent to 100 * readLevel(outputName)
     on error reason number errorNumber
         speakerError(outputName, reason, errorNumber)
         return
     end try
-    insertOutput(outputName, weight, hudLevel)
+    set entry to {outputName, levelPercent}
+    set end of currentMix to entry
+    repeat with i from (count of currentMix) to 2 by -1
+        set prior to item (i - 1) of currentMix
+        if (item 2 of prior) ≤ levelPercent then exit repeat
+        set item i of currentMix to prior
+        set item (i - 1) of currentMix to entry
+    end repeat
 end prepareOutput
 
-on isHome(outputName)
-    return outputName is "aqhom" or outputName starts with "aqhom-"
-end isHome
-
-on outputWeight(outputName)
-    if outputName is "aqblu" then return bluPercent
-    if isHome(outputName) then return homPercent
-    return missing value
-end outputWeight
-
-on syncAqblu()
-    set peak to peakPercent()
-    if homPercent is 0 then return
-    repeat 100 times
-        if not airfoilRunning() then return
-        set availableNames to speakerNames()
-        if "aqblu" is in availableNames then exit repeat
-        delay 0.1
-    end repeat
-    if "aqblu" is not in availableNames then return
-
-    -- The returning speaker's stale level must not influence the mix.
-    set currentMix to {}
-    repeat with candidate in availableNames
-        set outputName to contents of candidate
-        if isHome(outputName) then prepareOutput(outputName, homPercent, peak)
-    end repeat
-    if currentMix is {} then return
-    set hudLevel to item 3 of first item of currentMix
-    if hudLevel > 100 then set hudLevel to 100
-    checkUnlinked()
-    writeLevel("aqblu", bluPercent * hudLevel / (100 * peak))
-    return
-end syncAqblu
+on isOutput(outputName)
+    return outputName is "aqblu" or outputName is "aqhom" or outputName starts with "aqhom-"
+end isOutput
 
 on preparePlayback(active)
     checkUnlinked()
-    set factorValue to playbackPercent / (100 * peakPercent())
     set targets to {}
     repeat with candidate in speakerNames()
         set outputName to contents of candidate
-        set weight to outputWeight(outputName)
-        if weight is not missing value then
+        if isOutput(outputName) then
             try
-                writeLevel(outputName, weight * factorValue)
+                writeLevel(outputName, playbackPercent / 100)
                 set end of targets to outputName
             on error reason number errorNumber
                 -- An active speaker would still play at its previous level.
@@ -133,19 +100,17 @@ on preparePlayback(active)
     return {targets, warnings()}
 end preparePlayback
 
-on prepareMix(peak)
+on prepareMix(availableNames)
     set currentMix to {}
     set missingNames to ""
     set failures to ""
-    set availableNames to speakerNames()
     set foundHome to false
     if "aqblu" is not in availableNames then unavailable("aqblu")
     repeat with candidate in availableNames
         set outputName to contents of candidate
-        set weight to outputWeight(outputName)
-        if weight is not missing value then
+        if isOutput(outputName) then
             if outputName is not "aqblu" then set foundHome to true
-            prepareOutput(outputName, weight, peak)
+            prepareOutput(outputName)
         end if
     end repeat
     if not foundHome then unavailable("aqhom")
@@ -155,20 +120,15 @@ end prepareMix
 on prepareLevel(mode)
     if stepPercent ≤ 0 or stepPercent > 100 then error "Invalid step size"
     if mode is "preview" then return {0, stepPercent, 0}
-    set peak to peakPercent()
-    prepareMix(peak)
-    return adjustmentFor(mode, first item of currentMix)
+    prepareMix(speakerNames())
+    return adjustmentFor(mode, item 2 of first item of currentMix)
 end prepareLevel
 
-on adjustmentFor(mode, entry)
-    set peak to peakPercent()
-    if mode is "set" then return {peak, stepPercent, peak}
-    set {outputName, weight, previousLevel} to entry
-    if weight is 0 then return {0, stepPercent, 0}
-    if previousLevel > 100 then set previousLevel to 100
+on adjustmentFor(mode, previousLevel)
+    set levelPercent to previousLevel
     if mode is "up" then
         set levelPercent to previousLevel + stepPercent
-    else
+    else if mode is "down" then
         set levelPercent to previousLevel - stepPercent
     end if
     if levelPercent > 100 then set levelPercent to 100
@@ -178,17 +138,13 @@ end adjustmentFor
 
 on applyLevel(mode)
     checkUnlinked()
-    set peak to peakPercent()
     set accepted to false
     repeat with entry in currentMix
-        set {outputName, weight, hudLevel} to contents of entry
-        -- Each candidate gets one step from its own level until a write succeeds.
-        if not accepted then
-            set adjustment to adjustmentFor(mode, contents of entry)
-            set factorValue to (item 1 of adjustment) / (100 * peak)
-        end if
+        set {outputName, previousLevel} to contents of entry
+        -- The first speaker that accepts a write sets the level for the rest.
+        if not accepted then set adjustment to adjustmentFor(mode, previousLevel)
         try
-            writeLevel(outputName, weight * factorValue)
+            writeLevel(outputName, (item 1 of adjustment) / 100)
             set accepted to true
         on error reason number errorNumber
             speakerError(outputName, reason, errorNumber)

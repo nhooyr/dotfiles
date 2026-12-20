@@ -7,7 +7,7 @@ usage() {
 		'Connect aqblu over Bluetooth.' \
 		'  --devices-only  Skip connecting. For about 10 seconds, restore the preferred speakers' \
 		'                  and mic whenever aqblu takes over either one. If Airfoil is running,' \
-		'                  match aqblu to the current home speaker mix once.'
+		'                  sync aqblu and aqhom to the quietest available speaker once.'
 }
 
 case "${1-}" in

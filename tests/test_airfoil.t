@@ -15,8 +15,6 @@ sub mix_script {
     my $script = read_file("$source/lib.applescript");
     $script =~ s/^on speakerNames\(\).*//ms or die 'Cannot isolate the Airfoil handlers';
     die 'Unexpected app access in simulated mix' if $script =~ /tell application/i;
-    $script =~ s/^property bluPercent : .*/property bluPercent : 70/m;
-    $script =~ s/^property homPercent : .*/property homPercent : 30/m;
     $script =~ s/^property stepPercent : .*/property stepPercent : 10/m;
     my $names = join ', ', map { qq{"$_"} } @speakers;
     return $script . "on speakerNames()\nreturn {$names}\nend speakerNames\n" . <<'APPLESCRIPT';
@@ -26,8 +24,7 @@ end airfoilRunning
 on checkUnlinked()
 end checkUnlinked
 on readLevel(outputName)
-    if outputName is "aqblu" then return 0.7
-    return 0.3
+    return 0.7
 end readLevel
 on writeLevel(outputName, newLevel)
     log (outputName & "=" & (round (newLevel * 10000)))
@@ -35,18 +32,15 @@ end writeLevel
 APPLESCRIPT
 }
 
-# At 50/35, the HUD levels are night 20%, blu 40%, guest 50%, coffee 60%.
 sub uneven_mix {
     my $script = mix_script(qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest));
-    $script =~ s/bluPercent : 70/bluPercent : 50/;
-    $script =~ s/homPercent : 30/homPercent : 35/;
     $script =~ s/^on readLevel.*//ms;
     return $script . <<'APPLESCRIPT';
 on readLevel(outputName)
     if outputName is "aqblu" then return 0.4
-    if outputName is "aqhom-night" then return 0.14
-    if outputName is "aqhom-guest" then return 0.35
-    return 0.42
+    if outputName is "aqhom-night" then return 0.2
+    if outputName is "aqhom-guest" then return 0.5
+    return 0.6
 end readLevel
 on writeLevel(outputName, newLevel)
     log (outputName & "=" & (round (newLevel * 10000)))
@@ -61,30 +55,23 @@ sub mix {
         my ( $script, @args ) = @_;
         return run_command( [ 'osascript', '-', @args ], { input => $script } );
     };
-    my @names  = qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest);
-    my $all    = mix_script(@names);
-    my $result = $run->($all);
-    is( $result->{returncode}, 0, 'restore succeeds with all four speakers' );
-    is(
-        $result->{stderr},
-        "aqblu=7000\naqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\n",
-        'all four receive the configured mix in discovery order on ties'
-    );
+    my @names = qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest);
+    my $all   = mix_script(@names);
 
     for my $mask ( 1 .. 15 ) {
         my @available = @names[ grep { $mask & ( 1 << $_ ) } 0 .. $#names ];
         my $up        = $run->( mix_script(@available), 'up' );
         my @writes    = sort grep { /=/ } split /\n/, $up->{stderr};
-        my @expected  = sort map  { $_ . ( $_ eq 'aqblu' ? '=8000' : '=3429' ) } @available;
+        my @expected  = sort map  { "$_=8000" } @available;
         is_deeply( \@writes, \@expected, 'adjusts exactly ' . join( ', ', @available ) );
     }
     my $expanded = mix_script(
         qw(aqhom aqhom-coffee-left aqhom-coffee-right aqhom-new aqblu aqhome aqhomish aqblu-other TV));
-    $result = $run->( $expanded, 'up' );
+    my $result = $run->( $expanded, 'up' );
     is(
         $result->{stderr},
-        "aqhom=3429\naqhom-coffee-left=3429\naqhom-coffee-right=3429\naqhom-new=3429\naqblu=8000\n",
-        'every playback target gets one absolute step, including both sides of a stereo pair'
+        "aqhom=8000\naqhom-coffee-left=8000\naqhom-coffee-right=8000\naqhom-new=8000\naqblu=8000\n",
+        'all matching speakers get the same level in discovery order on ties'
     );
     $result = $run->( mix_script('aqblu'), 'up' );
     is( $result->{stderr}, "aqblu=8000\nMissing speakers: aqhom\n", 'reports a missing home group' );
@@ -93,34 +80,31 @@ sub mix {
     is( $result->{returncode}, 0, 'one matching speaker is enough' );
     is(
         $result->{stderr},
-        "aqhom-night=3429\nMissing speakers: aqblu\n",
-        'a quieter speaker preserves the ratio and reports the missing Bluetooth speaker'
+        "aqhom-night=8000\nMissing speakers: aqblu\n",
+        'a home speaker adjusts independently and reports the missing Bluetooth speaker'
     );
     $result = $run->( $partial, 'down' );
-    like( $result->{stderr}, qr/^aqhom-night=2571\n/, 'decreases use the same full-mix scale' );
-    $result = $run->($partial);
-    like( $result->{stderr}, qr/^aqhom-night=3000\n/, 'restore preserves the quieter speaker setting' );
-    $result = $run->( $partial =~ s/homPercent : 30/homPercent : 0/r, 'up' );
-    like( $result->{stderr}, qr/^aqhom-night=0\n/, 'a zero-weight survivor stays muted' );
+    like( $result->{stderr}, qr/^aqhom-night=6000\n/, 'one home speaker decreases by a full step' );
 
     my $gone = $all =~ s/    log /    if outputName is "aqhom-night" then error number -1719\n    log /r;
     $result = $run->( $gone, 'up' );
     is( $result->{returncode}, 0, 'a speaker disappearing during a write leaves other speakers usable' );
     like(
         $result->{stderr},
-        qr/aqhom-guest=3429\nMissing speakers: aqhom-night/,
+        qr/aqhom-guest=8000\nMissing speakers: aqhom-night/,
         'late disappearance is reported'
     );
-    my $lost_anchor = $all =~ s/then return 0\.7/then error number -1728/r;
+    my $lost_anchor =
+      $all =~ s/on readLevel\(outputName\)\K/\n    if outputName is "aqblu" then error number -1728/r;
     $result = $run->( $lost_anchor, 'up' );
     is( $result->{returncode}, 0, 'loss of the reference during discovery selects a new reference' );
     like(
         $result->{stderr},
-        qr/aqhom-guest=3429\nMissing speakers: aqblu/,
-        'the new reference keeps the mix scale'
+        qr/aqhom-guest=8000\nMissing speakers: aqblu/,
+        'remaining speakers still receive the adjustment'
     );
 
-    my $returning = uneven_mix() =~ s/then return 0\.4/then return 0.01/r;
+    my $returning = $all =~ s/on readLevel\(outputName\)\K/\n    if outputName is "aqblu" then return 0.1/r;
     $returning =~ s/^on speakerNames\(\)/property firstPoll : true
 on speakerNames()
     if firstPoll then
@@ -128,14 +112,21 @@ on speakerNames()
         return {"aqhom-night"}
     end if/m;
     $result = $run->( $returning, 'sync-aqblu' );
-    is( $result->{returncode}, 0,              'waits for Airfoil to discover aqblu' );
-    is( $result->{stderr},     "aqblu=2000\n", 'only aqblu follows the quietest home speaker on reconnect' );
-    my $custom = mix_script(qw(aqblu aqhom TV)) =~ s/return 0\.3/return 0.15/r;
-    $result = $run->( $custom, 'sync-aqblu' );
-    is( $result->{stderr}, "aqblu=3500\n", 'reconnect uses the configured 70:30 balance' );
+    is( $result->{returncode}, 0, 'waits for Airfoil to discover aqblu' );
+    is(
+        $result->{stderr},
+        "aqblu=1000\naqhom-coffee-left=1000\naqhom-night=1000\naqhom-guest=1000\n",
+        'a returning aqblu can set the level for every speaker'
+    );
+    $result = $run->( uneven_mix(), 'sync-aqblu' );
+    is(
+        $result->{stderr},
+        "aqhom-night=2000\naqblu=4000\naqhom-guest=4000\naqhom-coffee-left=4000\naqhom-night: Offline\n",
+        'reconnect tries the quietest speaker first and uses the first accepted level without a step'
+    );
     $result = $run->( mix_script(qw(aqblu TV)), 'sync-aqblu' );
     is( $result->{returncode}, 0,  'a missing home group is harmless on reconnect' );
-    is( $result->{stderr},     '', 'leaves aqblu alone without a reference volume' );
+    is( $result->{stderr},     '', 'a single speaker needs no synchronization' );
     my $linked = $all =~ s/^on checkUnlinked\(\)/on checkUnlinked()\n    error "Linked volume"/mr;
     $result = $run->( $linked, 'sync-aqblu' );
     like( $result->{stderr}, qr/Linked volume/, 'rejects linked volume on reconnect' );
@@ -146,15 +137,15 @@ on speakerNames()
     is( $result->{returncode}, 0, 'a rejected first write leaves the other speakers usable' );
     is(
         $result->{stderr},
-        "aqhom-night=2100\naqblu=5000\naqhom-guest=3500\naqhom-coffee-left=3500\naqhom-night: Offline\n",
-        'lowest normalized volume first, then the first successful write sets the mix'
+        "aqhom-night=3000\naqblu=5000\naqhom-guest=5000\naqhom-coffee-left=5000\naqhom-night: Offline\n",
+        'the first successful write sets the level one step above its own volume'
     );
     like( $result->{stdout}, qr/^50(?:\.0)?, 10, 40(?:\.0)?/, 'reports the successful anchor and target' );
     $result = $run->( $uneven =~ s/aqhom-night" then error/aqhom-guest" then error/r, 'down' );
     is( $result->{returncode}, 0, 'a later write failure is a warning' );
     is(
         $result->{stderr},
-        "aqhom-night=700\naqblu=1000\naqhom-guest=700\naqhom-coffee-left=700\naqhom-guest: Offline\n",
+        "aqhom-night=1000\naqblu=1000\naqhom-guest=1000\naqhom-coffee-left=1000\naqhom-guest: Offline\n",
         'a failed follower neither undoes successful writes nor blocks the next speaker'
     );
     $result = $run->( $uneven =~ s/if outputName is "aqhom-night" then error/error/r, 'up' );

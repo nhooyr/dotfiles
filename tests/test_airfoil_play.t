@@ -173,8 +173,6 @@ sub playback {
     my ($script) = read_file("$source/airfoil-play.sh") =~ /^(on run argv\n.*?)^on startAirfoil\(/ms;
     my ($mix)    = read_file("$source/lib.applescript") =~ /\A(.*?)^on speakerNames\(/ms;
     die 'Cannot isolate playback logic' if !$script || !$mix || "$script$mix" =~ /tell application/i;
-    $mix =~ s/^property bluPercent : .*/property bluPercent : 50/m;
-    $mix =~ s/^property homPercent : .*/property homPercent : 35/m;
     $mix .= <<'APPLESCRIPT';
 on checkUnlinked()
 end checkUnlinked
@@ -215,7 +213,7 @@ APPLESCRIPT
     my $all = $run->(qw(aqhom aqhom-coffee-left aqhom-coffee-right TV aqblu));
     is(
         $all->{stderr},
-        "aqhom=21\naqhom-coffee-left=21\naqhom-coffee-right=21\naqblu=30\n"
+        "aqhom=30\naqhom-coffee-left=30\naqhom-coffee-right=30\naqblu=30\n"
           . "source\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nconnect aqblu\nplay\n",
         'sets the 30% mix on active and new speakers before routing Spotify'
     );
