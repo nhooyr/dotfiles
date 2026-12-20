@@ -295,11 +295,8 @@ sub generate {
     }
     my $library = dirname(__FILE__);
     my $runtime = read_file("$library/CommitScript/runtime.pl");
-    my $dirali  = join "\n",
-      map { $read_input->("$library/../../fish/functions/$_.fish") } qw(__dirali_value dirali);
-    my $json = JSON::PP->new->canonical->ascii->encode( { base => $head, groups => \@prepared } );
+    my $json    = JSON::PP->new->canonical->ascii->encode( { base => $head, groups => \@prepared } );
     $runtime =~ s/^__COMMIT_MANIFEST__$/$json/m or die "Missing runtime manifest marker.\n";
-    $runtime =~ s/^__COMMIT_DIRALI__$/$dirali/m or die "Missing runtime dirali marker.\n";
     my $source =
         '#!/bin/sh' . "\n"
       . 'exec perl -x "$0" "$@"'

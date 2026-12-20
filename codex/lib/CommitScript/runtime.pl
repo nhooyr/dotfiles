@@ -92,7 +92,7 @@ sub display_path {
     local ( $!, $? );
     if ( length( $ENV{DIRALIS} // '' ) ) {
         my $fish = <<'DIRALI';
-__COMMIT_DIRALI__
+set -p fish_function_path "$HOME/.config/fish/functions"
 set -g diralis $(string split -n : -- "$DIRALIS")
 contains -- HOME $diralis; or set -a diralis HOME
 dirali "$argv[1]"

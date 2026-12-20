@@ -467,9 +467,12 @@ sub interrupted_sequence_resumes_after_branch_switch {
 
 sub retry_restores_only_the_commit_message {
     my ($self) = @_;
-    $self->{env}{HOME}     = $self->{temporary};
-    $self->{env}{DIRALIS}  = 'HOME:dotfiles';
-    $self->{env}{dotfiles} = "$self->{repo}/";
+    $self->{env}{HOME}    = $self->{temporary};
+    $self->{env}{DIRALIS} = 'HOME:target';
+    $self->{env}{target}  = "$self->{repo}/";
+    my $config = "$self->{temporary}/.config/fish";
+    make_path($config);
+    symlink "$root/fish/functions", "$config/functions" or die $!;
     git( $self, 'config', 'core.commentString', '//' );
     prepare_one($self);
     editor_action( $self, <<'PERL' );
@@ -487,7 +490,7 @@ PERL
     isnt( $result->{returncode}, 0, 'cancel a review with an empty message' );
     like(
         $result->{stderr},
-        qr{^Recovery files: \$dotfiles/\.git/commitgen/\w+$}m,
+        qr{^Recovery files: \$target/\.git/commitgen/\w+$}m,
         'recovery path uses the most specific directory alias'
     );
     ok( -d "$self->{repo}/.git/commitgen/messages",      'saved drafts share the review directory root' );
@@ -875,12 +878,8 @@ sub invalid_later_group_preserves_existing_state {
 sub custom_output_is_standalone_and_wraps_messages {
     my ($self) = @_;
     my $installation = "$self->{temporary}/installation";
-    make_path( "$installation/codex/lib/CommitScript", "$installation/fish/functions" );
-    for my $path (
-        qw(codex/commitgen codex/lib/CommitScript.pm codex/lib/CommitScript/runtime.pl
-        fish/functions/__dirali_value.fish fish/functions/dirali.fish)
-      )
-    {
+    make_path("$installation/codex/lib/CommitScript");
+    for my $path (qw(codex/commitgen codex/lib/CommitScript.pm codex/lib/CommitScript/runtime.pl)) {
         copy_preserve( "$root/$path", "$installation/$path" );
     }
     $self->{generator} = "$installation/codex/commitgen";
@@ -893,15 +892,17 @@ sub custom_output_is_standalone_and_wraps_messages {
     ok( -x $output,                  'custom output path with spaces is executable' );
     ok( !-e "$self->{repo}/.commit", 'custom output leaves the default path untouched' );
     remove_tree($installation);
+    $self->{env}{HOME}             = $self->{temporary};
     $self->{env}{DIRALIS}          = 'target';
     $self->{env}{target}           = $self->{repo};
     $self->{env}{TEST_FAIL_EDITOR} = 1;
     $result = run_command( [$output], { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
     isnt( $result->{returncode}, 0, 'cancel the first standalone review' );
+    my $repo_name = basename( $self->{repo} );
     like(
         $result->{stderr},
-        qr{^Recovery files: \$target/\.git/commitgen/\w+$}m,
-        'standalone helper can abbreviate recovery paths after its generator is removed'
+        qr{^Recovery files: ~/\Q$repo_name\E/\.git/commitgen/\w+$}m,
+        'standalone helper uses a tilde when Fish functions are unavailable'
     );
     delete $self->{env}{TEST_FAIL_EDITOR};
     $result = run_command( [$output], { cwd => $self->{repo}, env => $self->{env}, timeout => 30 } );
