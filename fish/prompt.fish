@@ -37,7 +37,6 @@ function prompt_dirali
 end
 set -g fish_color_user --bold
 if set -q SSH_TTY
-    set -g fish_color_user --bold magenta
     set -g fish_color_prompt --bold magenta
     set -g fish_prompt_suffix '@'
 end
