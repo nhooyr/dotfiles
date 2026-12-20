@@ -177,9 +177,10 @@ sub playback {
 on checkUnlinked()
 end checkUnlinked
 on readLevel(outputName)
-    if outputName ends with "-locked" then return 0.05
-    if outputName is "aqblu" then return 0.18
-    return 0.43
+    if outputName is "aqhom-active-locked" then return 0.05
+    if outputName is "aqhom-locked" then return 0.6
+    if outputName is "aqblu" then return 0.178
+    return 0.294
 end readLevel
 on writeLevel(outputName, newLevel)
     if outputName ends with "-locked" then error "Volume locked"
@@ -212,29 +213,34 @@ APPLESCRIPT
     my $run = sub {
         my ( $speakers, @args ) = @_;
         my $names = join ', ', map { qq{"$_"} } @$speakers;
-        write_file( $ENV{TEST_LEVELS},      '' );
+        write_file( $ENV{TEST_LEVELS},      "levels\n" );
         write_file( "$dir/mix.applescript", $mix . "on speakerNames()\nreturn {$names}\nend speakerNames\n" );
         return run_command( [ 'osascript', '-', "$dir/mix.applescript", @args ], { input => $script } );
     };
     my $all = $run->( [qw(aqhom aqhom-coffee-left aqhom-coffee-right TV aqblu)] );
     is(
         $all->{stderr},
-        "aqblu=18\naqhom=18\naqhom-coffee-left=18\naqhom-coffee-right=18\n"
-          . "source\nconnect aqblu\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nplay\n",
-        'syncs active and new speakers to the lowest level before routing Spotify'
+        "levels\naqhom=18\naqhom-coffee-left=18\naqhom-coffee-right=18\n"
+          . "source\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nconnect aqblu\nplay\n",
+        'connects the quietest speaker without rewriting its volume and lowers the others before playback'
     );
-    my $custom = $run->( [qw(aqhom aqblu)], 47 );
+    my $custom = $run->( [qw(aqhom aqblu)], 29 );
     is(
         $custom->{stderr},
-        "aqhom=47\naqblu=47\nsource\nconnect aqblu\nplay\n",
-        'the requested percentage applies to every speaker before playback'
+        "levels\naqblu=29\nsource\nconnect aqblu\nplay\n",
+        'an explicit percentage skips matching levels even after rounding'
     );
     my $locked = $run->( [qw(aqhom aqhom-active-locked aqblu)] );
-    is( $locked->{returncode}, 0, 'a rejected write on an active speaker does not block playback' );
     is(
         $locked->{stderr},
-        "aqhom-active-locked: Volume locked\naqblu=18\naqhom=18\nsource\nconnect aqblu\nplay\n",
-        'skips the failed speaker and syncs the others to the next lowest level'
+        "levels\naqhom=5\naqblu=5\nsource\nconnect aqblu\nplay\n",
+        'a read-only speaker can supply the lowest volume'
+    );
+    my $single = $run->( ['aqhom-locked'] );
+    like(
+        $single->{stderr},
+        qr/levels\nsource\nconnect aqhom-locked\nplay\n/,
+        'one read-only speaker can connect and play without a volume change'
     );
     my $partial = $run->( [qw(aqhom-night aqhom-silent aqhom-guest aqhom-locked)] );
     is( $partial->{returncode}, 0, 'one connected speaker is enough' );
@@ -249,7 +255,7 @@ APPLESCRIPT
     );
 
     for my $name (qw(TV aqhom-locked aqhom-silent aqhom-night)) {
-        my $none = $run->( [$name] );
+        my $none = $run->( [$name], 30 );
         isnt( $none->{returncode}, 0, "no playable speaker with $name" );
         unlike( $none->{stderr}, qr/^play$/m, 'keeps Spotify paused when no speaker connected' );
     }

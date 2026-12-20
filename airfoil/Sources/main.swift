@@ -124,8 +124,7 @@ final class Controller {
     }
 
     func prepared(previous: Double, step: Double) {
-        // A quieter speaker may reject the write. Keep predicting from the
-        // last confirmed level until we know which speaker accepted this step.
+        // Keep predicting from the last confirmed level while a step is pending.
         if anchor == nil { anchor = previous }
         self.step = step
         render()

@@ -2,6 +2,7 @@ property stepPercent : 10
 
 -- The helper prepares and applies one adjustment at a time.
 property currentMix : {}
+property mixPercent : 100
 property missingNames : ""
 property failures : ""
 
@@ -11,15 +12,13 @@ on run argv
     end if
     set mode to item 1 of argv
     if mode is "playback" then
-        set requested to missing value
-        if (count of argv) > 1 then set requested to (item 2 of argv) as integer
-        prepareMix(speakerNames(), requested)
+        prepareMix(speakerNames())
+        if (count of argv) > 1 then set mixPercent to (item 2 of argv) as integer
         return applyLevel(mode)
     else if mode is "sync-aqblu" then
         set availableNames to waitForAqblu()
         if availableNames is {} then return
-        prepareMix(availableNames, missing value)
-        if (count of currentMix) < 2 then return
+        prepareMix(availableNames)
     else if mode is in {"up", "down"} then
         prepareLevel(mode)
     else
@@ -64,43 +63,25 @@ on warnings()
     return warningText
 end warnings
 
--- Try the quietest speaker first, preserving discovery order on ties.
-on prepareOutput(outputName)
-    try
-        set levelPercent to 100 * readLevel(outputName)
-    on error reason number errorNumber
-        speakerError(outputName, reason, errorNumber)
-        return
-    end try
-    set entry to {outputName, levelPercent}
-    set end of currentMix to entry
-    repeat with i from (count of currentMix) to 2 by -1
-        set prior to item (i - 1) of currentMix
-        if (item 2 of prior) ≤ levelPercent then exit repeat
-        set item i of currentMix to prior
-        set item (i - 1) of currentMix to entry
-    end repeat
-end prepareOutput
-
-on isOutput(outputName)
-    return outputName is "aqblu" or outputName is "aqhom" or outputName starts with "aqhom-"
-end isOutput
-
-on prepareMix(availableNames, requested)
+on prepareMix(availableNames)
     set currentMix to {}
+    set mixPercent to 100
     set missingNames to ""
     set failures to ""
     set foundHome to false
     if "aqblu" is not in availableNames then unavailable("aqblu")
     repeat with candidate in availableNames
         set outputName to contents of candidate
-        if isOutput(outputName) then
-            if outputName is not "aqblu" then set foundHome to true
-            if requested is missing value then
-                prepareOutput(outputName)
-            else
-                set end of currentMix to {outputName, requested}
-            end if
+        set homeSpeaker to outputName is "aqhom" or outputName starts with "aqhom-"
+        if homeSpeaker then set foundHome to true
+        if homeSpeaker or outputName is "aqblu" then
+            try
+                set levelPercent to round (100 * readLevel(outputName))
+                set end of currentMix to {outputName, levelPercent}
+                if levelPercent < mixPercent then set mixPercent to levelPercent
+            on error reason number errorNumber
+                speakerError(outputName, reason, errorNumber)
+            end try
         end if
     end repeat
     if not foundHome then unavailable("aqhom")
@@ -110,31 +91,33 @@ end prepareMix
 on prepareLevel(mode)
     if stepPercent ≤ 0 or stepPercent > 100 then error "Invalid step size"
     if mode is "preview" then return {0, stepPercent, 0}
-    prepareMix(speakerNames(), missing value)
-    return adjustmentFor(mode, item 2 of first item of currentMix)
+    prepareMix(speakerNames())
+    return adjustmentFor(mode)
 end prepareLevel
 
-on adjustmentFor(mode, previousLevel)
-    set levelPercent to previousLevel
-    if mode is "up" then
-        set levelPercent to previousLevel + stepPercent
-    else if mode is "down" then
-        set levelPercent to previousLevel - stepPercent
-    end if
+on adjustmentFor(mode)
+    set levelPercent to mixPercent
+    if mode is "up" then set levelPercent to mixPercent + stepPercent
+    if mode is "down" then set levelPercent to mixPercent - stepPercent
     if levelPercent > 100 then set levelPercent to 100
     if levelPercent < 0 then set levelPercent to 0
-    return {levelPercent, stepPercent, previousLevel}
+    return {levelPercent, stepPercent, mixPercent}
 end adjustmentFor
 
 on applyLevel(mode)
-    checkUnlinked()
+    set adjustment to adjustmentFor(mode)
+    set levelPercent to item 1 of adjustment
+    set checkedLink to false
     set targets to {}
     repeat with entry in currentMix
         set {outputName, previousLevel} to contents of entry
-        -- The first speaker that accepts a write sets the level for the rest.
-        if targets is {} then set adjustment to adjustmentFor(mode, previousLevel)
+        set needsWrite to previousLevel is not levelPercent
+        if needsWrite and not checkedLink then
+            checkUnlinked()
+            set checkedLink to true
+        end if
         try
-            writeLevel(outputName, (item 1 of adjustment) / 100)
+            if needsWrite then writeLevel(outputName, levelPercent / 100)
             set end of targets to outputName
         on error reason number errorNumber
             speakerError(outputName, reason, errorNumber)

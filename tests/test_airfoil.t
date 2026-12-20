@@ -9,7 +9,7 @@ use Time::HiRes qw(sleep);
 
 my $source = "$FindBin::Bin/../airfoil";
 
-# Keep the real discovery, volume math and anchor selection. Replace only the Airfoil calls.
+# Replace only the Airfoil calls.
 sub mix_script {
     my (@speakers) = @_;
     my $script = read_file("$source/lib.applescript");
@@ -38,7 +38,7 @@ sub uneven_mix {
     return $script . <<'APPLESCRIPT';
 on readLevel(outputName)
     if outputName is "aqblu" then return 0.4
-    if outputName is "aqhom-night" then return 0.2
+    if outputName is "aqhom-night" then return 0.196
     if outputName is "aqhom-guest" then return 0.5
     return 0.6
 end readLevel
@@ -71,7 +71,7 @@ sub mix {
     is(
         $result->{stderr},
         "aqhom=8000\naqhom-coffee-left=8000\naqhom-coffee-right=8000\naqhom-new=8000\naqblu=8000\n",
-        'all matching speakers get the same level in discovery order on ties'
+        'all matching speakers get the same level'
     );
     $result = $run->( mix_script('aqblu'), 'up' );
     is( $result->{stderr}, "aqblu=8000\nMissing speakers: aqhom\n", 'reports a missing home group' );
@@ -115,44 +115,49 @@ on speakerNames()
     is( $result->{returncode}, 0, 'waits for Airfoil to discover aqblu' );
     is(
         $result->{stderr},
-        "aqblu=1000\naqhom-coffee-left=1000\naqhom-night=1000\naqhom-guest=1000\n",
-        'a returning aqblu can set the level for every speaker'
+        "aqhom-coffee-left=1000\naqhom-night=1000\naqhom-guest=1000\n",
+        'a returning aqblu sets the level for the others without a redundant write'
     );
     $result = $run->( uneven_mix(), 'sync-aqblu' );
     is(
         $result->{stderr},
-        "aqhom-night=2000\naqblu=4000\naqhom-guest=4000\naqhom-coffee-left=4000\naqhom-night: Offline\n",
-        'reconnect tries the quietest speaker first and uses the first accepted level without a step'
+        "aqblu=2000\naqhom-coffee-left=2000\naqhom-guest=2000\n",
+        'a read-only speaker at 19.6% sets the reconnect volume to 20%'
     );
     $result = $run->( mix_script(qw(aqblu TV)), 'sync-aqblu' );
-    is( $result->{returncode}, 0,  'a missing home group is harmless on reconnect' );
-    is( $result->{stderr},     '', 'a single speaker needs no synchronization' );
+    is( $result->{returncode}, 0, 'a missing home group is harmless on reconnect' );
+    unlike( $result->{stderr}, qr/aqblu=/, 'a single speaker needs no write' );
     my $linked = $all =~ s/^on checkUnlinked\(\)/on checkUnlinked()\n    error "Linked volume"/mr;
     $result = $run->( $linked, 'sync-aqblu' );
-    like( $result->{stderr}, qr/Linked volume/, 'rejects linked volume on reconnect' );
-    unlike( $result->{stderr}, qr/aqblu=/, 'refuses to change the other speakers through a linked write' );
+    is( $result->{returncode}, 0,  'matching levels require no linked volume check' );
+    is( $result->{stderr},     '', 'matching speakers receive no writes' );
 
     my $uneven = uneven_mix();
+    $linked = $uneven =~ s/^on checkUnlinked\(\)/on checkUnlinked()\n    error "Linked volume"/mr;
+    $result = $run->( $linked, 'sync-aqblu' );
+    like( $result->{stderr}, qr/Linked volume/, 'rejects linked volume when a change is needed' );
+    unlike( $result->{stderr}, qr/aqblu=/, 'refuses to change the other speakers through a linked write' );
+
     $result = $run->( $uneven, 'up' );
-    is( $result->{returncode}, 0, 'a rejected first write leaves the other speakers usable' );
+    is( $result->{returncode}, 0, 'a rejected write leaves the other speakers usable' );
     is(
         $result->{stderr},
-        "aqhom-night=3000\naqblu=5000\naqhom-guest=5000\naqhom-coffee-left=5000\naqhom-night: Offline\n",
-        'the first successful write sets the level one step above its own volume'
+        "aqblu=3000\naqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\naqhom-night: Offline\n",
+        'a failed write cannot shift the step away from the lowest readable level'
     );
-    like( $result->{stdout}, qr/^50(?:\.0)?, 10, 40(?:\.0)?/, 'reports the successful anchor and target' );
+    like( $result->{stdout}, qr/^30(?:\.0)?, 10, 20(?:\.0)?/, 'reports the lowest level and target' );
     $result = $run->( $uneven =~ s/aqhom-night" then error/aqhom-guest" then error/r, 'down' );
     is( $result->{returncode}, 0, 'a later write failure is a warning' );
     is(
         $result->{stderr},
-        "aqhom-night=1000\naqblu=1000\naqhom-guest=1000\naqhom-coffee-left=1000\naqhom-guest: Offline\n",
-        'a failed follower neither undoes successful writes nor blocks the next speaker'
+        "aqblu=1000\naqhom-coffee-left=1000\naqhom-night=1000\naqhom-guest=1000\naqhom-guest: Offline\n",
+        'volume down takes one step below the lowest level'
     );
     $result = $run->( $uneven =~ s/if outputName is "aqhom-night" then error/error/r, 'up' );
     isnt( $result->{returncode}, 0, 'failure of every write is an error' );
     like(
         $result->{stderr},
-        qr/No Airfoil speaker accepted.*aqhom-night.*aqblu.*aqhom-guest.*aqhom-coffee-left/s,
+        qr/No Airfoil speaker accepted.*aqblu.*aqhom-coffee-left.*aqhom-night.*aqhom-guest/s,
         'all failed outputs are named'
     );
     $result = $run->( mix_script('unrelated'), 'up' );
@@ -462,7 +467,7 @@ APPLESCRIPT
     write_file( $script, uneven_mix() );
     my $accepted = $run->( $hud, 'up' );
     like( $accepted->{stderr},  qr/aqhom-night: Offline/, 'helper names the rejected speaker' );
-    like( read_file($snapshot), qr/^$pid 50\.0 /, 'HUD confirms the level of the first successful speaker' );
+    like( read_file($snapshot), qr/^$pid 30\.0 /, 'HUD confirms one step above the lowest readable level' );
     write_file( $script, mix_script() );
     my $offline = run_command( [ $hud, 'up' ] );
     isnt( $offline->{returncode}, 0, 'the helper fails with no speakers' );
