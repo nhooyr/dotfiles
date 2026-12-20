@@ -259,6 +259,7 @@ end
 
 abbrali g git
 abbrali grv git revert
+abbrali grva git revert --abort
 abbrali grvh 'git rev-parse --abbrev-ref HEAD | pbc'
 abbrali grvhs 'git rev-parse --short HEAD | pbc'
 abbrali gsh git show --stat --patch
