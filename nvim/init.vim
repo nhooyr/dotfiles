@@ -334,7 +334,7 @@ inoremap <M-j> <Cmd>lua require('snippets').jump(-1)<CR>
 snoremap <M-j> <Cmd>lua require('snippets').jump(-1)<CR>
 inoremap <M-k> <Cmd>lua require('snippets').jump(1)<CR>
 snoremap <M-k> <Cmd>lua require('snippets').jump(1)<CR>
-inoremap <expr> <M-l> pumvisible() && v:lua.require'snippets'.completion_selected()
+inoremap <expr> <M-l> v:lua.require'snippets'.completion_selected()
 		\ ? "\<C-y>" : "\<Cmd>lua require('snippets').expand()\<CR>"
 snoremap <M-l> <Esc>`>a<Cmd>lua require('snippets').expand()<CR>
 inoremap <expr> <CR> <SID>insert_abbreviation_key()

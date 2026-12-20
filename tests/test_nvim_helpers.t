@@ -1411,6 +1411,10 @@ for _, key in ipairs({ '<CR>', '<Esc>', '<M-j>', '<M-k>' }) do
     eq(complete(key, lsp_item(2), true), 'discard', key .. ' retains native completion behavior')
 end
 eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a selected LSP snippet')
+local completeopt = vim.o.completeopt
+vim.o.completeopt = 'menu,noselect'
+eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a single selected snippet without a popup')
+vim.o.completeopt = completeopt
 eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
 local todo = { word = 'todo', user_data = 'snip' }
