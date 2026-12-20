@@ -5,7 +5,10 @@ function fish_prompt
     set -l normal "$(set_color --reset)"
     set -l cwd_color "$(set_color $fish_color_cwd)"
     set -l suffix_color "$(set_color --bold)"
-    set -l prompt_color "$(set_color --bold)"
+    set -l prompt_color "$(set_color $fish_color_prompt)"
+    if test -z "$prompt_color"
+        set prompt_color "$(set_color --bold)"
+    end
 
     set -l suffix '$'
     if fish_is_root_user
@@ -30,6 +33,7 @@ end
 set -g fish_color_user --bold
 if set -q SSH_TTY
     set -g fish_color_user --bold magenta
+    set -g fish_color_prompt --bold magenta
 end
 set -g fish_color_cwd blue
 set -g fish_color_host_remote magenta
