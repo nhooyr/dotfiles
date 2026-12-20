@@ -3,9 +3,10 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: aqair-up.sh [--mic-only]' \
+		'Usage: aqair-up.sh [--on-connect]' \
 		'Connect aqair and select it as the audio output.' \
-		'  --mic-only  For about 10 seconds, restore the preferred mic whenever aqair takes over.'
+		'  --on-connect  Run after aqair connects. For about 10 seconds, restore the preferred' \
+		'                mic whenever aqair takes over.'
 }
 
 case "${1-}" in
@@ -34,7 +35,7 @@ if [ "$#" -eq 0 ]; then
 	if [ "$(SwitchAudioSource -t output -c)" != aqair ]; then
 		SwitchAudioSource -t output -s aqair
 	fi
-elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
+elif [ "$#" -eq 1 ] && [ "$1" = '--on-connect' ]; then
 	# Bluetooth can take the mic back several times during one connection.
 	attempts=0
 	while [ "$attempts" -lt 100 ]; do

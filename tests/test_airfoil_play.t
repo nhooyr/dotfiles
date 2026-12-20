@@ -102,12 +102,14 @@ SH
         is( $invalid->{returncode}, 2,  "rejects @$args" );
         is( $invalid->{stdout},     '', 'invalid arguments do not change devices or start playback' );
     }
-    is( run_command( [ 'aqblu-up.sh', '--mic-only' ] )->{returncode}, 2, 'rejects retired --mic-only' );
+    is( run_command( [ 'aqblu-up.sh', '--devices-only' ] )->{returncode},
+        2, 'rejects retired --devices-only' );
+    is( run_command( [ 'aqair-up.sh', '--mic-only' ] )->{returncode}, 2, 'rejects retired --mic-only' );
     is( $run->('aqblu-up.sh'),      "connect $blu\n", 'leaves both routes to the connection automation' );
     is( read_file( $ENV{MIX_LOG} ), '',               'leaves volume to the connection automation too' );
-    my @blu_devices = qw(aqblu-up.sh --devices-only);
+    my @blu_connect = qw(aqblu-up.sh --on-connect);
     is(
-        $run->(@blu_devices),
+        $run->(@blu_connect),
         "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\n",
         'restores both devices when aqblu already took over without reconnecting'
     );
@@ -128,8 +130,9 @@ SH
     ok( $air && $air ne $blu, 'tries a different device and leaves both audio routes alone on failure' );
     $ENV{OUTPUT} .= "\naqair";
     $current_input = 'aqair';
+    my @air_connect = qw(aqair-up.sh --on-connect);
     is(
-        $run->( 'aqair-up.sh', '--mic-only' ),
+        $run->(@air_connect),
         "-t input -s $ENV{INPUT}\n",
         'restores the microphone without connecting AirPods or changing output'
     );
@@ -144,19 +147,18 @@ SH
     is( $run->('aqair-up.sh'), '', 'keeps connected AirPods and the selected USB microphone' );
     $current_input = $ENV{INPUT};
 
-    my @air_mic  = qw(aqair-up.sh --mic-only);
     my $mic      = "-t input -s $ENV{INPUT}\n";
     my $speakers = "-t output -s $fallback Speakers\n";
     $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqair';
-    is( $run->(@air_mic),           $mic x 3,       'restores only the mic after repeated aqair takeovers' );
+    is( $run->(@air_connect),       $mic x 3,       'restores only the mic after repeated aqair takeovers' );
     is( read_file( $ENV{SLEEPS} ),  "100\n",        'aqair takeovers never restart the polling loop' );
-    is( $run->(@blu_devices),       '',             'aqblu leaves both AirPods routes alone' );
+    is( $run->(@blu_connect),       '',             'aqblu leaves both AirPods routes alone' );
     is( read_file( $ENV{MIX_LOG} ), "sync-aqblu\n", 'syncs aqblu even when neither route changes' );
 
     $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqblu';
-    is( $run->(@air_mic), '', 'aqair leaves the aqblu microphone alone' );
+    is( $run->(@air_connect), '', 'aqair leaves the aqblu microphone alone' );
     is(
-        $run->(@blu_devices),
+        $run->(@blu_connect),
         "$mic$speakers$mic$speakers$speakers$mic",
         'restores independent aqblu takeovers and both routes together on the last poll'
     );

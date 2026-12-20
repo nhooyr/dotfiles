@@ -3,11 +3,11 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: aqblu-up.sh [--devices-only]' \
+		'Usage: aqblu-up.sh [--on-connect]' \
 		'Connect aqblu over Bluetooth.' \
-		'  --devices-only  Skip connecting. For about 10 seconds, restore the preferred speakers' \
-		'                  and mic whenever aqblu takes over either one. If Airfoil is running,' \
-		'                  sync aqblu and aqhom to the quietest available speaker once.'
+		'  --on-connect  Run after aqblu connects. For about 10 seconds, restore the preferred' \
+		'                speakers and mic whenever aqblu takes over either one. If Airfoil is' \
+		'                running, sync aqblu and aqhom to the quietest available speaker once.'
 }
 
 case "${1-}" in
@@ -22,7 +22,7 @@ script=$(realpath "$0")
 
 if [ "$#" -eq 0 ]; then
 	blueutil --connect "$aqblu_id"
-elif [ "$#" -eq 1 ] && [ "$1" = '--devices-only' ]; then
+elif [ "$#" -eq 1 ] && [ "$1" = '--on-connect' ]; then
 	# Airfoil may discover aqblu after macOS switches routes.
 	osascript "${script%/*}/lib.applescript" sync-aqblu &
 	sync_pid=$!
