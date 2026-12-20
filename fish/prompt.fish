@@ -3,10 +3,11 @@ set -g fish_color_host_remote magenta
 set -g __prompt_cwd_color "$(set_color blue)"
 set -g fish_color_suffix "$(set_color --bold)"
 if set -q SSH_TTY
-    set -g fish_suffix_symbol '@'
     set -g fish_color_suffix_symbol "$(set_color --bold magenta)"
     if fish_is_root_user
         set -g fish_suffix_symbol '#'
+    else
+        set -g fish_suffix_symbol '@'
     end
     function prompt_hostname
         printf '%s' "$hostname"
@@ -25,7 +26,8 @@ function fish_prompt
     set -l last_status "$status"
     git_prompt_ensure
 
-    test "$last_status" -ne 0; and set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
+    test "$last_status" -ne 0; and \
+        set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
 
     printf '%s %s%s%s\n' "$(prompt_login)" "$__prompt_cwd_color$(dirali "$PWD")$__prompt_normal" \
         "$__git_prompt" "$prompt_status"
@@ -33,16 +35,13 @@ function fish_prompt
         "$__prompt_normal$fish_color_suffix_symbol" "$fish_suffix_symbol" "$__prompt_normal$fish_color_suffix" \
         "$__prompt_normal"
 end
-set -g fish_prompt_pwd_dir_length 0
 function fish_title
-    set -l ssh
-    if set -q SSH_TTY
-        set ssh "[$(string sub -l 10 -- "$hostname")] "
-    end
+    set -q SSH_TTY; and \
+        set -l ssh "[$(string sub -l 10 -- "$hostname")] "
     set -l command "$argv[1]"
-    if not set -q argv[1]
+    if test -z "$command"
         set command "$(status current-command)"
-        test "$command" = fish; and set command
+        test "$command" = fish; and set command ''
     end
     test -n "$command"; and set command "$(string sub -l 20 -- "$command") "
     printf '%s%s%s' "$ssh" "$command" "$(dirali "$PWD")"
