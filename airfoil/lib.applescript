@@ -2,6 +2,7 @@
 property bluPercent : 50
 property homPercent : 35
 property stepPercent : 10
+property playbackPercent : 30
 
 -- The helper prepares and applies one adjustment at a time.
 property currentMix : {}
@@ -11,6 +12,7 @@ property failures : ""
 on run argv
     set mode to "set"
     if (count of argv) > 0 then set mode to item 1 of argv
+    if mode is "playback" then return preparePlayback(item 2 of argv)
     if mode is not in {"set", "up", "down"} then error "Expected set, up or down"
     prepareLevel(mode)
     set adjustment to applyLevel(mode)
@@ -74,6 +76,33 @@ on prepareOutput(outputName, weight, peak)
     insertOutput(outputName, weight, hudLevel)
 end prepareOutput
 
+on outputWeight(outputName)
+    if outputName is "aqblu" then return bluPercent
+    if outputName is "aqhom" or outputName starts with "aqhom-" then return homPercent
+    return missing value
+end outputWeight
+
+on preparePlayback(active)
+    checkUnlinked()
+    set factorValue to playbackPercent / (100 * peakPercent())
+    set targets to {}
+    repeat with candidate in speakerNames()
+        set outputName to contents of candidate
+        set weight to outputWeight(outputName)
+        if weight is not missing value then
+            try
+                writeLevel(outputName, weight * factorValue)
+                set end of targets to outputName
+            on error reason number errorNumber
+                -- An active speaker would still play at its previous level.
+                if outputName is in active then error (outputName & ": " & reason) number errorNumber
+                speakerError(outputName, reason, errorNumber)
+            end try
+        end if
+    end repeat
+    return {targets, warnings()}
+end preparePlayback
+
 on prepareMix(peak)
     set currentMix to {}
     set missingNames to ""
@@ -83,11 +112,10 @@ on prepareMix(peak)
     if "aqblu" is not in availableNames then unavailable("aqblu")
     repeat with candidate in availableNames
         set outputName to contents of candidate
-        if outputName is "aqblu" then
-            prepareOutput(outputName, bluPercent, peak)
-        else if outputName is "aqhom" or outputName starts with "aqhom-" then
-            set foundHome to true
-            prepareOutput(outputName, homPercent, peak)
+        set weight to outputWeight(outputName)
+        if weight is not missing value then
+            if outputName is not "aqblu" then set foundHome to true
+            prepareOutput(outputName, weight, peak)
         end if
     end repeat
     if not foundHome then unavailable("aqhom")

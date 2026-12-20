@@ -4,7 +4,7 @@ set -eu
 usage() {
 	printf '%s\n' \
 		'Usage: airfoil-play.sh [--restore-devices]' \
-		'Play Spotify through the aqhom and aqblu speakers visible to Airfoil.' \
+		'Reset the aqhom and aqblu Airfoil mix to 30% before playing Spotify.' \
 		'  --restore-devices  Select the Studio Display XDR or MacBook Pro speakers and mic before playback.'
 }
 
@@ -15,8 +15,8 @@ case "${1-}" in
 	;;
 esac
 
+script=$(realpath "$0")
 if [ "$#" -eq 1 ] && [ "$1" = '--restore-devices' ]; then
-	script=$(realpath "$0")
 	. "${script%/*}/lib.sh"
 	select_audio_device output Speakers
 	select_audio_device input Microphone
@@ -25,16 +25,14 @@ elif [ "$#" -gt 0 ]; then
 	exit 2
 fi
 
-exec osascript <<'APPLESCRIPT'
-on run
-    startPlayers()
-    set targets to {}
-    repeat with candidate in speakerNames()
-        set outputName to contents of candidate
-        if outputName is "aqblu" or outputName is "aqhom" or outputName starts with "aqhom-" then ¬
-            set end of targets to outputName
-    end repeat
-    if targets is {} then error "No aqhom or aqblu speakers found in Airfoil."
+exec osascript - "${script%/*}/lib.applescript" <<'APPLESCRIPT'
+on run argv
+    startAirfoil()
+    -- Spotify may already be playing when Airfoil switches sources or connects a speaker.
+    set mixer to POSIX file (item 1 of argv)
+    set {targets, warningText} to run script mixer with parameters {"playback", connectedNames()}
+    if warningText is not "" then log warningText
+    if targets is {} then error "No aqhom or aqblu speakers ready for playback in Airfoil."
     if "aqblu" is not in targets then log "Missing speaker: aqblu"
     if targets is {"aqblu"} then log "No aqhom speakers found in Airfoil."
 
@@ -68,16 +66,11 @@ on run
     resumeSpotify()
 end run
 
-on startPlayers()
-    set starting to not (application "Airfoil" is running)
-    if starting then tell application "Airfoil" to launch
-    if not (application "Spotify" is running) then tell application "Spotify" to launch
-    if starting then delay 3 -- Allow Airfoil to discover network speakers.
-end startPlayers
-
-on speakerNames()
-    tell application "Airfoil" to return name of every speaker
-end speakerNames
+on startAirfoil()
+    if application "Airfoil" is running then return
+    tell application "Airfoil" to launch
+    delay 3 -- Allow Airfoil to discover network speakers.
+end startAirfoil
 
 on connectedNames()
     tell application "Airfoil" to return name of every speaker whose connected is true
@@ -88,6 +81,7 @@ on connectOutput(outputName)
 end connectOutput
 
 on selectSpotify()
+    if not (application "Spotify" is running) then tell application "Spotify" to launch
     tell application "Airfoil"
         if current audio source is not missing value then
             if name of current audio source is "Spotify" then return

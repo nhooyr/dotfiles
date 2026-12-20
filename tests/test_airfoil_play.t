@@ -150,15 +150,31 @@ SH
 
 sub playback {
     plan skip_all => 'AppleScript requires macOS' unless $^O eq 'darwin';
-    my ($script) = read_file("$source/airfoil-play.sh") =~ /^(on run\n.*?)^on startPlayers\(/ms;
-    die 'Cannot isolate playback logic' if !$script || $script =~ /tell application/i;
+    my $dir = tempdir( 'airfoil-playback-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
+    local $ENV{TEST_LEVELS} = "$dir/levels";
+    my ($script) = read_file("$source/airfoil-play.sh") =~ /^(on run argv\n.*?)^on startAirfoil\(/ms;
+    my ($mix)    = read_file("$source/lib.applescript") =~ /\A(.*?)^on speakerNames\(/ms;
+    die 'Cannot isolate playback logic' if !$script || !$mix || "$script$mix" =~ /tell application/i;
+    $mix =~ s/^property bluPercent : .*/property bluPercent : 50/m;
+    $mix =~ s/^property homPercent : .*/property homPercent : 35/m;
+    $mix .= <<'APPLESCRIPT';
+on checkUnlinked()
+end checkUnlinked
+on writeLevel(outputName, newLevel)
+    if outputName ends with "-locked" then error "Volume locked"
+    set levels to open for access (POSIX file (system attribute "TEST_LEVELS")) with write permission
+    write (outputName & "=" & (round (newLevel * 100)) & linefeed) to levels starting at eof
+    close access levels
+end writeLevel
+APPLESCRIPT
     $script =~ s/^ +delay .*//mg;
     $script .= <<'APPLESCRIPT';
-property activeNames : {"aqhom"}
-on startPlayers()
-end startPlayers
+property activeNames : {"aqhom", "aqhom-active-locked"}
+on startAirfoil()
+end startAirfoil
 on selectSpotify()
-    log "source"
+    set levels to read (POSIX file (system attribute "TEST_LEVELS"))
+    log (levels & "source")
 end selectSpotify
 on connectedNames()
     return activeNames
@@ -174,17 +190,25 @@ end resumeSpotify
 APPLESCRIPT
     my $run = sub {
         my $names = join ', ', map { qq{"$_"} } @_;
-        my $input = $script . "on speakerNames()\nreturn {$names}\nend speakerNames\n";
-        return run_command( [ 'osascript', '-' ], { input => $input } );
+        write_file( $ENV{TEST_LEVELS},      '' );
+        write_file( "$dir/mix.applescript", $mix . "on speakerNames()\nreturn {$names}\nend speakerNames\n" );
+        return run_command( [ 'osascript', '-', "$dir/mix.applescript" ], { input => $script } );
     };
     my $all = $run->(qw(aqhom aqhom-coffee-left aqhom-coffee-right TV aqblu));
     is(
         $all->{stderr},
-        "source\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nconnect aqblu\nplay\n",
-        'connects every matching output and skips active and unrelated speakers'
+        "aqhom=21\naqhom-coffee-left=21\naqhom-coffee-right=21\naqblu=30\n"
+          . "source\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nconnect aqblu\nplay\n",
+        'sets the 30% mix on active and new speakers before routing Spotify'
     );
-    my $partial = $run->(qw(aqhom-night aqhom-silent aqhom-guest));
+    my $locked = $run->(qw(aqblu aqhom-active-locked));
+    isnt( $locked->{returncode}, 0, 'an active speaker at an unknown volume blocks playback' );
+    like( $locked->{stderr}, qr/aqhom-active-locked: Volume locked/, 'identifies the active speaker' );
+    unlike( $locked->{stderr}, qr/^(source|connect|play)\b/m, 'stops before routing audio' );
+    my $partial = $run->(qw(aqhom-night aqhom-silent aqhom-guest aqhom-locked));
     is( $partial->{returncode}, 0, 'one connected speaker is enough' );
+    like( $partial->{stderr}, qr/aqhom-locked: Volume locked/, 'reports a rejected volume reset' );
+    unlike( $partial->{stderr}, qr/connect aqhom-locked/, 'skips outputs that could play too loudly' );
     like( $partial->{stderr}, qr/Missing speaker: aqblu/, 'warns about missing Bluetooth speaker' );
     like( $partial->{stderr}, qr/aqhom-night: Offline/,   'reports rejected connections' );
     like(
