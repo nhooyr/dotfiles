@@ -13,31 +13,37 @@ function dirali --argument-names target
             return 1
         end
         set -l cache __dirali_$name
-        set -l paths $$cache
+        set -l patterns $$cache
         # Registration also clears the cache after an alias is retargeted.
-        if not set -q paths[1]; or test "$paths[1]" != "$source"
-            test -d "$$name"; or continue
+        if not set -q patterns[1]; or test "$patterns[1]" != "$source"
+            test -d "$source"; or continue
             set -l directory "$(path dirname -- "$source/.")"
             set -l resolved "$(path resolve -- "$directory")"; or continue
-            set paths "$source" "$directory"
+            set -l paths "$directory"
             test "$resolved" = "$directory"; or set -a paths "$resolved"
-            set -g "$cache" $paths
-        end
-        for directory in $paths[2..]
-            set -l length $(string length -- "$directory")
-            test "$length" -gt "$longest"; or continue
-            set -l pattern '^'$(string escape --style=regex -- "$directory")
-            test "$directory" = /; or set pattern "$pattern"'(/|$)'
-            if string match -qr -- "$pattern" "$target"
-                set -l direnv '$'$name
-                test "$name" = HOME; and set direnv '~'
-                set -l suffix $(string split --max 1 -- "$directory" "$target")[2]
-                if test "$directory" = /; and test -n "$suffix"
-                    set suffix "/$suffix"
+            # Capture the directory and suffix together, respecting path boundaries.
+            set patterns "$source"
+            for path in $paths
+                if test "$path" = /
+                    set -a patterns '^(/)(.*)$'
+                else
+                    set -a patterns '^('$(string escape --style=regex -- "$path")')(/.*)?$'
                 end
-                set aliased "$direnv$suffix"
-                set longest "$length"
             end
+            set -g "$cache" $patterns
+        end
+        for pattern in $patterns[2..]
+            set -l match $(string match -rg -- "$pattern" "$target"); or continue
+            set -l length $(string length -- "$match[1]")
+            test "$length" -gt "$longest"; or continue
+            set -l direnv '$'$name
+            test "$name" = HOME; and set direnv '~'
+            set -l suffix "$match[2]"
+            if test "$match[1]" = /; and test -n "$suffix"
+                set suffix "/$suffix"
+            end
+            set aliased "$direnv$suffix"
+            set longest "$length"
         end
     end
     printf '%s\n' "$aliased"
