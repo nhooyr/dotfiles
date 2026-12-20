@@ -1,20 +1,9 @@
-# From `brew shellenv fish`, inlined to avoid starting Homebrew in fresh shells.
-if not set -q HOMEBREW_PREFIX
-    set -gx HOMEBREW_PREFIX /opt/homebrew
-    set -gx HOMEBREW_CELLAR "$HOMEBREW_PREFIX/Cellar"
-    set -gx HOMEBREW_REPOSITORY "$HOMEBREW_PREFIX"
-    if test -n "$MANPATH"
-        set -gx MANPATH "$(string replace -r '^:*(.*?):*$' ':$1' -- "$MANPATH")"
-    end
-    set -q INFOPATH; or set -g INFOPATH ''
-    set -gx INFOPATH "$HOMEBREW_PREFIX/share/info" $INFOPATH
-end
 set -gx GOPATH ~/.local/share/gopath
 fish_add_path --prepend --move --path ~/.local/bin/dotfiles \
     ~/.local/share/bin \
     ~/.local/bin \
-    /opt/homebrew/share/git-core/contrib/diff-highlight \
     "$GOPATH/bin" \
+    /opt/homebrew/share/git-core/contrib/diff-highlight \
     /opt/homebrew/share/google-cloud-sdk/bin \
     /opt/homebrew/opt/openjdk/bin \
     /opt/homebrew/bin \
