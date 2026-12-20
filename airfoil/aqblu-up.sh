@@ -3,9 +3,10 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: aqblu-up.sh [--mic-only]' \
-		'Connect aqblu and restore the Studio Display XDR or MacBook Pro speakers.' \
-		'  --mic-only  For about 10 seconds, restore the preferred mic whenever aqblu takes over.'
+		'Usage: aqblu-up.sh [--devices-only]' \
+		'Connect aqblu over Bluetooth.' \
+		'  --devices-only  Skip connecting. For about 10 seconds, restore the preferred speakers' \
+		'                  and mic whenever aqblu takes over either one.'
 }
 
 case "${1-}" in
@@ -20,11 +21,19 @@ script=$(realpath "$0")
 
 if [ "$#" -eq 0 ]; then
 	blueutil --connect "$aqblu_id"
-	if wait_for_audio_device output -c aqblu; then
-		select_audio_device output Speakers
-	fi
-elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
-	restore_microphone aqblu
+elif [ "$#" -eq 1 ] && [ "$1" = '--devices-only' ]; then
+	# macOS can switch the two routes independently and more than once.
+	attempts=0
+	while [ "$attempts" -lt 100 ]; do
+		if [ "$(SwitchAudioSource -t output -c)" = aqblu ]; then
+			select_audio_device output Speakers
+		fi
+		if [ "$(SwitchAudioSource -t input -c)" = aqblu ]; then
+			select_audio_device input Microphone
+		fi
+		sleep 0.1
+		attempts=$((attempts + 1))
+	done
 else
 	usage >&2
 	exit 2

@@ -19,7 +19,8 @@ sub devices {
 case "$*" in
 '-t output -a') echo "$OUTPUT" ;;
 '-t input -a') echo "$INPUT" ;;
-'-t output -c') echo "$CURRENT_OUTPUT" ;;
+'-t output -c') read -r speakers <"$SPEAKERS"; echo "$speakers" ;;
+'-t output -s '*) echo "$4" >"$SPEAKERS"; echo "$*" ;;
 '-t input -c') read -r mic <"$MIC"; echo "$mic" ;;
 '-t input -s '*) echo "$4" >"$MIC"; echo "$*" ;;
 *) echo "$*" ;;
@@ -36,9 +37,11 @@ case "$*" in
 *) exit 1 ;;
 esac
 SH
-    local $ENV{MIC}        = "$dir/mic";
-    local $ENV{SLEEPS}     = "$dir/sleeps";
-    local $ENV{NEXT_INPUT} = 'USB Microphone';
+    local $ENV{MIC}         = "$dir/mic";
+    local $ENV{SPEAKERS}    = "$dir/speakers";
+    local $ENV{SLEEPS}      = "$dir/sleeps";
+    local $ENV{NEXT_INPUT}  = 'USB Microphone';
+    local $ENV{NEXT_OUTPUT} = 'USB Speakers';
     write_file( "$dir/sleep", <<'SH' );
 #!/bin/sh
 [ "$1" = 0.1 ] || exit 1
@@ -49,13 +52,18 @@ echo "$sleeps" >"$SLEEPS"
 case "$sleeps" in
 1|50|99|100) echo "$NEXT_INPUT" >"$MIC" ;;
 esac
+case "$sleeps" in
+2|51|99|100) echo "$NEXT_OUTPUT" >"$SPEAKERS" ;;
+esac
 SH
     write_file( "$dir/osascript", "#!/bin/sh\necho playback\n" );
     chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript sleep);
-    my $current_input = 'aqblu';
-    my $run           = sub {
-        write_file( $ENV{MIC},    "$current_input\n" );
-        write_file( $ENV{SLEEPS}, "0\n" );
+    my $current_input  = 'aqblu';
+    my $current_output = 'aqblu';
+    my $run            = sub {
+        write_file( $ENV{MIC},      "$current_input\n" );
+        write_file( $ENV{SPEAKERS}, "$current_output\n" );
+        write_file( $ENV{SLEEPS},   "0\n" );
         return run_command( [@_], { check => 1 } )->{stdout};
     };
 
@@ -71,10 +79,9 @@ SH
     my ($blu) = read_file( $ENV{BLUEUTIL_LOG} ) =~ /\A--disconnect (\S+)\n\z/;
     ok( $blu, 'disconnects one Bluetooth device' );
     my ( $preferred, $fallback ) = read_file("$source/lib.sh") =~ /device="([^"]+) \$2"/g;
-    local $ENV{OUTPUT}         = "$preferred Speakers";
-    local $ENV{INPUT}          = "$preferred Microphone";
-    local $ENV{CURRENT_OUTPUT} = 'aqblu';
-    local $ENV{CONNECTED}      = 0;
+    local $ENV{OUTPUT}    = "$preferred Speakers";
+    local $ENV{INPUT}     = "$preferred Microphone";
+    local $ENV{CONNECTED} = 0;
     my @restore = qw(airfoil-play.sh --restore-devices);
     is( $run->('airfoil-play.sh'), "playback\n", 'leaves both audio devices alone by default' );
     is(
@@ -84,21 +91,16 @@ SH
     );
     is( run_command( [ @restore, 'extra' ] )->{returncode},
         2, 'rejects extra arguments to --restore-devices' );
-    is( run_command( [ 'aqblu-up.sh', '--devices-only' ] )->{returncode},
-        2, 'rejects retired --devices-only' );
+    is( run_command( [ 'aqblu-up.sh', '--mic-only' ] )->{returncode}, 2, 'rejects retired --mic-only' );
+    is( $run->('aqblu-up.sh'), "connect $blu\n", 'leaves both routes to the connection automation' );
+    my @blu_devices = qw(aqblu-up.sh --devices-only);
     is(
-        $run->('aqblu-up.sh'),
-        "connect $blu\n-t output -s $ENV{OUTPUT}\n",
-        'connects aqblu and restores only the speakers'
+        $run->(@blu_devices),
+        "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\n",
+        'restores both devices when aqblu already took over without reconnecting'
     );
-    is(
-        $run->( 'aqblu-up.sh', '--mic-only' ),
-        "-t input -s $ENV{INPUT}\n",
-        'immediately restores the mic and leaves aqblu output alone'
-    );
-    $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
-    is( $run->('aqblu-up.sh'), "connect $blu\n", 'leaves mic restoration to the automation' );
-    $current_input = $ENV{INPUT};
+    $current_output = $ENV{OUTPUT};
+    $current_input  = $ENV{INPUT};
     is( $run->(@restore), "playback\n", 'does not switch devices already in use' );
     $ENV{INPUT} = "$fallback Microphone";
     is(
@@ -128,24 +130,28 @@ SH
         "connect $air\n-t output -s aqair\n",
         'connects by Bluetooth address and selects aqair as output only'
     );
-    $ENV{CONNECTED}      = 1;
-    $ENV{CURRENT_OUTPUT} = 'aqair';
-    $current_input       = 'USB Microphone';
+    $ENV{CONNECTED} = 1;
+    $current_output = 'aqair';
+    $current_input  = 'USB Microphone';
     is( $run->('aqair-up.sh'), '', 'keeps connected AirPods and the selected USB microphone' );
     $current_input = $ENV{INPUT};
 
-    for my $device (qw(aqair aqblu)) {
-        my $command = "$device-up.sh";
-        local $ENV{NEXT_INPUT} = $device;
-        is(
-            $run->( $command, '--mic-only' ),
-            "-t input -s $ENV{INPUT}\n" x 3,
-            "restores input after each $device takeover through the last poll"
-        );
-        is( read_file( $ENV{SLEEPS} ), "100\n", "$device takeovers never restart the polling loop" );
-        $ENV{NEXT_INPUT} = $device eq 'aqair' ? 'aqblu' : 'aqair';
-        is( $run->( $command, '--mic-only' ), '', "$command leaves the other microphone alone" );
-    }
+    my @air_mic  = qw(aqair-up.sh --mic-only);
+    my $mic      = "-t input -s $ENV{INPUT}\n";
+    my $speakers = "-t output -s $fallback Speakers\n";
+    $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqair';
+    is( $run->(@air_mic),          $mic x 3, 'restores only the mic after repeated aqair takeovers' );
+    is( read_file( $ENV{SLEEPS} ), "100\n",  'aqair takeovers never restart the polling loop' );
+    is( $run->(@blu_devices),      '',       'aqblu leaves both AirPods routes alone' );
+
+    $ENV{NEXT_INPUT} = $ENV{NEXT_OUTPUT} = 'aqblu';
+    is( $run->(@air_mic), '', 'aqair leaves the aqblu microphone alone' );
+    is(
+        $run->(@blu_devices),
+        "$mic$speakers$mic$speakers$speakers$mic",
+        'restores independent aqblu takeovers and both routes together on the last poll'
+    );
+    is( read_file( $ENV{SLEEPS} ), "100\n", 'aqblu checks both devices in one polling window' );
 }
 
 sub playback {

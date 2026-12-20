@@ -22,15 +22,28 @@ if [ "$#" -eq 0 ]; then
 	if [ "$(blueutil --is-connected "$aqair_id")" != 1 ]; then
 		blueutil --connect "$aqair_id"
 	fi
-	if ! wait_for_audio_device output -a aqair; then
-		printf 'aqair did not appear as an audio output.\n' >&2
-		exit 1
-	fi
+	attempts=0
+	until SwitchAudioSource -t output -a | grep -Fxq aqair; do
+		if [ "$attempts" -ge 100 ]; then
+			printf 'aqair did not appear as an audio output.\n' >&2
+			exit 1
+		fi
+		sleep 0.1
+		attempts=$((attempts + 1))
+	done
 	if [ "$(SwitchAudioSource -t output -c)" != aqair ]; then
 		SwitchAudioSource -t output -s aqair
 	fi
 elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
-	restore_microphone aqair
+	# Bluetooth can take the mic back several times during one connection.
+	attempts=0
+	while [ "$attempts" -lt 100 ]; do
+		if [ "$(SwitchAudioSource -t input -c)" = aqair ]; then
+			select_audio_device input Microphone
+		fi
+		sleep 0.1
+		attempts=$((attempts + 1))
+	done
 else
 	usage >&2
 	exit 2
