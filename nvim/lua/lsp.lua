@@ -84,16 +84,6 @@ vim.lsp.config('ruff', {
 	root_markers = { { 'pyproject.toml', 'ruff.toml', '.ruff.toml' }, '.git' },
 })
 
-vim.lsp.config('kotlin_lsp', {
-	cmd = { 'kotlin-lsp', '--stdio' },
-	filetypes = { 'kotlin' },
-	root_markers = {
-		{ 'settings.gradle', 'settings.gradle.kts' },
-		{ 'build.gradle', 'build.gradle.kts', 'pom.xml' },
-		'.git',
-	},
-})
-
 vim.lsp.config('sourcekit', {
 	cmd = { 'sourcekit-lsp' },
 	filetypes = { 'swift' },
@@ -194,5 +184,4 @@ vim.lsp.config('terraformls', {
 })
 
 vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'tsc', 'vimls', 'lua_ls', 'perlnavigator',
-	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls', 'yamlls', 'jsonls',
-	'terraformls' })
+	'pyright', 'ruff', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls', 'yamlls', 'jsonls', 'terraformls' })
