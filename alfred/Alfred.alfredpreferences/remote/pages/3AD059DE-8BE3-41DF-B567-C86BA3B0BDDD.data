@@ -2,12 +2,6 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>backgroundcolor</key>
-	<array>
-		<real>0.0</real>
-		<real>0.84815925359725952</real>
-		<real>0.23728889226913452</real>
-	</array>
 	<key>gridsize</key>
 	<integer>4</integer>
 	<key>hidelabels</key>
@@ -187,7 +181,7 @@
 			<key>actionuid</key>
 			<string>remote.alfred.runworkflow</string>
 			<key>buttoniconid</key>
-			<string>6D722B36-8F24-4F2D-8F3B-76BC10DFAB09</string>
+			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
 			<key>buttonlabel</key>
 			<string>aqblu Down</string>
 			<key>itemuid</key>
@@ -204,7 +198,7 @@
 			<key>actionuid</key>
 			<string>remote.alfred.runworkflow</string>
 			<key>buttoniconid</key>
-			<string>AF643BC5-9E79-4932-8767-0188FA5BBFD3</string>
+			<string>03400387-926C-4DA2-A626-4EB0C51F0A91</string>
 			<key>buttonlabel</key>
 			<string>aqblu Up</string>
 			<key>itemuid</key>
@@ -416,7 +410,7 @@
 			<key>actionuid</key>
 			<string>remote.alfred.runworkflow</string>
 			<key>buttoniconid</key>
-			<string>6D722B36-8F24-4F2D-8F3B-76BC10DFAB09</string>
+			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
 			<key>buttonlabel</key>
 			<string>aqblu Down</string>
 			<key>itemuid</key>
@@ -433,7 +427,7 @@
 			<key>actionuid</key>
 			<string>remote.alfred.runworkflow</string>
 			<key>buttoniconid</key>
-			<string>AF643BC5-9E79-4932-8767-0188FA5BBFD3</string>
+			<string>03400387-926C-4DA2-A626-4EB0C51F0A91</string>
 			<key>buttonlabel</key>
 			<string>aqblu Up</string>
 			<key>itemuid</key>
