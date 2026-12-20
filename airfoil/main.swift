@@ -269,7 +269,8 @@ if command == "--serve" {
         } catch {
             reply = Reply(error: error.localizedDescription)
         }
-        return Unmanaged.passRetained(try! JSONEncoder().encode(reply) as CFData)
+        guard let response = try? JSONEncoder().encode(reply) else { return nil }
+        return Unmanaged.passRetained(response as CFData)
     }, nil, nil)
     guard let port else { fail("Cannot start Airfoil message port.") }
     CFMessagePortSetDispatchQueue(port, Airfoil.shared.requests)

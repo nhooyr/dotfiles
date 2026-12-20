@@ -70,6 +70,20 @@ sub mix {
     $result = $run->( $partial =~ s/homPercent : 30/homPercent : 0/r, 'up' );
     like( $result->{stderr}, qr/^aqhom-night=0\n/, 'a zero-weight survivor stays muted' );
 
+    my $gone = $all =~ s/    log /    if outputName is "aqhom-night" then error number -1719\n    log /r;
+    $result = $run->( $gone, 'up' );
+    is( $result->{returncode}, 0, 'a speaker disappearing during a write leaves other speakers usable' );
+    like( $result->{stderr}, qr/aqblu=8000\nMissing speakers: aqhom-night/,
+        'late disappearance is reported' );
+    my $lost_anchor = $all =~ s/then return 0\.7/then error number -1728/r;
+    $result = $run->( $lost_anchor, 'up' );
+    is( $result->{returncode}, 0, 'loss of the reference during discovery selects a new reference' );
+    like(
+        $result->{stderr},
+        qr/aqhom-coffee-left=3429\nMissing speakers: aqblu/,
+        'the new reference keeps the mix scale'
+    );
+
     my $broken = $all =~ s/    log /    if outputName is "aqblu" then error "Write failed"\n    log /r;
     $result = $run->( $broken, 'up' );
     isnt( $result->{returncode}, 0, 'a genuine write error remains an error' );

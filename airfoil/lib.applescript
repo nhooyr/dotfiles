@@ -29,35 +29,47 @@ on unavailable(labelText)
     set missingNames to missingNames & labelText
 end unavailable
 
+on findOutput(availableNames, labelText, prefixMatch)
+    repeat with candidate in availableNames
+        set outputName to contents of candidate
+        if outputName is labelText or (prefixMatch and outputName starts with labelText) then return outputName
+    end repeat
+    return missing value
+end findOutput
+
+-- A speaker can disappear between listing, reading and writing. Airfoil
+-- reports an invalid index for a missing first match, or a missing object.
+on speakerError(outputName, reason, errorNumber)
+    if errorNumber is not in {-1719, -1728} then error reason number errorNumber
+    unavailable(outputName)
+end speakerError
+
 on prepareMix()
     set currentMix to {}
     set missingNames to ""
     set availableNames to speakerNames()
     set highestWeight to -1
-    repeat with spec in {{"aqblu", bluPercent, false}, {"aqhom-coffee", homPercent, true}, {"aqhom-night", homPercent, false}, {"aqhom-guest", homPercent, false}}
+    set speakersToMix to {{"aqblu", bluPercent, false}, {"aqhom-coffee", homPercent, true}, ¬
+        {"aqhom-night", homPercent, false}, {"aqhom-guest", homPercent, false}}
+    repeat with spec in speakersToMix
         set {labelText, weight, prefixMatch} to contents of spec
-        set found to false
-        repeat with candidate in availableNames
-            set outputName to contents of candidate
-            if outputName is labelText or (prefixMatch and outputName starts with labelText) then
-                try
-                    set oldLevel to readLevel(outputName)
-                    set entry to {outputName, weight, oldLevel}
-                    -- Keep the highest-weight speaker last for both reading and rollback.
-                    if weight > highestWeight then
-                        set highestWeight to weight
-                        set end of currentMix to entry
-                    else
-                        set beginning of currentMix to entry
-                    end if
-                    set found to true
-                on error number -1728
-                    -- The speaker disappeared after discovery.
-                end try
-                exit repeat
-            end if
-        end repeat
-        if not found then unavailable(labelText)
+        set outputName to findOutput(availableNames, labelText, prefixMatch)
+        if outputName is missing value then
+            unavailable(labelText)
+        else
+            try
+                set entry to {outputName, weight, readLevel(outputName)}
+                -- Use the highest-weight speaker as the reference and write it last.
+                if weight > highestWeight then
+                    set highestWeight to weight
+                    set end of currentMix to entry
+                else
+                    set beginning of currentMix to entry
+                end if
+            on error reason number errorNumber
+                speakerError(outputName, reason, errorNumber)
+            end try
+        end if
     end repeat
     if currentMix is {} then error "No configured Airfoil speakers found. Missing: " & missingNames
 end prepareMix
@@ -93,14 +105,16 @@ on applyLevel(levelPercent)
             try
                 writeLevel(outputName, weight * factorValue)
                 set beginning of written to {outputName, oldLevel}
-            on error number -1728
-                unavailable(outputName)
+            on error reason number errorNumber
+                speakerError(outputName, reason, errorNumber)
             end try
         end repeat
     on error reason number errorNumber
         repeat with saved in written
             try
                 writeLevel(item 1 of saved, item 2 of saved)
+            on error restoreReason
+                set reason to reason & " Could not restore " & (item 1 of saved) & ": " & restoreReason
             end try
         end repeat
         error reason number errorNumber
