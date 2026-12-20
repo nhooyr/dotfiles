@@ -185,13 +185,18 @@ xnoremap <silent> <Leader>n :s/^/\=line('.')-line("'<")+1.'. '/<CR>:nohlsearch<C
 xmap <Leader>r <Leader>/<Leader>r
 xnoremap <M-r> :s###g<Left><Left>
 
+nnoremap q <Cmd>quit<CR>
+nnoremap <M-q> q
+noremap <C-q> <Cmd>qall!<CR>
+inoremap <C-q> <Esc>:qall!<CR>
 noremap <C-s> <Cmd>write<CR>
 inoremap <C-s> <Esc>:write<CR>
-noremap <C-q> <Cmd>xit<CR>
-inoremap <C-q> <Esc>:xit<CR>
-noremap <M-s> <Cmd>qall!<CR>
-inoremap <M-s> <Esc>:qall!<CR>
-noremap <M-q> <Cmd>cq<CR>
+
+noremap <C-a> <Cmd>cq<CR>
+noremap <C-x> <Cmd>xit<CR>
+inoremap <C-x> <Esc>:xit<CR>
+noremap <M-a> <C-a>
+noremap <M-x> <C-x>
 
 let g:orig_file = get(g:, 'orig_file', resolve(expand('%:p')))
 nnoremap <M-CR> <Cmd>lua require('rendezvous').quit_and_run()<CR>
