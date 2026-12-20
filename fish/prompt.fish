@@ -41,7 +41,7 @@ function fish_title
     set -l command "$argv[1]"
     if test -z "$command"
         set command "$(status current-command)"
-        test "$command" = fish; and set command ''
+        test "$command" = fish; and set -e command
     end
     test -n "$command"; and set command "$(string sub -l 20 -- "$command") "
     printf '%s%s%s' "$ssh" "$command" "$(dirali "$PWD")"
