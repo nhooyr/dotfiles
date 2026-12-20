@@ -6,25 +6,27 @@ elseif not (':' .. names .. ':'):find(':HOME:', 1, true) then
 end
 
 local aliases = {}
+local function add_alias(directory, label)
+	-- Match a whole directory, so /repo never abbreviates /repository.
+	local prefix = directory == '/' and '/' or directory .. '/'
+	aliases[#aliases + 1] = { directory = directory, prefix = prefix, label = label }
+end
+
 for name in names:gmatch('[^:]+') do
 	local directory = vim.env[name]
 	if directory and directory ~= '' and vim.fn.isdirectory(directory) == 1 then
 		directory = vim.fs.normalize(vim.fn.fnamemodify(directory, ':p'), { expand_env = false })
 		local label = name == 'HOME' and '~' or '$' .. name
-		aliases[#aliases + 1] = { directory = directory, label = label }
+		add_alias(directory, label)
 		local resolved = vim.fn.resolve(directory)
-		if resolved ~= directory then
-			aliases[#aliases + 1] = { directory = resolved, label = label }
-		end
+		if resolved ~= directory then add_alias(resolved, label) end
 	end
 end
 
 local function shorten(path)
 	local result, longest = path, -1
 	for _, alias in ipairs(aliases) do
-		local directory = alias.directory
-		-- Match a whole directory, so /repo never abbreviates /repository.
-		local prefix = directory == '/' and '/' or directory .. '/'
+		local directory, prefix = alias.directory, alias.prefix
 		local suffix
 		if path == directory then
 			suffix = ''
