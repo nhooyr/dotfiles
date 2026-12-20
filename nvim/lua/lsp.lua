@@ -176,6 +176,12 @@ vim.lsp.config('jsonls', {
 	},
 })
 
+vim.lsp.config('sqlls', {
+	cmd = { 'sql-language-server', 'up', '--method', 'stdio' },
+	filetypes = { 'sql', 'mysql' },
+	root_markers = { '.sqllsrc.json', '.git' },
+})
+
 vim.g.filetype_tf = 'terraform'
 vim.lsp.config('terraformls', {
 	cmd = { 'terraform-ls', 'serve' },
@@ -183,5 +189,8 @@ vim.lsp.config('terraformls', {
 	root_markers = { '.terraform', '.git' },
 })
 
-vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'tsc', 'vimls', 'lua_ls', 'perlnavigator',
-	'pyright', 'ruff', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls', 'yamlls', 'jsonls', 'terraformls' })
+vim.lsp.enable({
+	'emmet_language_server', 'gopls', 'html', 'cssls', 'tsc', 'vimls', 'lua_ls', 'perlnavigator',
+	'pyright', 'ruff', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls',
+	'yamlls', 'jsonls', 'sqlls', 'terraformls',
+})
