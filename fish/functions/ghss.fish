@@ -47,7 +47,7 @@ end
 
 function __ghss
     argparse --name "$0" --max-args 1 h/help -- $argv; or return
-    if set -q _flag_help
+    if set -ql _flag_help
         printf '%s\n' "$usage"
         return 0
     end

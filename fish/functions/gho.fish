@@ -213,7 +213,7 @@ end
 
 function __gho
     argparse --name "$0" --max-args 1 h/help copy -- $argv; or return
-    if set -q _flag_help
+    if set -ql _flag_help
         printf '%s\n' "$usage"
         return 0
     end
@@ -221,7 +221,7 @@ function __gho
         printf '%s: invalid GitHub hostname\n' "$0" >&2
         return 1
     end
-    if not set -q argv[1]; and not set -q _flag_copy
+    if not set -q argv[1]; and not set -ql _flag_copy
         and set -l remotes $(git remote 2>/dev/null)
         and contains -- origin $remotes
         and contains -- upstream $remotes
@@ -234,7 +234,7 @@ function __gho
     set -l target "$PWD"
     set -q argv[1]; and set target "$argv[1]"
     set -l url "$(__gho_url "$target")"; or return
-    if set -q _flag_copy
+    if set -ql _flag_copy
         printf '%s\n' "$url" | pbc
     else
         printf '%s\n' "$url"

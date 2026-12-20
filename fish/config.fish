@@ -205,22 +205,24 @@ abbrali cl clear
 
 function cdpath_add
     argparse --exclusive p,a,b h/help p/prepend a/after= b/before= -- $argv; or return
-    if set -q _flag_help
+    if set -ql _flag_help
         printf '%s\n' 'Usage: cdpath_add [-p|--prepend | -a|--after ENTRY | -b|--before ENTRY] DIRECTORY...' \
             'Add directories to CDPATH, ignoring empty and duplicate entries.' \
             'By default append them; --after and --before require an existing CDPATH entry.'
         return 0
     end
     set -l index "$(count $CDPATH)"
-    set -q _flag_prepend; and set index 0
-    set -l anchor $_flag_before $_flag_after
+    set -ql _flag_prepend; and set index 0
+    set -l anchor
+    set -ql _flag_before; and set anchor "$_flag_before"
+    set -ql _flag_after; and set anchor "$_flag_after"
     if set -q anchor[1]
         set index "$(contains -i -- "$anchor" $CDPATH)"
         if test -z "$index"
             printf '%s: %s is not in CDPATH\n' "$(status function)" "$(string escape -- "$anchor")" >&2
             return 1
         end
-        set -q _flag_before; and set index "$(math "$index - 1")"
+        set -ql _flag_before; and set index "$(math "$index - 1")"
     end
 
     set -l paths

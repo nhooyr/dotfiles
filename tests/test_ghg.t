@@ -68,6 +68,7 @@ sub calls {
 
 sub clipboard_uploads {
     my ($self) = @_;
+    $self->{env}{_flag_public} = 'false';
     for my $flags ( [], ['-p'], ['--public'] ) {
         my $result = run( $self, $flags );
         is( $result->{returncode},                  0,    'clipboard upload succeeds' );
@@ -78,7 +79,7 @@ sub clipboard_uploads {
         is_deeply(
             $gh->{args},
             [ 'gist', 'create', ( @$flags ? '--public' : () ), '--', '-' ],
-            'public option is parsed before deciding to read the clipboard'
+            'clipboard uploads are public only with an explicit public option'
         );
         is( $gh->{input}, $self->{env}{TEST_CLIPBOARD}, 'clipboard contents are preserved' );
     }

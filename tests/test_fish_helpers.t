@@ -11,7 +11,7 @@ my $helpers = join "\n", map {
     my ($function) = $config =~ /^(function \Q$_\E\b.*?^end\n)/msg;
     die "Missing Fish function $_\n" unless defined $function;
     $function;
-} qw(diralis_add rendezvous_init);
+} qw(diralis_add rendezvous_init cdpath_add);
 $helpers .= qq{
 set -p fish_function_path "\$TEST_FUNCTIONS"
 };
@@ -405,6 +405,21 @@ FISH
         'literal leading dashes and uppercase filenames keep smart case after the option separator' );
 }
 
+sub cdpath_uses_only_explicit_options {
+    my ($self) = @_;
+    my $result = fish( $self, <<'FISH' );
+set -g CDPATH /first
+set -g _flag_before /first
+set -g _flag_after /absent
+set -g _flag_prepend false
+cdpath_add /last; or exit 1
+cdpath_add --after /first /second; or exit 2
+cdpath_add --before /last /third; or exit 3
+printf '%s\n' $CDPATH
+FISH
+    is( $result->{stdout}, "/first\n/second\n/third\n/last\n", 'only explicit flags affect CDPATH ordering' );
+}
+
 sub cd_preserves_options_and_literal_paths {
     my ($self) = @_;
     make_path( "$self->{root}/-", "$self->{root}/files" );
@@ -788,6 +803,7 @@ run_cases(
           \&alias_values_defined_later_keep_the_export_attribute,
         initialized_alias_exports_are_not_rewritten => \&initialized_alias_exports_are_not_rewritten,
         cd_preserves_options_and_literal_paths      => \&cd_preserves_options_and_literal_paths,
+        cdpath_uses_only_explicit_options           => \&cdpath_uses_only_explicit_options,
         mcd_rejects_multiple_arguments_before_creating_anything =>
           \&mcd_rejects_multiple_arguments_before_creating_anything,
         occasional_helpers_load_lazily                      => \&occasional_helpers_load_lazily,

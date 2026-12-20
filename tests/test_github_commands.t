@@ -387,6 +387,22 @@ sub test_gby_preserves_live_branch_when_subject_says_gone {
     git( $self, $self->{checkout}, [ "show-ref", "--verify", "refs/heads/local-only" ], 1 );
 }
 
+sub test_gby_requires_explicit_force {
+    my ($self) = @_;
+    my $repo = $self->{checkout};
+    git( $self, $repo, [ 'switch', '-c', 'unmerged', '--track', 'origin/main' ], 1 );
+    git( $self, $repo, [ 'commit', '--allow-empty', '-qm', 'local work' ],       1 );
+    git( $self, $repo, [ 'config', 'branch.unmerged.merge', 'refs/heads/gone' ], 1 );
+    git( $self, $repo, [ 'switch', 'main' ],                                     1 );
+
+    $self->{env}{_flag_force} = 'false';
+    my $branch = [ 'show-ref', '--verify', '--quiet', 'refs/heads/unmerged' ];
+    run_fish( $self, 'gby', [], $repo );
+    is( git( $self, $repo, $branch, 0 )->{returncode}, 0, 'an inherited flag cannot discard unmerged work' );
+    assert_success( $self, run_fish( $self, 'gby', ['--force'], $repo ) );
+    isnt( git( $self, $repo, $branch, 0 )->{returncode}, 0, 'explicit force deletes the unmerged branch' );
+}
+
 sub test_gby_deletes_branch_with_apostrophe {
     my ($self) = @_;
     my ($branch);
@@ -3910,6 +3926,7 @@ run_cases(
     {
         "test_gby_preserves_live_branch_when_subject_says_gone" =>
           \&test_gby_preserves_live_branch_when_subject_says_gone,
+        "test_gby_requires_explicit_force"                      => \&test_gby_requires_explicit_force,
         "test_gby_deletes_branch_with_apostrophe"               => \&test_gby_deletes_branch_with_apostrophe,
         "test_gby_skips_branch_checked_out_in_another_worktree" =>
           \&test_gby_skips_branch_checked_out_in_another_worktree,

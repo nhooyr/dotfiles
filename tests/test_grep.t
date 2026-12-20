@@ -410,6 +410,7 @@ sub test_ggr_uses_the_pattern_case {
     run_command( [ $GIT, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', $module, 'module' ],
         $options );
 
+    $self->{env}{_flag_regexp} = 'lowercase';
     fish( $self, 'ggr', [ 'ERROR', 'fixed', 'case.txt' ], undef );
     is( read_file("$directory/case.txt"),           "fixed\nerror\n", 'uppercase patterns match exactly' );
     is( read_file("$directory/uppercase only.txt"), "ERROR\n",        'pathspecs limit the replacement' );

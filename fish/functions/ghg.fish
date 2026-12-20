@@ -14,12 +14,12 @@ Examples:
   ghg file.txt other.md  Upload multiple files.
   printf hello | ghg -   Upload standard input.'
     argparse --name "$(status current-function)" h/help p/public -- $argv; or return
-    if set -q _flag_help
+    if set -ql _flag_help
         printf '%s\n' "$usage"
         return 0
     end
     set -l flags
-    set -q _flag_public; and set flags --public
+    set -ql _flag_public; and set flags --public
     set -l url
     if set -q argv[1]
         set url "$(gh gist create $flags -- $argv)"; or return

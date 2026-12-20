@@ -9,5 +9,5 @@ function __fish_fair_count
     set -l tokens $(commandline -xpc)
     set -e tokens[1]
     argparse h/help sort date1= date2= -- $tokens 2>/dev/null; or return 1
-    not set -q argv[1]; and not set -q _flag_sort; and not set -q _flag_help
+    not set -q argv[1]; and not set -ql _flag_sort; and not set -ql _flag_help
 end
