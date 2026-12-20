@@ -1,5 +1,4 @@
 property stepPercent : 10
-property playbackPercent : 30
 
 -- The helper prepares and applies one adjustment at a time.
 property currentMix : {}
@@ -7,13 +6,19 @@ property missingNames : ""
 property failures : ""
 
 on run argv
-    if argv is {} or item 1 of argv is in {"-h", "--help"} then return "Usage: osascript lib.applescript up | down | sync-aqblu | playback"
+    if argv is {} or item 1 of argv is in {"-h", "--help"} then
+        return "Usage: osascript lib.applescript up | down | sync-aqblu | playback [PERCENT]"
+    end if
     set mode to item 1 of argv
-    if mode is "playback" then return preparePlayback(item 2 of argv)
-    if mode is "sync-aqblu" then
+    if mode is "playback" then
+        set requested to missing value
+        if (count of argv) > 1 then set requested to (item 2 of argv) as integer
+        prepareMix(speakerNames(), requested)
+        return applyLevel(mode)
+    else if mode is "sync-aqblu" then
         set availableNames to waitForAqblu()
         if availableNames is {} then return
-        prepareMix(availableNames)
+        prepareMix(availableNames, missing value)
         if (count of currentMix) < 2 then return
     else if mode is in {"up", "down"} then
         prepareLevel(mode)
@@ -81,26 +86,7 @@ on isOutput(outputName)
     return outputName is "aqblu" or outputName is "aqhom" or outputName starts with "aqhom-"
 end isOutput
 
-on preparePlayback(active)
-    checkUnlinked()
-    set targets to {}
-    repeat with candidate in speakerNames()
-        set outputName to contents of candidate
-        if isOutput(outputName) then
-            try
-                writeLevel(outputName, playbackPercent / 100)
-                set end of targets to outputName
-            on error reason number errorNumber
-                -- An active speaker would still play at its previous level.
-                if outputName is in active then error (outputName & ": " & reason) number errorNumber
-                speakerError(outputName, reason, errorNumber)
-            end try
-        end if
-    end repeat
-    return {targets, warnings()}
-end preparePlayback
-
-on prepareMix(availableNames)
+on prepareMix(availableNames, requested)
     set currentMix to {}
     set missingNames to ""
     set failures to ""
@@ -110,7 +96,11 @@ on prepareMix(availableNames)
         set outputName to contents of candidate
         if isOutput(outputName) then
             if outputName is not "aqblu" then set foundHome to true
-            prepareOutput(outputName)
+            if requested is missing value then
+                prepareOutput(outputName)
+            else
+                set end of currentMix to {outputName, requested}
+            end if
         end if
     end repeat
     if not foundHome then unavailable("aqhom")
@@ -120,7 +110,7 @@ end prepareMix
 on prepareLevel(mode)
     if stepPercent ≤ 0 or stepPercent > 100 then error "Invalid step size"
     if mode is "preview" then return {0, stepPercent, 0}
-    prepareMix(speakerNames())
+    prepareMix(speakerNames(), missing value)
     return adjustmentFor(mode, item 2 of first item of currentMix)
 end prepareLevel
 
@@ -138,19 +128,20 @@ end adjustmentFor
 
 on applyLevel(mode)
     checkUnlinked()
-    set accepted to false
+    set targets to {}
     repeat with entry in currentMix
         set {outputName, previousLevel} to contents of entry
         -- The first speaker that accepts a write sets the level for the rest.
-        if not accepted then set adjustment to adjustmentFor(mode, previousLevel)
+        if targets is {} then set adjustment to adjustmentFor(mode, previousLevel)
         try
             writeLevel(outputName, (item 1 of adjustment) / 100)
-            set accepted to true
+            set end of targets to outputName
         on error reason number errorNumber
             speakerError(outputName, reason, errorNumber)
         end try
     end repeat
-    if not accepted then error "No Airfoil speaker accepted the change. " & warnings()
+    if targets is {} then error "No Airfoil speaker accepted the change. " & warnings()
+    if mode is "playback" then return {targets, warnings()}
     return adjustment & {warnings()}
 end applyLevel
 

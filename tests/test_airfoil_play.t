@@ -60,7 +60,7 @@ SH
     write_file( "$dir/osascript", <<'SH' );
 #!/bin/sh
 case "$1" in
--) echo playback ;;
+-) echo "playback${3:+ $3}" ;;
 */lib.applescript) echo "$2" >>"$MIX_LOG" ;;
 *) exit 1 ;;
 esac
@@ -91,15 +91,17 @@ SH
     local $ENV{OUTPUT}    = "$preferred Speakers";
     local $ENV{INPUT}     = "$preferred Microphone";
     local $ENV{CONNECTED} = 0;
-    my @restore = qw(airfoil-play.sh --restore-devices);
-    is( $run->('airfoil-play.sh'), "playback\n", 'leaves both audio devices alone by default' );
     is(
-        $run->(@restore),
-        "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\nplayback\n",
-        'restores both preferred devices before playback without connecting Bluetooth'
+        $run->('airfoil-play.sh'),
+        "-t output -s $ENV{OUTPUT}\nplayback\n",
+        'selects the preferred output before playback and leaves the microphone alone'
     );
-    is( run_command( [ @restore, 'extra' ] )->{returncode},
-        2, 'rejects extra arguments to --restore-devices' );
+
+    for my $args ( ['--restore-devices'], ['-1'], ['101'], [ '30', '50' ] ) {
+        my $invalid = run_command( [ 'airfoil-play.sh', @$args ] );
+        is( $invalid->{returncode}, 2,  "rejects @$args" );
+        is( $invalid->{stdout},     '', 'invalid arguments do not change devices or start playback' );
+    }
     is( run_command( [ 'aqblu-up.sh', '--mic-only' ] )->{returncode}, 2, 'rejects retired --mic-only' );
     is( $run->('aqblu-up.sh'),      "connect $blu\n", 'leaves both routes to the connection automation' );
     is( read_file( $ENV{MIX_LOG} ), '',               'leaves volume to the connection automation too' );
@@ -111,18 +113,14 @@ SH
     );
     $current_output = $ENV{OUTPUT};
     $current_input  = $ENV{INPUT};
-    is( $run->(@restore), "playback\n", 'does not switch devices already in use' );
-    $ENV{INPUT} = "$fallback Microphone";
-    is(
-        $run->(@restore),
-        "-t input -s $ENV{INPUT}\nplayback\n",
-        'keeps the selected speakers when only the microphone needs restoring'
-    );
+    is( $run->( 'airfoil-play.sh', 0 ),
+        "playback 0\n", 'passes zero through when output is already selected' );
+    $ENV{INPUT}  = "$fallback Microphone";
     $ENV{OUTPUT} = "$fallback Speakers";
     is(
-        $run->(@restore),
-        "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\nplayback\n",
-        'uses the fallback devices when both preferred devices are unavailable'
+        $run->( 'airfoil-play.sh', 100 ),
+        "-t output -s $ENV{OUTPUT}\nplayback 100\n",
+        'uses the fallback speakers and passes the maximum playback percentage'
     );
     my $missing = run_command( ['aqair-up.sh'] );
     isnt( $missing->{returncode}, 0, 'reports when AirPods never appear' );
@@ -176,6 +174,11 @@ sub playback {
     $mix .= <<'APPLESCRIPT';
 on checkUnlinked()
 end checkUnlinked
+on readLevel(outputName)
+    if outputName ends with "-locked" then return 0.05
+    if outputName is "aqblu" then return 0.18
+    return 0.43
+end readLevel
 on writeLevel(outputName, newLevel)
     if outputName ends with "-locked" then error "Volume locked"
     set levels to open for access (POSIX file (system attribute "TEST_LEVELS")) with write permission
@@ -205,36 +208,46 @@ on resumeSpotify()
 end resumeSpotify
 APPLESCRIPT
     my $run = sub {
-        my $names = join ', ', map { qq{"$_"} } @_;
+        my ( $speakers, @args ) = @_;
+        my $names = join ', ', map { qq{"$_"} } @$speakers;
         write_file( $ENV{TEST_LEVELS},      '' );
         write_file( "$dir/mix.applescript", $mix . "on speakerNames()\nreturn {$names}\nend speakerNames\n" );
-        return run_command( [ 'osascript', '-', "$dir/mix.applescript" ], { input => $script } );
+        return run_command( [ 'osascript', '-', "$dir/mix.applescript", @args ], { input => $script } );
     };
-    my $all = $run->(qw(aqhom aqhom-coffee-left aqhom-coffee-right TV aqblu));
+    my $all = $run->( [qw(aqhom aqhom-coffee-left aqhom-coffee-right TV aqblu)] );
     is(
         $all->{stderr},
-        "aqhom=30\naqhom-coffee-left=30\naqhom-coffee-right=30\naqblu=30\n"
-          . "source\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nconnect aqblu\nplay\n",
-        'sets the 30% mix on active and new speakers before routing Spotify'
+        "aqblu=18\naqhom=18\naqhom-coffee-left=18\naqhom-coffee-right=18\n"
+          . "source\nconnect aqblu\nconnect aqhom-coffee-left\nconnect aqhom-coffee-right\nplay\n",
+        'syncs active and new speakers to the lowest level before routing Spotify'
     );
-    my $locked = $run->(qw(aqblu aqhom-active-locked));
-    isnt( $locked->{returncode}, 0, 'an active speaker at an unknown volume blocks playback' );
-    like( $locked->{stderr}, qr/aqhom-active-locked: Volume locked/, 'identifies the active speaker' );
-    unlike( $locked->{stderr}, qr/^(source|connect|play)\b/m, 'stops before routing audio' );
-    my $partial = $run->(qw(aqhom-night aqhom-silent aqhom-guest aqhom-locked));
+    my $custom = $run->( [qw(aqhom aqblu)], 47 );
+    is(
+        $custom->{stderr},
+        "aqhom=47\naqblu=47\nsource\nconnect aqblu\nplay\n",
+        'the requested percentage applies to every speaker before playback'
+    );
+    my $locked = $run->( [qw(aqhom aqhom-active-locked aqblu)] );
+    is( $locked->{returncode}, 0, 'a rejected write on an active speaker does not block playback' );
+    is(
+        $locked->{stderr},
+        "aqhom-active-locked: Volume locked\naqblu=18\naqhom=18\nsource\nconnect aqblu\nplay\n",
+        'skips the failed speaker and syncs the others to the next lowest level'
+    );
+    my $partial = $run->( [qw(aqhom-night aqhom-silent aqhom-guest aqhom-locked)] );
     is( $partial->{returncode}, 0, 'one connected speaker is enough' );
-    like( $partial->{stderr}, qr/aqhom-locked: Volume locked/, 'reports a rejected volume reset' );
+    like( $partial->{stderr}, qr/aqhom-locked: Volume locked/, 'reports a rejected volume change' );
     unlike( $partial->{stderr}, qr/connect aqhom-locked/, 'skips outputs that could play too loudly' );
-    like( $partial->{stderr}, qr/Missing speaker: aqblu/, 'warns about missing Bluetooth speaker' );
-    like( $partial->{stderr}, qr/aqhom-night: Offline/,   'reports rejected connections' );
+    like( $partial->{stderr}, qr/Missing speakers: aqblu/, 'warns about missing Bluetooth speaker' );
+    like( $partial->{stderr}, qr/aqhom-night: Offline/,    'reports rejected connections' );
     like(
         $partial->{stderr},
         qr/Could not connect to aqhom-silent\nplay\n/,
         'reports a timeout before resuming'
     );
 
-    for my $name (qw(TV aqhom-silent aqhom-night)) {
-        my $none = $run->($name);
+    for my $name (qw(TV aqhom-locked aqhom-silent aqhom-night)) {
+        my $none = $run->( [$name] );
         isnt( $none->{returncode}, 0, "no playable speaker with $name" );
         unlike( $none->{stderr}, qr/^play$/m, 'keeps Spotify paused when no speaker connected' );
     }

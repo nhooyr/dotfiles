@@ -3,38 +3,34 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: airfoil-play.sh [--restore-devices]' \
-		'Reset the aqhom and aqblu Airfoil mix to 30% before playing Spotify.' \
-		'  --restore-devices  Select the Studio Display XDR or MacBook Pro speakers and mic before playback.'
+		'Usage: airfoil-play.sh [PERCENT]' \
+		'Select the preferred speakers and sync Airfoil to the quietest speaker before playing Spotify.' \
+		'  PERCENT  Override the volume for this playback with a whole number from 0 to 100.'
 }
 
-case "${1-}" in
--h | --help)
+case "$#:${1-}" in
+1:-h | 1:--help)
 	usage
 	exit 0
+	;;
+0: | 1:[0-9] | 1:[0-9][0-9] | 1:100) ;;
+*)
+	usage >&2
+	exit 2
 	;;
 esac
 
 script=$(realpath "$0")
-if [ "$#" -eq 1 ] && [ "$1" = '--restore-devices' ]; then
-	. "${script%/*}/lib.sh"
-	select_audio_device output Speakers
-	select_audio_device input Microphone
-elif [ "$#" -gt 0 ]; then
-	usage >&2
-	exit 2
-fi
+. "${script%/*}/lib.sh"
+select_audio_device output Speakers
 
-exec osascript - "${script%/*}/lib.applescript" <<'APPLESCRIPT'
+exec osascript - "${script%/*}/lib.applescript" "$@" <<'APPLESCRIPT'
 on run argv
     startAirfoil()
     -- Spotify may already be playing when Airfoil switches sources or connects a speaker.
     set mixer to POSIX file (item 1 of argv)
-    set {targets, warningText} to run script mixer with parameters {"playback", connectedNames()}
+    set {targets, warningText} to run script mixer with parameters ({"playback"} & rest of argv)
     if warningText is not "" then log warningText
-    if targets is {} then error "No aqhom or aqblu speakers ready for playback in Airfoil."
-    if "aqblu" is not in targets then log "Missing speaker: aqblu"
-    if targets is {"aqblu"} then log "No aqhom speakers found in Airfoil."
 
     selectSpotify()
     set active to connectedNames()
