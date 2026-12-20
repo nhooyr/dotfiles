@@ -258,8 +258,9 @@ function cd --description 'Change directory'
 end
 
 abbrali g git
-abbrali grv 'git rev-parse --abbrev-ref HEAD | pbc'
-abbrali grvs 'git rev-parse --short HEAD | pbc'
+abbrali grv git revert
+abbrali grvh 'git rev-parse --abbrev-ref HEAD | pbc'
+abbrali grvhs 'git rev-parse --short HEAD | pbc'
 abbrali gsh git show --stat --patch
 abbrali gshs git show --stat
 abbrali gsha git show --stat --patch --format=fuller
