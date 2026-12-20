@@ -5,17 +5,16 @@ usage() {
 	printf 'Usage: airfoil-play.sh\nPlay Spotify through the aqhom and aqblu speakers visible to Airfoil.\nUse Studio Display XDR or MacBook Pro audio devices without connecting Bluetooth.\n'
 }
 
-case "$#:${1-}" in
-0:) ;;
-1:-h | 1:--help)
+case "${1-}" in
+-h | --help)
 	usage
 	exit 0
 	;;
-*)
+esac
+if [ "$#" -gt 0 ]; then
 	usage >&2
 	exit 2
-	;;
-esac
+fi
 
 script=$(realpath "$0")
 "${script%/*}/aqblu-up.sh" --devices-only

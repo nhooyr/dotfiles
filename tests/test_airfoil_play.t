@@ -10,13 +10,13 @@ my $source = "$FindBin::Bin/../airfoil";
 sub devices {
     my $dir = tempdir( 'airfoil-play-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     local $ENV{PATH} = "$dir:/usr/bin:/bin";
-    for my $name (qw(airfoil-play.sh aqblu-up.sh)) {
+    my @commands = qw(airfoil-play.sh aqblu-up.sh aqair-up.sh);
+    for my $name (@commands) {
         symlink "$source/$name", "$dir/$name" or die $!;
     }
     write_file( "$dir/SwitchAudioSource", <<'SH' );
 #!/bin/sh
 case "$*" in
--c) echo aqblu ;;
 '-t output -a') echo "$OUTPUT" ;;
 '-t input -a') echo "$INPUT" ;;
 '-t output -c') echo "$CURRENT_OUTPUT" ;;
@@ -24,22 +24,48 @@ case "$*" in
 *) echo "$*" ;;
 esac
 SH
-    write_file( "$dir/blueutil",  "#!/bin/sh\necho bluetooth\n" );
+    write_file( "$dir/blueutil", <<'SH' );
+#!/bin/sh
+case "$*" in
+'--is-connected aqair') echo "$CONNECTED" ;;
+'--connect '*) echo "connect $2" ;;
+*) exit 1 ;;
+esac
+SH
+    write_file( "$dir/sleep",     "#!/bin/sh\nexit 0\n" );
     write_file( "$dir/osascript", "#!/bin/sh\necho playback\n" );
-    chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript);
+    chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript sleep);
     my $run = sub { run_command( [@_], { check => 1 } )->{stdout} };
-    for my $command (qw(airfoil-play.sh aqblu-up.sh)) {
+    for my $command (@commands) {
         for my $flag (qw(-h --help)) {
             like( $run->( $command, $flag ), qr/^Usage:/, "$command $flag" );
         }
+        is( run_command( [ $command, '--bad' ] )->{returncode}, 2, "$command rejects unknown options" );
     }
-    local $ENV{OUTPUT} = 'Studio Display XDR Speakers';
-    local $ENV{INPUT}  = 'Studio Display XDR Microphone';
+    local $ENV{OUTPUT}         = 'Studio Display XDR Speakers';
+    local $ENV{INPUT}          = 'Studio Display XDR Microphone';
+    local $ENV{CURRENT_OUTPUT} = 'aqblu';
+    local $ENV{CURRENT_INPUT}  = 'aqblu';
+    local $ENV{CONNECTED}      = 0;
     my $display = "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\n";
-    is( $run->('airfoil-play.sh'), $display . "playback\n",  'sets both display devices without Bluetooth' );
-    is( $run->('aqblu-up.sh'),     "bluetooth\n" . $display, 'aqblu-up still connects Bluetooth first' );
-    local $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
-    local $ENV{CURRENT_INPUT}  = $ENV{INPUT};
+    is( $run->('airfoil-play.sh'), $display . "playback\n", 'sets both display devices without Bluetooth' );
+    is(
+        $run->('aqblu-up.sh'),
+        "connect 2c-81-bf-21-ef-8f\n" . $display,
+        'aqblu-up still connects Bluetooth first'
+    );
+    is(
+        $run->( 'aqair-up.sh', '--mic-only' ),
+        "-t input -s $ENV{INPUT}\n",
+        'a Bluetooth automation leaves aqblu output alone'
+    );
+    $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
+    is(
+        $run->('aqblu-up.sh'),
+        "connect 2c-81-bf-21-ef-8f\n-t input -s $ENV{INPUT}\n",
+        'restores the mic even when aqblu took over only input'
+    );
+    $ENV{CURRENT_INPUT} = $ENV{INPUT};
     is( $run->('airfoil-play.sh'), "playback\n", 'does not switch devices already in use' );
     $ENV{INPUT} = 'MacBook Pro Microphone';
     is( $run->('airfoil-play.sh'), "-t input -s MacBook Pro Microphone\nplayback\n", 'missing display mic' );
@@ -49,6 +75,26 @@ SH
         "-t output -s MacBook Pro Speakers\n-t input -s MacBook Pro Microphone\nplayback\n",
         'uses the laptop devices without the display'
     );
+    my $missing = run_command( ['aqair-up.sh'] );
+    isnt( $missing->{returncode}, 0, 'reports when AirPods never appear' );
+    is( $missing->{stdout}, "connect aqair\n", 'a failed connection leaves both devices alone' );
+    $ENV{OUTPUT} .= "\naqair";
+    $ENV{CURRENT_INPUT} = 'aqair';
+    is(
+        $run->('aqair-up.sh'),
+        "connect aqair\n-t output -s aqair\n-t input -s MacBook Pro Microphone\n",
+        'connects AirPods, selects their output and restores the laptop microphone'
+    );
+    $ENV{CONNECTED}      = 1;
+    $ENV{CURRENT_OUTPUT} = 'aqair';
+    $ENV{INPUT}          = 'Studio Display XDR Microphone';
+    is(
+        $run->('aqair-up.sh'),
+        "-t input -s $ENV{INPUT}\n",
+        'keeps connected AirPods and selects the display mic'
+    );
+    $ENV{CURRENT_INPUT} = $ENV{INPUT};
+    is( $run->( 'aqair-up.sh', '--mic-only' ), '', 'leaves the preferred microphone alone' );
 }
 
 sub playback {

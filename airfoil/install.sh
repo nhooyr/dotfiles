@@ -17,5 +17,6 @@ dotln .build/airfoil-hud ~/.local/bin/airfoil-hud
 dotln ./airfoil-play.sh ~/.local/bin/airfoil-play.sh
 dotln ./airfoil-up.sh ~/.local/bin/airfoil-up.sh
 dotln ./airfoil-down.sh ~/.local/bin/airfoil-down.sh
+dotln ./aqair-up.sh ~/.local/bin/aqair-up.sh
 dotln ./aqblu-up.sh ~/.local/bin/aqblu-up.sh
 dotln ./aqblu-down.sh ~/.local/bin/aqblu-down.sh
