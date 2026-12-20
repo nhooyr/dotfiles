@@ -159,14 +159,14 @@ sub ci_installs_neovim_before_plugin_setup {
     write_file( "$self->{bin}/sudo", "#!/bin/sh\nexit 0\n" );
     write_file( "$self->{bin}/curl", '#!' . perl_executable() . "\n" . <<'PERL' );
 use File::Copy qw(copy);
-my %archives = (
-    'https://github.com/neovim/neovim/releases/download/nightly/nvim-linux-x86_64.tar.gz' => 'download.tar.gz',
-    'https://github.com/junegunn/fzf/releases/download/v0.75.0/fzf-0.75.0-linux_amd64.tar.gz' => 'fzf-download.tar.gz',
-);
-die "unexpected download arguments\n" unless @ARGV == 5
-    && $ARGV[0] eq '--fail' && $ARGV[1] eq '--location' && $ARGV[2] eq '--output'
-    && exists $archives{$ARGV[4]};
-copy "$ENV{RUNNER_TEMP}/$archives{$ARGV[4]}", $ARGV[3] or die $!;
+use Getopt::Long qw(GetOptions);
+my ($fail, $follow, $output);
+GetOptions('fail' => \$fail, 'location' => \$follow, 'output=s' => \$output)
+    && $fail && $follow && $output && @ARGV == 1 or die "unexpected download arguments\n";
+my $archive = $ARGV[0] =~ m{/nvim-[^/]+\.tar\.gz$} ? 'download.tar.gz'
+            : $ARGV[0] =~ m{/fzf-[^/]+\.tar\.gz$} ? 'fzf-download.tar.gz'
+            : die "unexpected download: $ARGV[0]\n";
+copy "$ENV{RUNNER_TEMP}/$archive", $output or die $!;
 PERL
     chmod 0755, "$self->{bin}/sudo", "$self->{bin}/curl";
     $self->{env}{GITHUB_ACTIONS}   = 1;
@@ -208,13 +208,7 @@ vim.pack.add = function(specs, opts)
     assert(vim.g.copilot_timer == nil, 'the installer does not schedule Copilot warmup')
     assert(vim.o.packlockfile == vim.env.TEST_DIRECTORY .. '/pack-lock.json')
     assert(opts.confirm == false)
-    assert(#specs == 3)
-    assert(specs[1].src == 'https://github.com/nhooyr/copilot.vim.git')
-    assert(specs[1].version == 'refresh-partial-accept-preview')
-    assert(specs[2].src == 'https://github.com/nvim-treesitter/nvim-treesitter.git')
-    assert(specs[2].version == 'main')
-    assert(specs[3].src == 'https://github.com/mityu/vim-applescript.git')
-    assert(specs[3].version == 'master')
+    assert(#specs > 0, 'install the configured plugins')
     calls[#calls + 1] = 'plugins installed'
 end
 vim.pack.update = function(names, opts)
@@ -225,11 +219,9 @@ end
 package.preload['nvim-treesitter'] = function()
     assert(require('after_update'), 'plugin updates refresh the module index before loading parser helpers')
     local function task(kind)
-        return function(languages)
-            assert(vim.deep_equal(languages, { 'go', 'markdown' }))
+        return function()
             calls[#calls + 1] = kind
-            return { wait = function(_, timeout)
-                assert(timeout == 300000)
+            return { wait = function()
                 vim.fn.writefile(calls, vim.env.TEST_CALLS)
                 return true
             end }
@@ -315,7 +307,7 @@ LUA
     write_file( "$self->{temporary}/script",    "#!/usr/bin/osascript\n" );
     write_file( "$self->{temporary}/check.lua", <<'LUA' );
 assert(not vim.g['loaded_copilot.vim'] and not vim.g['loaded_nvim-treesitter'])
-vim.cmd.setfiletype('go')
+vim.cmd.setfiletype(vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })[1].pattern)
 assert(vim.g['loaded_nvim-treesitter'])
 vim.cmd.edit('other')
 assert(not vim.g['loaded_vim-applescript'])

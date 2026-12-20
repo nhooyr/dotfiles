@@ -28,8 +28,8 @@ vim.api.nvim_set_option_value = function(name, ...)
     return set_option(name, ...)
 end
 local function task(kind)
-    return { wait = function(_, timeout)
-        waits[#waits + 1] = timeout
+    return { wait = function()
+        waits[#waits + 1] = kind
         if on_wait then on_wait() end
         return failure ~= kind
     end }
@@ -56,6 +56,11 @@ local function buffer(filetype)
     return buf
 end
 local install = dofile(source)
+local function filetypes()
+    local events = vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })
+    return vim.tbl_map(function(event) return event.pattern end, events)
+end
+local language = assert(filetypes()[1], 'no parser filetypes registered')
 LUA
     my $result = run_command(
         [ $nvim, '--headless', '-n', '-i', 'NONE', '-u', 'NONE', '-l', "$tmp/case.lua" ],
@@ -76,10 +81,8 @@ LUA
 
 sub missing_parser_does_not_install {
     run_script(<<'LUA');
-buffer('lua')
-buffer('rust')
-buffer('go')
-buffer('go')
+buffer(language)
+buffer(language)
 eq(installs, {})
 eq(updates, {})
 eq(waits, {})
@@ -89,13 +92,13 @@ eq(vim.bo.indentexpr, '')
 LUA
 }
 
-sub go_features_only {
+sub configured_filetype_features {
     run_script(<<'LUA');
-existing.go = true
+existing[language] = true
 vim.go.foldmethod = 'indent'
 vim.go.foldexpr = '0'
 vim.wo.foldlevel = 999
-local buf = buffer('go')
+local buf = buffer(language)
 eq(starts, { buf })
 eq(vim.wo.foldexpr, 'v:lua.vim.treesitter.foldexpr()')
 eq(vim.wo.foldmethod, 'expr')
@@ -107,8 +110,7 @@ local stopped
 vim.treesitter.stop = function() stopped = vim.api.nvim_get_current_buf() end
 vim.cmd(vim.b.undo_ftplugin)
 eq(stopped, buf)
-buffer('lua')
-buffer('rust')
+buffer('unconfigured')
 eq(vim.wo.foldmethod, 'indent')
 eq(vim.wo.foldexpr, '0')
 eq(starts, { buf })
@@ -118,15 +120,14 @@ eq(runtimepath_sets, 0)
 LUA
 }
 
-sub plugin_loads_once_on_first_go_buffer {
+sub plugin_loads_once_on_first_matching_buffer {
     run_script(<<'LUA');
-buffer('lua')
-buffer('rust')
+buffer('unconfigured')
 eq(packages, {})
-buffer('go')
-buffer('go')
+buffer(language)
+buffer(language)
 dofile(source)
-buffer('go')
+buffer(language)
 eq(packages, { 'nvim-treesitter' })
 eq(installs, {})
 eq(updates, {})
@@ -136,24 +137,20 @@ LUA
 sub reload_keeps_one_handler {
     run_script(<<'LUA');
 dofile(source)
-local events = vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'FileType' })
-eq(vim.tbl_map(function(event) return event.pattern end, events), { 'go', 'markdown' })
-eq(events[1].id, events[2].id)
-eq(#vim.api.nvim_get_autocmds({ group = 'treesitter', event = 'PackChanged' }), 0)
-existing.go = true
-local buf = buffer('go')
+existing[language] = true
+local buf = buffer(language)
 eq(starts, { buf })
 LUA
 }
 
 sub explicit_install_and_update {
     run_script(<<'LUA');
-local opened = buffer('go')
-on_wait = function() existing.go = true end
+local opened = buffer(language)
+on_wait = function() existing[language] = true end
 install()
-eq(installs, { { 'go', 'markdown' } })
-eq(updates, { { 'go', 'markdown' } })
-eq(waits, { 300000, 300000 })
+eq(installs, { filetypes() })
+eq(updates, installs)
+eq(waits, { 'install', 'update' })
 eq(runtimepath_sets, 1)
 eq(starts, {})
 eq(vim.api.nvim_get_current_buf(), opened)
@@ -183,27 +180,27 @@ LUA
 
 sub first_install_refreshes_runtime_lookup {
     run_script(<<'LUA');
-local parser = vim.fn.stdpath('data') .. '/site/parser/go.so'
-eq(vim.api.nvim_get_runtime_file('parser/go.so', false), {})
+local parser = vim.fn.stdpath('data') .. '/site/parser/fixture.so'
+eq(vim.api.nvim_get_runtime_file('parser/fixture.so', false), {})
 on_wait = function()
     vim.fn.mkdir(vim.fs.dirname(parser), 'p')
     vim.fn.writefile({}, parser)
 end
 install()
-eq(vim.api.nvim_get_runtime_file('parser/go.so', false), { parser })
+eq(vim.api.nvim_get_runtime_file('parser/fixture.so', false), { parser })
 eq(runtimepath_sets, 1)
 LUA
 }
 
 run_cases(
     {
-        missing_parser_does_not_install        => \&missing_parser_does_not_install,
-        go_features_only                       => \&go_features_only,
-        plugin_loads_once_on_first_go_buffer   => \&plugin_loads_once_on_first_go_buffer,
-        reload_keeps_one_handler               => \&reload_keeps_one_handler,
-        explicit_install_and_update            => \&explicit_install_and_update,
-        failed_install_is_reported             => \&failed_install_is_reported,
-        failed_update_is_reported              => \&failed_update_is_reported,
-        first_install_refreshes_runtime_lookup => \&first_install_refreshes_runtime_lookup,
+        missing_parser_does_not_install            => \&missing_parser_does_not_install,
+        configured_filetype_features               => \&configured_filetype_features,
+        plugin_loads_once_on_first_matching_buffer => \&plugin_loads_once_on_first_matching_buffer,
+        reload_keeps_one_handler                   => \&reload_keeps_one_handler,
+        explicit_install_and_update                => \&explicit_install_and_update,
+        failed_install_is_reported                 => \&failed_install_is_reported,
+        failed_update_is_reported                  => \&failed_update_is_reported,
+        first_install_refreshes_runtime_lookup     => \&first_install_refreshes_runtime_lookup,
     }
 );

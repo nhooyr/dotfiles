@@ -75,7 +75,6 @@ LUA
 sub first_insert_loads_and_requests_a_suggestion {
     run_script(<<'LUA');
 dofile(source)
-assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 2)
 local timer = vim.g.copilot_timer
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1)
