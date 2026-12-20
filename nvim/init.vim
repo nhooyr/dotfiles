@@ -326,18 +326,22 @@ highlight QuickFixLine ctermfg=0 ctermbg=11
 
 set grepprg=vgrep
 let &grepformat = "%f\t%l\t%c\t%m"
-inoremap <expr> <M-k> (pumvisible() ? "\<C-e>" : '')
-		\ . "\<Cmd>lua require('snippets').jump(1)\<CR>"
+" Cancel the highlighted completion before navigating so CompleteDone won't expand it.
+function s:cancel_completion_key() abort
+	return pumvisible() ? "\<C-e>" : ''
+endfunction
+inoremap <expr> <M-h> v:lua.vim.snippet.active()
+		\ ? <SID>cancel_completion_key() . "\<Cmd>lua require('snippets').stop()\<CR>"
+		\ : <SID>insert_abbreviation_key() . "\<Esc>h"
+snoremap <expr> <M-h> v:lua.vim.snippet.active()
+		\ ? "\<Cmd>lua require('snippets').stop()\<CR>\<Esc>i" : "\<Esc>h"
+inoremap <expr> <M-j> <SID>cancel_completion_key() . "\<Cmd>lua require('snippets').jump(-1)\<CR>"
+snoremap <M-j> <Cmd>lua require('snippets').jump(-1)<CR>
+inoremap <expr> <M-k> <SID>cancel_completion_key() . "\<Cmd>lua require('snippets').jump(1)\<CR>"
 snoremap <M-k> <Cmd>lua require('snippets').jump(1)<CR>
 inoremap <expr> <M-l> pumvisible() && v:lua.require'snippets'.completion_selected()
 		\ ? "\<C-y>" : "\<Cmd>lua require('snippets').expand()\<CR>"
 snoremap <M-l> <Esc>`>a<Cmd>lua require('snippets').expand()<CR>
-inoremap <expr> <M-h> v:lua.vim.snippet.active()
-            \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : <SID>insert_abbreviation_key() . "\<Esc>h"
-snoremap <expr> <M-h> v:lua.vim.snippet.active()
-            \ ? "\<Cmd>lua vim.snippet.jump(-1)\<CR>" : "\<Esc>h"
-inoremap <M-j> <Cmd>lua vim.snippet.stop()<CR>
-snoremap <M-j> <Cmd>lua vim.snippet.stop()<CR><Esc>i
 inoremap <expr> <CR> <SID>insert_abbreviation_key()
 		\ . "\<Cmd>lua while vim.snippet.active() do vim.snippet.stop() end\<CR>\<CR>"
 snoremap <C-u> <C-g>"_c<C-u>

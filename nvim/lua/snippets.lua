@@ -33,8 +33,13 @@ local snippets = {
 	},
 }
 
--- A jump can land at the same byte, so a cursor check alone cannot invalidate a pending expansion.
+-- Jumping or stopping can leave the cursor at the same byte as a pending expansion.
 local pending
+local function stop_snippet()
+	pending = nil
+	vim.snippet.stop()
+end
+
 local function jump_snippet(direction)
 	pending = nil
 	if vim.snippet.active({ direction = direction }) then
@@ -140,6 +145,7 @@ vim.api.nvim_create_autocmd('CompleteDone', {
 
 return {
 	expand = expand_snippet,
+	stop = stop_snippet,
 	jump = jump_snippet,
 	complete = complete,
 	completion_selected = completion_selected,

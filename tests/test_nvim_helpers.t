@@ -1300,20 +1300,20 @@ vim.cmd('iunabbrev Q')
 
 local first = snippet('')
 eq(snippet('<M-k>'), snippet('<Cmd>lua vim.snippet.jump(1)<CR>'), 'Alt-k jumps from Select mode')
-eq(snippet('<M-h>'), first, 'Alt-h does nothing at the first selected placeholder')
-eq(snippet('<Cmd>lua vim.snippet.jump(1)<CR><M-h>'), first,
-    'Alt-h goes back from the second selected placeholder')
-local back = snippet('<Cmd>lua vim.snippet.jump(1)<CR><Esc>`>a<M-h>')
+eq(snippet('<M-j>'), first, 'Alt-j does nothing at the first selected placeholder')
+eq(snippet('<Cmd>lua vim.snippet.jump(1)<CR><M-j>'), first,
+    'Alt-j goes back from the second selected placeholder')
+local back = snippet('<Cmd>lua vim.snippet.jump(1)<CR><Esc>`>a<M-j>')
 eq({ back[1], back[2], back[4] }, { first[1], first[2], first[4] },
-    'Alt-h goes back from Insert mode')
-eq(snippet('<Esc>`>a<M-h>'), snippet('<Esc>`>a'),
-    'Alt-h does nothing at the first placeholder in Insert mode')
+    'Alt-j goes back from Insert mode')
+eq(snippet('<Esc>`>a<M-j>'), snippet('<Esc>`>a'),
+    'Alt-j does nothing at the first placeholder in Insert mode')
 
-for _, keys in ipairs({ '<M-j>', '<Esc>`>a<M-j>' }) do
+for _, keys in ipairs({ '<M-h>', '<Esc>`>a<M-h>' }) do
     local stopped = snippet(keys)
-    eq(stopped[1], 'one two', 'Alt-j preserves the text')
-    eq(stopped[3], 'i', 'Alt-j leaves Insert mode active')
-    eq(stopped[4], false, 'Alt-j cancels the snippet')
+    eq(stopped[1], 'one two', 'Alt-h preserves the text')
+    eq(stopped[3], 'i', 'Alt-h leaves Insert mode active')
+    eq(stopped[4], false, 'Alt-h cancels the snippet')
 end
 reset()
 eq(capture('i<M-j>'), capture('i'), 'Alt-j does nothing without a snippet')
@@ -1411,7 +1411,9 @@ for _, key in ipairs({ '<CR>', '<Esc>' }) do
     eq(complete(key, lsp_item(2), true), 'discard', key .. ' retains native completion behavior')
 end
 eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a selected LSP snippet')
-eq(complete('<M-k>', lsp_item(2), true), 'cancel', 'Alt-k cancels a selected LSP snippet')
+for _, key in ipairs({ '<M-j>', '<M-k>' }) do
+    eq(complete(key, lsp_item(2), true), 'cancel', key .. ' cancels a selected LSP snippet')
+end
 eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
 complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
@@ -1430,13 +1432,22 @@ assert(vim.snippet.active(), 'the child snippet remains active')
 vim.snippet.stop()
 assert(vim.snippet.active(), 'the parent snippet remains active after stopping the child')
 vim.snippet.stop()
-feed('<Esc>')
-vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
-vim.api.nvim_win_set_cursor(0, { 1, 0 })
-vim.snippet.expand('${1:trigger} ${2:tail}$0')
+local function start_snippet()
+    feed('<Esc>')
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    vim.snippet.expand('${1:trigger} ${2:tail}$0')
+end
+start_snippet()
+feed('tod<C-n><C-n><M-h><Esc>')
+eq(vim.api.nvim_get_current_line(), 'tod tail', 'Alt-h cancels local completion and preserves typed text')
+assert(not vim.snippet.active(), 'Alt-h stops the snippet with the completion menu open')
+start_snippet()
 feed('tod<C-n><C-n><M-k>')
+eq(vim.api.nvim_get_current_line(), 'tod tail', 'Alt-k cancels local completion before jumping forward')
+feed('tod<C-n><C-n><M-j>')
 feed('done<Esc>')
-eq(vim.api.nvim_get_current_line(), 'tod done', 'Alt-k cancels local completion and jumps to the next placeholder')
+eq(vim.api.nvim_get_current_line(), 'done tod', 'Alt-j cancels local completion and jumps back')
 LUA
 }
 
@@ -1551,10 +1562,12 @@ eq(vim.api.nvim_get_current_line(), trigger .. 'done tail', 'Alt-l stays in the 
 reset(true)
 feed(trigger .. '<M-l>x' .. response .. 'y<Esc>')
 eq(vim.api.nvim_get_current_line(), trigger .. 'xy tail', 'a late response neither expands nor jumps after typing')
-reset()
-vim.snippet.expand('${1:trigger}$0')
-feed(trigger .. '<M-l><M-k>' .. response .. '<Esc>')
-eq(vim.api.nvim_get_current_line(), trigger, 'a jump at the same cursor position cancels pending expansion')
+for _, key in ipairs({ '<M-h>', '<M-j>', '<M-k>' }) do
+    reset()
+    vim.snippet.expand('${1:trigger}$0')
+    feed(trigger .. '<M-l>' .. key .. response .. '<Esc>')
+    eq(vim.api.nvim_get_current_line(), trigger, key .. ' cancels pending expansion at the same position')
+end
 LUA
 }
 
