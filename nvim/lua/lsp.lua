@@ -29,11 +29,10 @@ vim.lsp.config('cssls', {
 	init_options = { provideFormatter = true },
 })
 
-vim.lsp.config('ts_ls', {
-	cmd = { 'typescript-language-server', '--stdio' },
+vim.lsp.config('tsc', {
+	cmd = { 'tsc', '--lsp', '--stdio' },
 	filetypes = { 'javascript', 'javascriptreact', 'typescript', 'typescriptreact' },
 	root_markers = { { 'tsconfig.json', 'jsconfig.json', 'package.json' }, '.git' },
-	init_options = { hostInfo = 'neovim' },
 })
 
 vim.lsp.config('vimls', {
@@ -194,6 +193,6 @@ vim.lsp.config('terraformls', {
 	root_markers = { '.terraform', '.git' },
 })
 
-vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'ts_ls', 'vimls', 'lua_ls', 'perlnavigator',
+vim.lsp.enable({ 'emmet_language_server', 'gopls', 'html', 'cssls', 'tsc', 'vimls', 'lua_ls', 'perlnavigator',
 	'pyright', 'ruff', 'kotlin_lsp', 'sourcekit', 'rust_analyzer', 'clangd', 'fish_lsp', 'bashls', 'yamlls', 'jsonls',
 	'terraformls' })

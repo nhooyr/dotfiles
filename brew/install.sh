@@ -22,6 +22,7 @@ brew install --quiet \
 	ripgrep \
 	rust \
 	tree-sitter-cli \
+	typescript \
 	vsce \
 	yq \
 	perltidy \
@@ -62,5 +63,4 @@ npm install -g --ignore-scripts \
 	@olrtg/emmet-language-server \
 	vscode-langservers-extracted \
 	pyright \
-	typescript-language-server \
 	vim-language-server
