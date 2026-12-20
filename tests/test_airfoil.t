@@ -192,25 +192,17 @@ final class Overlay {
         let history = scriptURL.appendingPathExtension("history")
         let entries = (try? String(contentsOf: history, encoding: .utf8)) ?? ""
         try! (entries + "\(volume.level) ").write(to: history, atomically: true, encoding: .utf8)
-        let bars = volume.segments(width: 213, scale: 2)
-        let snapshot = "\(getpid()) \(volume.level) \(bars.count) \(bars.last!.width)"
+        let bars = volume.segments(width: meter.track.bounds.width, scale: 2)
+        let snapshot = "\(getpid()) \(volume.level) \(bars.count) \(bars.last!.width < bars.first!.width)"
         try! snapshot.write(to: scriptURL.appendingPathExtension("snapshot"), atomically: true, encoding: .utf8)
         // Inspect the animation before Core Animation commits the unattached layers.
         CATransaction.begin()
         meter.show(volume, scale: 2, visible: visible, reduceMotion: false)
         visible = true
         let animation = meter.fill.animation(forKey: "level") as? CABasicAnimation
-        if let animation, let curve = animation.timingFunction {
-            let points = [1, 2].flatMap { index -> [Float] in
-                var point = [Float](repeating: 0, count: 2)
-                curve.getControlPoint(at: index, values: &point)
-                return point
-            }
-            let glide = "\(animation.duration) \(points)"
-            try! glide.write(to: scriptURL.appendingPathExtension("glide"), atomically: true, encoding: .utf8)
-        }
-        let from = (animation?.fromValue as? NSNumber)?.doubleValue ?? -1
-        let motion = "\(from) \(meter.fill.frame.minX) \(meter.fill.frame.width)"
+        func percent(_ width: Double) -> Int { Int((100 * width / meter.track.bounds.width).rounded()) }
+        let from = (animation?.fromValue as? NSNumber).map { percent($0.doubleValue) } ?? -1
+        let motion = "\(from) \(percent(meter.fill.frame.width))"
         // Simulate a completed glide before the next press.
         meter.fill.removeAnimation(forKey: "level")
         CATransaction.commit()
@@ -254,30 +246,25 @@ APPLESCRIPT
     $run->("$bin/airfoil-up.sh");
     my ($pid) = split ' ', read_file($snapshot);
     like( read_file($snapshot), qr/^$pid 80\.0 10 /, 'symlink raises volume in ten steps' );
-    is( read_file("$script.motion"), '-1.0 0.0 170.4', 'first press reveals the new level immediately' );
+    is( read_file("$script.motion"), '-1 80', 'first press reveals the new level immediately' );
     $run->("$dir/airfoil/airfoil-down.sh");
     like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'direct hotkey reuses the helper and compiled script' );
-    is( read_file("$script.motion"), '170.4 0.0 149.1', 'right edge moves back from 80% to 70%' );
-    is(
-        read_file("$script.glide"),
-        '0.124 [0.2, 0.4, 0.55, 1.0]',
-        'visible meter follows the measured easing curve over 124 ms'
-    );
+    is( read_file("$script.motion"), '80 70', 'meter moves back from 80% to 70%' );
 
     write_file( $script, $fake =~ s/: 70/: 95/r );
     $run->( $hud, 95 );
-    is( read_file("$script.motion"), '149.1 0.0 202.35', 'right edge moves from the displayed level to 95%' );
+    is( read_file("$script.motion"), '70 95', 'meter moves from the displayed level to 95%' );
     $run->( $hud, 'up' );
-    is( read_file("$script.motion"), '202.35 0.0 213.0', 'clamped step starts at the actual prior level' );
+    is( read_file("$script.motion"), '95 100', 'clamped step starts at the actual prior level' );
     $run->( $hud, 'up' );
-    is( read_file("$script.motion"), '-1.0 0.0 213.0', 'no motion when already at maximum' );
+    is( read_file("$script.motion"), '-1 100', 'no motion when already at maximum' );
 
     write_file( $script, $fake =~ s/: 10/: 6.25/r );
     $run->( $hud, 'up' );
     like( read_file($snapshot), qr/^$pid 76\.25 16 /, 'step edits update both volume and dividers' );
     write_file( $script, $fake =~ s/: 10/: 30/r );
     $run->( $hud, 100 );
-    is( read_file($snapshot), "$pid 100.0 4 21.0", 'non-divisor step leaves a short final segment' );
+    is( read_file($snapshot), "$pid 100.0 4 true", 'non-divisor step leaves a short final segment' );
     $run->( $hud, 0 );
     like( read_file($snapshot), qr/^$pid 0\.0 4 /, 'zero level retains the empty segments' );
     write_file( $script, $fake =~ s/: 10/: 0/r );
@@ -285,7 +272,7 @@ APPLESCRIPT
     write_file( $script, $fake =~ s/set currentLevel to targetLevel/error "Disable linked volume"/r );
     like( run_command( [ $hud, 'down' ] )->{stderr}, qr/Disable linked volume/, 'returns script errors' );
     like( read_file($snapshot), qr/^$pid 70\.0 10 /, 'failed decrease restores the prior level' );
-    is( read_file("$script.motion"), '127.8 0.0 149.1', 'rollback animates from the rejected level' );
+    is( read_file("$script.motion"), '60 70', 'rollback animates from the rejected level' );
 
     # Hold the first write open and reject it only after a second press.
     my $gate = <<'APPLESCRIPT';

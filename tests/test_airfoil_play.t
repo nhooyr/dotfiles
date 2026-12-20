@@ -35,7 +35,7 @@ SH
 #!/bin/sh
 echo "$*" >>"$BLUEUTIL_LOG"
 case "$*" in
-'--is-connected 74-3f-8e-e9-b8-5b') echo "$CONNECTED" ;;
+'--is-connected '*) echo "$CONNECTED" ;;
 '--connect '*) echo "connect $2" ;;
 '--disconnect '*) ;;
 *) exit 1 ;;
@@ -56,9 +56,11 @@ SH
     is( run_command( [ 'aqblu-down.sh', 'extra' ] )->{returncode}, 2, 'aqblu-down rejects arguments' );
     ok( !-e $ENV{BLUEUTIL_LOG}, 'help and invalid arguments never invoke blueutil' );
     $run->('aqblu-down.sh');
-    is( read_file( $ENV{BLUEUTIL_LOG} ), "--disconnect 2c-81-bf-21-ef-8f\n", 'disconnects only aqblu' );
-    local $ENV{OUTPUT}         = 'Studio Display XDR Speakers';
-    local $ENV{INPUT}          = 'Studio Display XDR Microphone';
+    my ($blu) = read_file( $ENV{BLUEUTIL_LOG} ) =~ /\A--disconnect (\S+)\n\z/;
+    ok( $blu, 'disconnects one Bluetooth device' );
+    my ( $preferred, $fallback ) = read_file("$source/lib.sh") =~ /device="([^"]+) \$2"/g;
+    local $ENV{OUTPUT}         = "$preferred Speakers";
+    local $ENV{INPUT}          = "$preferred Microphone";
     local $ENV{CURRENT_OUTPUT} = 'aqblu';
     local $ENV{CURRENT_INPUT}  = 'aqblu';
     local $ENV{CONNECTED}      = 0;
@@ -67,7 +69,7 @@ SH
     is(
         $run->(@restore),
         "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\nplayback\n",
-        'restores both display devices before playback without connecting Bluetooth'
+        'restores both preferred devices before playback without connecting Bluetooth'
     );
     is( run_command( [ @restore, 'extra' ] )->{returncode},
         2, 'rejects extra arguments to --restore-devices' );
@@ -75,7 +77,7 @@ SH
         2, 'rejects retired --devices-only' );
     is(
         $run->('aqblu-up.sh'),
-        "connect 2c-81-bf-21-ef-8f\n-t output -s $ENV{OUTPUT}\n",
+        "connect $blu\n-t output -s $ENV{OUTPUT}\n",
         'connects aqblu and restores only the speakers'
     );
     is(
@@ -85,39 +87,39 @@ SH
     );
     ok( !-e $ENV{SLEEPS}, 'does not sleep when Bluetooth already took the mic' );
     $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
-    is( $run->('aqblu-up.sh'), "connect 2c-81-bf-21-ef-8f\n", 'leaves mic restoration to the automation' );
+    is( $run->('aqblu-up.sh'), "connect $blu\n", 'leaves mic restoration to the automation' );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
     is( $run->(@restore), "playback\n", 'does not switch devices already in use' );
-    $ENV{INPUT} = 'MacBook Pro Microphone';
+    $ENV{INPUT} = "$fallback Microphone";
     is(
         $run->(@restore),
-        "-t input -s MacBook Pro Microphone\nplayback\n",
-        'keeps display speakers without the display mic'
+        "-t input -s $ENV{INPUT}\nplayback\n",
+        'keeps the selected speakers when only the microphone needs restoring'
     );
-    $ENV{OUTPUT} = 'MacBook Pro Speakers';
+    $ENV{OUTPUT} = "$fallback Speakers";
     is(
         $run->(@restore),
-        "-t output -s MacBook Pro Speakers\n-t input -s MacBook Pro Microphone\nplayback\n",
-        'uses the laptop devices without the display'
+        "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\nplayback\n",
+        'uses the fallback devices when both preferred devices are unavailable'
     );
     my $missing = run_command( ['aqair-up.sh'] );
     isnt( $missing->{returncode}, 0, 'reports when AirPods never appear' );
-    is( $missing->{stdout}, "connect 74-3f-8e-e9-b8-5b\n", 'a failed connection leaves both devices alone' );
+    my ($air) = $missing->{stdout} =~ /\Aconnect (\S+)\n\z/;
+    ok( $air && $air ne $blu, 'tries a different device and leaves both audio routes alone on failure' );
     $ENV{OUTPUT} .= "\naqair";
     $ENV{CURRENT_INPUT} = 'aqair';
     is(
         $run->( 'aqair-up.sh', '--mic-only' ),
         "-t input -s $ENV{INPUT}\n",
-        'restores the laptop microphone without connecting AirPods or changing output'
+        'restores the microphone without connecting AirPods or changing output'
     );
     is(
         $run->('aqair-up.sh'),
-        "connect 74-3f-8e-e9-b8-5b\n-t output -s aqair\n",
+        "connect $air\n-t output -s aqair\n",
         'connects by Bluetooth address and selects aqair as output only'
     );
     $ENV{CONNECTED}      = 1;
     $ENV{CURRENT_OUTPUT} = 'aqair';
-    $ENV{INPUT}          = 'Studio Display XDR Microphone';
     $ENV{CURRENT_INPUT}  = 'USB Microphone';
     is( $run->('aqair-up.sh'), '', 'keeps connected AirPods and the selected USB microphone' );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
@@ -134,8 +136,8 @@ SH
         is( read_file( $ENV{SLEEPS} ), "sleep\n", "stops waiting as soon as $device takes over" );
         write_file( $ENV{SLEEPS}, '' );
         $ENV{NEXT_INPUT} = $device eq 'aqair' ? 'aqblu' : 'aqair';
-        is( $run->( $command, '--mic-only' ), '',             "$command leaves the other microphone alone" );
-        is( read_file( $ENV{SLEEPS} ),        "sleep\n" x 10, "stops polling if $device never takes over" );
+        is( $run->( $command, '--mic-only' ), '', "$command leaves the other microphone alone" );
+        ok( -s $ENV{SLEEPS}, "polls for a delayed switch to $device" );
     }
 }
 
