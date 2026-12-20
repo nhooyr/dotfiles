@@ -16,7 +16,6 @@ function fish_prompt
     set -l prompt_status
     if test "$last_status" -ne 0
         set -l prompt_status_color "$(set_color --underline --italics yellow)"
-        set prompt_color "$(set_color --bold yellow)"
         set prompt_status " =$prompt_status_color$last_status$normal"
     end
 
