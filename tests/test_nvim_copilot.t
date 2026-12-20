@@ -26,6 +26,12 @@ VIM
 function! copilot#Init() abort
     let g:test_initializations = get(g:, 'test_initializations', 0) + 1
 endfunction
+function! copilot#Request(method, params, callback) abort
+    if a:method ==# 'checkStatus'
+        call a:callback({'status': get(g:, 'test_status', 'OK')})
+        let g:test_status_checked = 1
+    endif
+endfunction
 function! copilot#OnFileType() abort
     call copilot#util#Defer({ -> add(g:test_events, 'attached') })
 endfunction
@@ -37,8 +43,9 @@ function! copilot#OnInsertEnter() abort
 endfunction
 VIM
     write_file( "$package/autoload/copilot/util.vim", <<'VIM' );
-function! copilot#util#Defer(fn) abort
-    call timer_start(0, { -> call(a:fn, []) })
+function! copilot#util#Defer(fn, ...) abort
+    let Callback = function(a:fn, a:000)
+    call timer_start(0, { -> Callback() })
 endfunction
 VIM
     write_file( "$temp/case.lua", <<'LUA' . $body );
@@ -82,6 +89,8 @@ assert(vim.g.copilot_timer == nil, 'entering Insert mode cancels background warm
 assert(vim.deep_equal(vim.fn.timer_info(timer), {}))
 assert(vim.wait(1000, function() return #vim.g.test_events == 2 end))
 assert(vim.deep_equal(vim.g.test_events, { 'attached', 'suggest' }))
+assert(vim.wait(1000, function() return vim.g.test_status_checked == 1 end))
+assert(vim.v.errmsg == '', vim.v.errmsg)
 assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 0)
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1)
@@ -90,6 +99,16 @@ assert(#vim.api.nvim_get_autocmds({ group = 'copilot_warmup' }) == 0)
 vim.api.nvim_exec_autocmds('InsertEnter', {})
 assert(vim.g.test_loads == 1, 'subsequent insert and reload use the real plugin')
 assert(vim.g.test_initializations == 1)
+LUA
+}
+
+sub signed_out_warmup_reports_how_to_sign_in {
+    run_script(<<'LUA');
+vim.g.test_status = 'NotSignedIn'
+assert(vim.wait(1000, function() return vim.v.errmsg ~= '' end), 'expected a sign-in error')
+assert(vim.v.errmsg:find(':Copilot setup', 1, true), vim.v.errmsg)
+vim.cmd('Copilot setup')
+assert(vim.g.test_command[5] == 'setup')
 LUA
 }
 
@@ -151,6 +170,7 @@ LUA
 run_cases(
     {
         first_insert_loads_and_requests_a_suggestion => \&first_insert_loads_and_requests_a_suggestion,
+        signed_out_warmup_reports_how_to_sign_in     => \&signed_out_warmup_reports_how_to_sign_in,
         manual_command_loads_the_real_command        => \&manual_command_loads_the_real_command,
         background_warmup_survives_reload            => \&background_warmup_survives_reload,
         warmup_waits_until_after_startup             => \&warmup_waits_until_after_startup,

@@ -26,6 +26,12 @@ local function load_copilot(event)
 	vim.fn['copilot#Init']()
 	vim.fn['copilot#OnFileType']()
 	if event and event.event == 'InsertEnter' then vim.fn['copilot#util#Defer']('copilot#OnInsertEnter') end
+	local function check_auth(result)
+		if result.status == 'NotSignedIn' then
+			vim.api.nvim_echo({ { 'Copilot: Not signed in. Run :Copilot setup.' } }, true, { err = true })
+		end
+	end
+	vim.fn['copilot#util#Defer']('copilot#Request', 'checkStatus', vim.empty_dict(), vim.schedule_wrap(check_auth))
 end
 if not vim.g.loaded_copilot and not installing then
 	for event, pattern in pairs({ InsertEnter = '*', CmdUndefined = 'Copilot' }) do
