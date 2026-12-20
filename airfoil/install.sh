@@ -9,7 +9,7 @@ esac
 cd -- "$(dirname "$0")"
 PATH="$PWD/../bin:$PATH"
 
-swift build -c release
+swift build -qc release
 # The running helper watches this file and exits when it is replaced.
 install -C -m 755 .build/release/airfoil-hud .build/airfoil-hud
 
