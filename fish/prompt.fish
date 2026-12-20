@@ -15,7 +15,9 @@ function fish_prompt
         set suffix '$'
     end
     if fish_is_root_user
-        set suffix '#'
+        if test "$suffix" != '@'
+            set suffix '#'
+        end
         set prompt_color "$(set_color --bold red)"
     end
 
