@@ -176,8 +176,40 @@
 			<key>itemuid</key>
 			<string>3F26B19E-C15B-47E5-8EF1-7DE71A811F43</string>
 		</dict>
-		<dict/>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_down</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>6D722B36-8F24-4F2D-8F3B-76BC10DFAB09</string>
+			<key>buttonlabel</key>
+			<string>aqblu Down</string>
+			<key>itemuid</key>
+			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
+		</dict>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_up</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>AF643BC5-9E79-4932-8767-0188FA5BBFD3</string>
+			<key>buttonlabel</key>
+			<string>aqblu Up</string>
+			<key>itemuid</key>
+			<string>CEE816AD-1C09-4F42-B782-8F0171ADF25D</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>
@@ -373,8 +405,40 @@
 			<key>itemuid</key>
 			<string>3F26B19E-C15B-47E5-8EF1-7DE71A811F43</string>
 		</dict>
-		<dict/>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_down</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>6D722B36-8F24-4F2D-8F3B-76BC10DFAB09</string>
+			<key>buttonlabel</key>
+			<string>aqblu Down</string>
+			<key>itemuid</key>
+			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
+		</dict>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_up</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>AF643BC5-9E79-4932-8767-0188FA5BBFD3</string>
+			<key>buttonlabel</key>
+			<string>aqblu Up</string>
+			<key>itemuid</key>
+			<string>CEE816AD-1C09-4F42-B782-8F0171ADF25D</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>
