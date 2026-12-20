@@ -118,7 +118,23 @@
 			<key>itemuid</key>
 			<string>03B80C41-4AA4-4D44-BADB-2E2006643AB7</string>
 		</dict>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_down</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
+			<key>buttonlabel</key>
+			<string>aqblu Down</string>
+			<key>itemuid</key>
+			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>
@@ -174,23 +190,6 @@
 			<key>actionconfig</key>
 			<dict>
 				<key>triggerid</key>
-				<string>ca.aqsnow.alfred.aqblu_down</string>
-				<key>workflowuid</key>
-				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
-			</dict>
-			<key>actionuid</key>
-			<string>remote.alfred.runworkflow</string>
-			<key>buttoniconid</key>
-			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
-			<key>buttonlabel</key>
-			<string>aqblu Down</string>
-			<key>itemuid</key>
-			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
-		</dict>
-		<dict>
-			<key>actionconfig</key>
-			<dict>
-				<key>triggerid</key>
 				<string>ca.aqsnow.alfred.aqblu_up</string>
 				<key>workflowuid</key>
 				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
@@ -220,6 +219,23 @@
 			<string>Volume Down</string>
 			<key>itemuid</key>
 			<string>A03C3299-20AB-4B9D-A7F7-3B4AFD1DCB06</string>
+		</dict>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.airfoil_play</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>9D76B2E2-1C10-425F-8E48-082B43BB63F8</string>
+			<key>buttonlabel</key>
+			<string>airfoil Play</string>
+			<key>itemuid</key>
+			<string>3B2CF65E-460B-4DE8-98AB-EBECFD04C520</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -347,7 +363,23 @@
 			<key>itemuid</key>
 			<string>03B80C41-4AA4-4D44-BADB-2E2006643AB7</string>
 		</dict>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.aqblu_down</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
+			<key>buttonlabel</key>
+			<string>aqblu Down</string>
+			<key>itemuid</key>
+			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>
@@ -403,23 +435,6 @@
 			<key>actionconfig</key>
 			<dict>
 				<key>triggerid</key>
-				<string>ca.aqsnow.alfred.aqblu_down</string>
-				<key>workflowuid</key>
-				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
-			</dict>
-			<key>actionuid</key>
-			<string>remote.alfred.runworkflow</string>
-			<key>buttoniconid</key>
-			<string>D72FF36E-D4AF-429C-8617-8036968083A9</string>
-			<key>buttonlabel</key>
-			<string>aqblu Down</string>
-			<key>itemuid</key>
-			<string>B322AFDC-197D-4E2C-A13D-E52F3EFF0127</string>
-		</dict>
-		<dict>
-			<key>actionconfig</key>
-			<dict>
-				<key>triggerid</key>
 				<string>ca.aqsnow.alfred.aqblu_up</string>
 				<key>workflowuid</key>
 				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
@@ -449,6 +464,23 @@
 			<string>Volume Down</string>
 			<key>itemuid</key>
 			<string>A03C3299-20AB-4B9D-A7F7-3B4AFD1DCB06</string>
+		</dict>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.airfoil_play</string>
+				<key>workflowuid</key>
+				<string>user.workflow.2F2351B7-B084-42CA-A131-F66E324EFD6A</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>9D76B2E2-1C10-425F-8E48-082B43BB63F8</string>
+			<key>buttonlabel</key>
+			<string>airfoil Play</string>
+			<key>itemuid</key>
+			<string>3B2CF65E-460B-4DE8-98AB-EBECFD04C520</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
