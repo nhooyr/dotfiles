@@ -131,6 +131,7 @@ abbrali rgws rg "'\s+\$'"
 abbr -a --set-cursor rgg "rg -g '*%'"
 abbr -a --set-cursor fdg "fd -g '*%*'"
 abbrali grp grep
+abbrali sed gsed
 
 alias bigdirs='du -hd 1 | sort -hr | head -n 16'
 alias bigfiles='find . \( -type f -o -type l \) -exec du -h {} + | sort -hr | head -n 16'
