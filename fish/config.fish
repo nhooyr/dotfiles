@@ -182,7 +182,7 @@ abbr -a --set-cursor plc perl -E "'say %'"
 abbrali b brew
 abbrali eb v '"$dotfiles/brew/install.sh"'
 abbrali bi '"$dotfiles/brew/install.sh"'
-abbrali bu brew upgrade
+abbrali bu 'brew upgrade; and npm update -g --ignore-scripts'
 abbrali bcl brew cleanup
 abbrali tm tmux
 abbr -a --command tmux l list-sessions

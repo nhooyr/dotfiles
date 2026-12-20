@@ -30,7 +30,9 @@ brew install --quiet \
 	blueutil \
 	switchaudio-osx \
 	gh \
-	go
+	go \
+	restic \
+	gopls
 
 brew install --quiet \
 	airfoil \
@@ -50,6 +52,3 @@ npm install -g --ignore-scripts \
 	pyright \
 	typescript-language-server \
 	vim-language-server
-
-export GOPATH=~/.local/share/gopath
-go install golang.org/x/tools/gopls@latest
