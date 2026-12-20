@@ -119,7 +119,6 @@ alias ll='ls --color -lhAF'
 alias fd='fd --hidden --follow --exclude .git --no-require-git'
 abbrali f fd
 alias bfs='bfs -L -exclude -name .git'
-set -gx BAT_PAGER 'N=0 pager'
 abbr -a gg rg
 abbrali rgf rg -F
 abbrali rgi rg -i
@@ -166,7 +165,7 @@ if status is-login; and set -q SSH_TTY
 end
 abbrali sshak ssh-add --apple-load-keychain
 set -q TMPDIR; or set -gx TMPDIR /tmp
-if not test -f "$TMPDIR/__fish_ssh_keychain_loaded"
+if set -q SSH_AUTH_SOCK; and not test -f "$TMPDIR/__fish_ssh_keychain_loaded"
     sshak -q; and touch "$TMPDIR/__fish_ssh_keychain_loaded"
 end
 
