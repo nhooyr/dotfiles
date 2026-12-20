@@ -46,24 +46,22 @@ sub startup {
     my $script = <<'FISH';
 source "$TEST_CONFIG"; or exit "$status"
 source "$TEST_CONFIG"; or exit "$status"
-command "$TEST_PERL" -MJSON::PP -e 'print encode_json({map {$_ => $ENV{$_}} qw(HOMEBREW_PREFIX HOMEBREW_CELLAR HOMEBREW_REPOSITORY MANPATH INFOPATH PATH LESS)})' > "$TEST_OUTPUT"
+command "$TEST_PERL" -MJSON::PP -e 'print encode_json({map {$_ => $ENV{$_}} qw(HOMEBREW_PREFIX HOMEBREW_CELLAR HOMEBREW_REPOSITORY MANPATH INFOPATH PATH)})' > "$TEST_OUTPUT"
 FISH
     my $result = run_command( [ 'fish', '--no-config', '-c', $script ],
         { cwd => $self->{temporary}, env => $self->{env}, check => 1 } );
     is( $result->{stderr}, '', 'startup has no diagnostics' );
     ok( !-e $self->{env}{TEST_CALLS}, 'startup does not invoke brew or tabs' );
-    return decode_json( read_file( $self->{env}{TEST_OUTPUT} ) );
+    my $env = decode_json( read_file( $self->{env}{TEST_OUTPUT} ) );
+    is( $env->{$_}, $self->{env}{$_}, "leaves $_ unchanged" )
+      for qw(HOMEBREW_PREFIX HOMEBREW_CELLAR HOMEBREW_REPOSITORY MANPATH INFOPATH);
+    return $env;
 }
 
 sub fresh_environment {
     my ($self) = @_;
-    my $env = startup($self);
-    is( $env->{HOMEBREW_PREFIX},     $self->{brew},          'exports the Homebrew prefix' );
-    is( $env->{HOMEBREW_CELLAR},     "$self->{brew}/Cellar", 'exports the Cellar' );
-    is( $env->{HOMEBREW_REPOSITORY}, $self->{brew},          'exports the repository' );
-    is( $env->{MANPATH},             undef,                  'leaves an unset MANPATH to system defaults' );
-    is( $env->{INFOPATH},            "$self->{brew}/share/info:", 'keeps the default Info search path' );
-    my @path = grep { $_ eq "$self->{brew}/bin" || $_ eq "$self->{brew}/sbin" } split /:/, $env->{PATH};
+    my $env    = startup($self);
+    my @path   = grep { $_ eq "$self->{brew}/bin" || $_ eq "$self->{brew}/sbin" } split /:/, $env->{PATH};
     is_deeply(
         \@path,
         [ "$self->{brew}/bin", "$self->{brew}/sbin" ],
@@ -75,13 +73,7 @@ sub existing_search_paths {
     my ($self) = @_;
     $self->{env}{MANPATH}  = '::/custom/man::';
     $self->{env}{INFOPATH} = '/custom/info:/other/info';
-    my $env = startup($self);
-    is( $env->{MANPATH}, ':/custom/man', 'preserves custom man pages and includes the default search path' );
-    is(
-        $env->{INFOPATH},
-        "$self->{brew}/share/info:/custom/info:/other/info",
-        'preserves custom Info paths without duplicating the Homebrew path on reload'
-    );
+    startup($self);
 }
 
 sub inherited_environment {
@@ -91,9 +83,7 @@ sub inherited_environment {
     $self->{env}{HOMEBREW_REPOSITORY} = '/inherited/repository';
     $self->{env}{MANPATH}             = '/inherited/man';
     $self->{env}{INFOPATH}            = '/inherited/info';
-    my $env = startup($self);
-    is( $env->{$_}, $self->{env}{$_}, "preserves inherited $_" )
-      for qw(HOMEBREW_PREFIX HOMEBREW_CELLAR HOMEBREW_REPOSITORY MANPATH INFOPATH);
+    startup($self);
 }
 
 run_cases(
