@@ -8,8 +8,8 @@ aqblu_id='2c-81-bf-21-ef-8f'
 wait_for_audio_device() {
 	attempts=0
 	until SwitchAudioSource -t "$1" "$2" | grep -Fxq "$3"; do
-		if [ "$attempts" -ge 10 ]; then return 1; fi
-		sleep 1
+		if [ "$attempts" -ge 100 ]; then return 1; fi
+		sleep 0.1
 		attempts=$((attempts + 1))
 	done
 }
@@ -25,7 +25,13 @@ select_audio_device() {
 }
 
 restore_microphone() {
-	if wait_for_audio_device input -c "$1"; then
-		select_audio_device input Microphone
-	fi
+	# Bluetooth can take the mic back several times during one connection.
+	attempts=0
+	while [ "$attempts" -lt 100 ]; do
+		if [ "$(SwitchAudioSource -t input -c)" = "$1" ]; then
+			select_audio_device input Microphone
+		fi
+		sleep 0.1
+		attempts=$((attempts + 1))
+	done
 }

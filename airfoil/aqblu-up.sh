@@ -5,7 +5,7 @@ usage() {
 	printf '%s\n' \
 		'Usage: aqblu-up.sh [--mic-only]' \
 		'Connect aqblu and restore the Studio Display XDR or MacBook Pro speakers.' \
-		'  --mic-only  Restore the preferred mic if aqblu takes over input within 10 seconds.'
+		'  --mic-only  For about 10 seconds, restore the preferred mic whenever aqblu takes over.'
 }
 
 case "${1-}" in

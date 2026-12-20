@@ -5,7 +5,7 @@ usage() {
 	printf '%s\n' \
 		'Usage: aqair-up.sh [--mic-only]' \
 		'Connect aqair and select it as the audio output.' \
-		'  --mic-only  Restore the preferred mic if aqair takes over input within 10 seconds.'
+		'  --mic-only  For about 10 seconds, restore the preferred mic whenever aqair takes over.'
 }
 
 case "${1-}" in

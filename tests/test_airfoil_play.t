@@ -20,13 +20,8 @@ case "$*" in
 '-t output -a') echo "$OUTPUT" ;;
 '-t input -a') echo "$INPUT" ;;
 '-t output -c') echo "$CURRENT_OUTPUT" ;;
-'-t input -c')
-    if [ -n "$NEXT_INPUT" ] && [ -s "$SLEEPS" ]; then
-        echo "$NEXT_INPUT"
-    else
-        echo "$CURRENT_INPUT"
-    fi
-    ;;
+'-t input -c') read -r mic <"$MIC"; echo "$mic" ;;
+'-t input -s '*) echo "$4" >"$MIC"; echo "$*" ;;
 *) echo "$*" ;;
 esac
 SH
@@ -41,11 +36,28 @@ case "$*" in
 *) exit 1 ;;
 esac
 SH
-    local $ENV{SLEEPS} = "$dir/sleeps";
-    write_file( "$dir/sleep",     "#!/bin/sh\necho sleep >>\"\$SLEEPS\"\n" );
+    local $ENV{MIC}        = "$dir/mic";
+    local $ENV{SLEEPS}     = "$dir/sleeps";
+    local $ENV{NEXT_INPUT} = 'USB Microphone';
+    write_file( "$dir/sleep", <<'SH' );
+#!/bin/sh
+[ "$1" = 0.1 ] || exit 1
+read -r sleeps <"$SLEEPS"
+sleeps=$((sleeps + 1))
+echo "$sleeps" >"$SLEEPS"
+# The first poll is immediate, so the last takeover falls outside the window.
+case "$sleeps" in
+1|50|99|100) echo "$NEXT_INPUT" >"$MIC" ;;
+esac
+SH
     write_file( "$dir/osascript", "#!/bin/sh\necho playback\n" );
     chmod 0755, "$dir/$_" or die $! for qw(SwitchAudioSource blueutil osascript sleep);
-    my $run = sub { run_command( [@_], { check => 1 } )->{stdout} };
+    my $current_input = 'aqblu';
+    my $run           = sub {
+        write_file( $ENV{MIC},    "$current_input\n" );
+        write_file( $ENV{SLEEPS}, "0\n" );
+        return run_command( [@_], { check => 1 } )->{stdout};
+    };
 
     for my $command (@commands) {
         for my $flag (qw(-h --help)) {
@@ -62,7 +74,6 @@ SH
     local $ENV{OUTPUT}         = "$preferred Speakers";
     local $ENV{INPUT}          = "$preferred Microphone";
     local $ENV{CURRENT_OUTPUT} = 'aqblu';
-    local $ENV{CURRENT_INPUT}  = 'aqblu';
     local $ENV{CONNECTED}      = 0;
     my @restore = qw(airfoil-play.sh --restore-devices);
     is( $run->('airfoil-play.sh'), "playback\n", 'leaves both audio devices alone by default' );
@@ -83,12 +94,11 @@ SH
     is(
         $run->( 'aqblu-up.sh', '--mic-only' ),
         "-t input -s $ENV{INPUT}\n",
-        'a Bluetooth automation leaves aqblu output alone'
+        'immediately restores the mic and leaves aqblu output alone'
     );
-    ok( !-e $ENV{SLEEPS}, 'does not sleep when Bluetooth already took the mic' );
     $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
     is( $run->('aqblu-up.sh'), "connect $blu\n", 'leaves mic restoration to the automation' );
-    $ENV{CURRENT_INPUT} = $ENV{INPUT};
+    $current_input = $ENV{INPUT};
     is( $run->(@restore), "playback\n", 'does not switch devices already in use' );
     $ENV{INPUT} = "$fallback Microphone";
     is(
@@ -107,7 +117,7 @@ SH
     my ($air) = $missing->{stdout} =~ /\Aconnect (\S+)\n\z/;
     ok( $air && $air ne $blu, 'tries a different device and leaves both audio routes alone on failure' );
     $ENV{OUTPUT} .= "\naqair";
-    $ENV{CURRENT_INPUT} = 'aqair';
+    $current_input = 'aqair';
     is(
         $run->( 'aqair-up.sh', '--mic-only' ),
         "-t input -s $ENV{INPUT}\n",
@@ -120,24 +130,21 @@ SH
     );
     $ENV{CONNECTED}      = 1;
     $ENV{CURRENT_OUTPUT} = 'aqair';
-    $ENV{CURRENT_INPUT}  = 'USB Microphone';
+    $current_input       = 'USB Microphone';
     is( $run->('aqair-up.sh'), '', 'keeps connected AirPods and the selected USB microphone' );
-    $ENV{CURRENT_INPUT} = $ENV{INPUT};
+    $current_input = $ENV{INPUT};
 
     for my $device (qw(aqair aqblu)) {
         my $command = "$device-up.sh";
-        write_file( $ENV{SLEEPS}, '' );
         local $ENV{NEXT_INPUT} = $device;
         is(
             $run->( $command, '--mic-only' ),
-            "-t input -s $ENV{INPUT}\n",
-            "restores input after a late switch to $device"
+            "-t input -s $ENV{INPUT}\n" x 3,
+            "restores input after each $device takeover through the last poll"
         );
-        is( read_file( $ENV{SLEEPS} ), "sleep\n", "stops waiting as soon as $device takes over" );
-        write_file( $ENV{SLEEPS}, '' );
+        is( read_file( $ENV{SLEEPS} ), "100\n", "$device takeovers never restart the polling loop" );
         $ENV{NEXT_INPUT} = $device eq 'aqair' ? 'aqblu' : 'aqair';
         is( $run->( $command, '--mic-only' ), '', "$command leaves the other microphone alone" );
-        ok( -s $ENV{SLEEPS}, "polls for a delayed switch to $device" );
     }
 }
 
