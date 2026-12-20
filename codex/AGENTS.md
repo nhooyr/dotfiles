@@ -8,8 +8,8 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
   directly under `~/code` unless I explicitly ask.
 - Group related changes and their regression tests into separate logical commits.
 - If a follow up change is being prepared and it improves an earlier unmerged commit, make it a squash commit instead.
-- In the body of each `squash!` commit, state whether the original commit message needs editing.
-  If it does, include the suggested wording so I can review it during autosquash.
+- Use `squash! <original commit title>` as the subject of each squash commit. Its body must contain only
+  the complete commit message (title and body) exactly as it should appear after autosquash.
 - Put follow-up changes I suggest after a commit in a new commit, unless I explicitly ask you to update
   the original commit.
 - Always write `regression test` in full when referring to a test.
