@@ -9,7 +9,7 @@ use Time::HiRes qw(sleep);
 
 my $source = "$FindBin::Bin/../airfoil";
 
-# Keep the real discovery, volume math and rollback. Replace only the Airfoil calls.
+# Keep the real discovery, volume math and anchor selection. Replace only the Airfoil calls.
 sub mix_script {
     my (@speakers) = @_;
     my $script = read_file("$source/lib.applescript");
@@ -32,6 +32,26 @@ end writeLevel
 APPLESCRIPT
 }
 
+# At 50/35, the HUD levels are night 20%, blu 40%, guest 50%, coffee 60%.
+sub uneven_mix {
+    my $script = mix_script(qw(aqblu aqhom-coffee-left aqhom-night aqhom-guest));
+    $script =~ s/bluPercent : 70/bluPercent : 50/;
+    $script =~ s/homPercent : 30/homPercent : 35/;
+    $script =~ s/^on readLevel.*//ms;
+    return $script . <<'APPLESCRIPT';
+on readLevel(outputName)
+    if outputName is "aqblu" then return 0.4
+    if outputName is "aqhom-night" then return 0.14
+    if outputName is "aqhom-guest" then return 0.35
+    return 0.42
+end readLevel
+on writeLevel(outputName, newLevel)
+    log (outputName & "=" & (round (newLevel * 10000)))
+    if outputName is "aqhom-night" then error "Offline"
+end writeLevel
+APPLESCRIPT
+}
+
 sub mix {
     plan skip_all => 'Airfoil requires macOS' unless $^O eq 'darwin';
     my $run = sub {
@@ -44,8 +64,8 @@ sub mix {
     is( $result->{returncode}, 0, 'restore succeeds with all four speakers' );
     is(
         $result->{stderr},
-        "aqhom-guest=3000\naqhom-night=3000\naqhom-coffee-left=3000\naqblu=7000\n",
-        'all four receive the configured mix with the loudest last'
+        "aqblu=7000\naqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\n",
+        'all four receive the configured mix in configuration order on ties'
     );
 
     for my $mask ( 1 .. 15 ) {
@@ -73,24 +93,42 @@ sub mix {
     my $gone = $all =~ s/    log /    if outputName is "aqhom-night" then error number -1719\n    log /r;
     $result = $run->( $gone, 'up' );
     is( $result->{returncode}, 0, 'a speaker disappearing during a write leaves other speakers usable' );
-    like( $result->{stderr}, qr/aqblu=8000\nMissing speakers: aqhom-night/,
-        'late disappearance is reported' );
+    like(
+        $result->{stderr},
+        qr/aqhom-guest=3429\nMissing speakers: aqhom-night/,
+        'late disappearance is reported'
+    );
     my $lost_anchor = $all =~ s/then return 0\.7/then error number -1728/r;
     $result = $run->( $lost_anchor, 'up' );
     is( $result->{returncode}, 0, 'loss of the reference during discovery selects a new reference' );
     like(
         $result->{stderr},
-        qr/aqhom-coffee-left=3429\nMissing speakers: aqblu/,
+        qr/aqhom-guest=3429\nMissing speakers: aqblu/,
         'the new reference keeps the mix scale'
     );
 
-    my $broken = $all =~ s/    log /    if outputName is "aqblu" then error "Write failed"\n    log /r;
-    $result = $run->( $broken, 'up' );
-    isnt( $result->{returncode}, 0, 'a genuine write error remains an error' );
+    my $uneven = uneven_mix();
+    $result = $run->( $uneven, 'up' );
+    is( $result->{returncode}, 0, 'a rejected first write leaves the other speakers usable' );
+    is(
+        $result->{stderr},
+        "aqhom-night=2100\naqblu=5000\naqhom-guest=3500\naqhom-coffee-left=3500\naqhom-night: Offline\n",
+        'lowest normalized volume first, then the first successful write sets the mix'
+    );
+    like( $result->{stdout}, qr/^50(?:\.0)?, 10, 40(?:\.0)?/, 'reports the successful anchor and target' );
+    $result = $run->( $uneven =~ s/aqhom-night" then error/aqhom-guest" then error/r, 'down' );
+    is( $result->{returncode}, 0, 'a later write failure is a warning' );
+    is(
+        $result->{stderr},
+        "aqhom-night=700\naqblu=1000\naqhom-guest=700\naqhom-coffee-left=700\naqhom-guest: Offline\n",
+        'a failed follower neither undoes successful writes nor blocks the next speaker'
+    );
+    $result = $run->( $uneven =~ s/if outputName is "aqhom-night" then error/error/r, 'up' );
+    isnt( $result->{returncode}, 0, 'failure of every write is an error' );
     like(
         $result->{stderr},
-        qr/aqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\n.*Write failed/,
-        'failure on the fourth write restores all three earlier volumes'
+        qr/No Airfoil speaker accepted.*aqhom-night.*aqblu.*aqhom-guest.*aqhom-coffee-left/s,
+        'all failed outputs are named'
     );
     $result = $run->( mix_script('unrelated'), 'up' );
     isnt( $result->{returncode}, 0, 'no matching speakers is an error' );
@@ -181,9 +219,11 @@ on prepareLevel(mode)
     if targetLevel < 0 then set targetLevel to 0
     return {targetLevel, stepPercent, currentLevel}
 end prepareLevel
-on applyLevel(targetLevel)
+on applyLevel(mode)
+    set adjustment to prepareLevel(mode)
+    set targetLevel to item 1 of adjustment
     set currentLevel to targetLevel
-    return ""
+    return adjustment & {""}
 end applyLevel
 APPLESCRIPT
     write_file( $script, $fake );
@@ -406,6 +446,10 @@ APPLESCRIPT
         'the helper returns missing speakers as a warning with a successful exit'
     );
     like( read_file($snapshot), qr/^$pid 80\.0 /, 'partial success confirms the new volume' );
+    write_file( $script, uneven_mix() );
+    my $accepted = $run->( $hud, 'up' );
+    like( $accepted->{stderr},  qr/aqhom-night: Offline/, 'helper names the rejected speaker' );
+    like( read_file($snapshot), qr/^$pid 50\.0 /, 'HUD confirms the level of the first successful speaker' );
     write_file( $script, mix_script() );
     my $offline = run_command( [ $hud, 'up' ] );
     isnt( $offline->{returncode}, 0, 'the helper fails with no speakers' );

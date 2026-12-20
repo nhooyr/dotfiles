@@ -123,7 +123,9 @@ final class Controller {
     }
 
     func prepared(_ volume: Volume) {
-        anchor = volume.previous
+        // A quieter speaker may reject the write. Keep predicting from the
+        // last confirmed level until we know which speaker accepted this step.
+        if anchor == nil { anchor = volume.previous }
         step = volume.step
         render()
     }
@@ -212,9 +214,14 @@ final class Airfoil: @unchecked Sendable {
             if adjust {
                 let volume = Volume(level: level, step: step, previous: previous)
                 DispatchQueue.main.sync { Controller.shared.prepared(volume) }
-                let warning = try call("applylevel", NSAppleEventDescriptor(double: level)).stringValue
-                confirmed = level
-                if let warning, !warning.isEmpty { return Reply(warning: warning) }
+                let applied = try call("applylevel", NSAppleEventDescriptor(string: command))
+                guard let actual = applied.atIndex(1)?.doubleValue, (0...100).contains(actual) else {
+                    return Reply(error: "Invalid Airfoil volume response.")
+                }
+                confirmed = actual
+                if let warning = applied.atIndex(4)?.stringValue, !warning.isEmpty {
+                    return Reply(warning: warning)
+                }
             } else if let preview = Double(command) {
                 DispatchQueue.main.sync {
                     Controller.shared.reset()

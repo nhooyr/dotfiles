@@ -14,3 +14,5 @@ swiftc -swift-version 6 -O main.swift hud.swift meter.swift -o .build/airfoil-hu
 dotln .build/airfoil-hud ~/.local/bin/airfoil-hud
 dotln ./airfoil-up.sh ~/.local/bin/airfoil-up.sh
 dotln ./airfoil-down.sh ~/.local/bin/airfoil-down.sh
+dotln ./aqblu-up.sh ~/.local/bin/aqblu-up.sh
+dotln ./aqblu-down.sh ~/.local/bin/aqblu-down.sh
