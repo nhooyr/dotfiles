@@ -91,6 +91,6 @@ brew install --quiet --cask \
 	session-manager-plugin \
 	gcloud-cli
 
-npm install -g --ignore-scripts \
+npm install --silent -g --ignore-scripts \
 	@olrtg/emmet-language-server \
 	vim-language-server
