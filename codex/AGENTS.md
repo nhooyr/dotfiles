@@ -45,3 +45,6 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Never create or modify `README.md` or other documentation without my explicit permission.
 - Whenever updating `CHANGELOG.md`, bump a released version to the next patch version with `-dev`, preserving any existing `v` prefix. If the current version already ends in `-dev`, keep that version until release; do not bump it again for further changelog edits.
 - Keep changelog releases and entries within each release newest first; prepend new entries instead of appending them.
+
+- When creating tests, avoid implementing rigid tests that easily break with new changes. Test meaningful
+  behaviour that should be guaranteed. Not trivialities.
