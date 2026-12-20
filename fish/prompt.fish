@@ -23,7 +23,6 @@ set -g normal "$(set_color --reset)"
 
 function fish_prompt
     set -l last_status "$status"
-    set -g __git_prompt_active 1
     git_prompt_ensure
 
     test "$last_status" -ne 0; and \

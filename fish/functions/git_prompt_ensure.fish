@@ -144,6 +144,7 @@ function git_prompt_done
 end
 
 function git_prompt_ensure
+    set -g __git_prompt_active 1
     git_prompt_restore
     if set -q __git_pending
         if not set -q __git_process
