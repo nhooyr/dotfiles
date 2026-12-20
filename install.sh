@@ -33,6 +33,7 @@ dotln ./tmux/tmux.conf ~/.tmux.conf
 ./vscode/install.sh
 ./bat/install.sh
 ./airfoil/install.sh
+./term/install.sh
 
 ./sudo/touchid.sh
 
