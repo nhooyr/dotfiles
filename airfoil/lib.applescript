@@ -1,6 +1,6 @@
 -- Edit percentages here. Run without arguments to restore this mix.
 property bluPercent : 70
-property homePercent : 30
+property homPercent : 30
 property stepPercent : 10
 
 on run argv
@@ -14,8 +14,8 @@ end run
 
 on peakPercent()
     set peak to bluPercent
-    if homePercent > peak then set peak to homePercent
-    if peak > 100 or peak ≤ 0 or bluPercent < 0 or homePercent < 0 then error "Use percentages from 0 to 100 with at least one positive value."
+    if homPercent > peak then set peak to homPercent
+    if peak > 100 or peak ≤ 0 or bluPercent < 0 or homPercent < 0 then error "Use percentages from 0 to 100 with at least one positive value."
     return peak
 end peakPercent
 
@@ -25,8 +25,8 @@ on prepareLevel(mode)
     set peak to peakPercent()
     if mode is "set" then return {peak, stepPercent, peak}
     tell application "Airfoil"
-        if homePercent > bluPercent then
-            set anchorSpeaker to first speaker whose name starts with "aqhom-living"
+        if homPercent > bluPercent then
+            set anchorSpeaker to first speaker whose name starts with "aqhom-coffee"
         else
             set anchorSpeaker to first speaker whose name is "aqblu"
         end if
@@ -47,21 +47,22 @@ on applyLevel(levelPercent)
     tell application "Airfoil"
         if linked volume then error "Disable linked volume in Airfoil first."
         set aqblu to first speaker whose name is "aqblu"
-        set aqhomLiving to first speaker whose name starts with "aqhom-living"
-        set aqhomOffice to first speaker whose name starts with "aqhom-office"
+        set aqhomCoffee to first speaker whose name starts with "aqhom-coffee"
+        set aqhomNight to first speaker whose name is "aqhom-night"
+        set aqhomGuest to first speaker whose name is "aqhom-guest"
 
         -- Write the anchor last so a failed mix doesn't advance the next step.
-        if homePercent > bluPercent then
-            set outputs to {aqhomOffice, aqblu, aqhomLiving}
-            set levels to {homePercent, bluPercent, homePercent}
+        if homPercent > bluPercent then
+            set outputs to {aqhomGuest, aqhomNight, aqblu, aqhomCoffee}
+            set levels to {homPercent, homPercent, bluPercent, homPercent}
         else
-            set outputs to {aqhomOffice, aqhomLiving, aqblu}
-            set levels to {homePercent, homePercent, bluPercent}
+            set outputs to {aqhomGuest, aqhomNight, aqhomCoffee, aqblu}
+            set levels to {homPercent, homPercent, homPercent, bluPercent}
         end if
         set savedLevels to {}
         set written to 0
         try
-            repeat with i from 1 to 3
+            repeat with i from 1 to 4
                 set outputSpeaker to item i of outputs
                 if i < 3 then set end of savedLevels to (volume of outputSpeaker) as real
                 set (volume of outputSpeaker) to (item i of levels) * factorValue
