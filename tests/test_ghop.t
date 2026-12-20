@@ -12,13 +12,10 @@ sub setup {
     $self->{temporary} = tempdir( 'ghop-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $dir = $self->{temporary};
     make_path("$dir/bin");
-    my ($ghep) = read_file("$root/fish/config.fish") =~ /^(abbrali ghep .*)$/m;
-    write_file( "$dir/ghep.fish", "$ghep\n" );
     $self->{env} = {
         %ENV,
         PATH               => "$dir/bin:$ENV{PATH}",
         TEST_ROOT          => $dir,
-        TEST_CONFIG        => "$dir/ghep.fish",
         TEST_FUNCTIONS     => "$root/fish/functions",
         TEST_COMPLETIONS   => "$root/fish/completions",
         TEST_VIEW_STATUS   => 0,
@@ -45,11 +42,7 @@ sub run {
     my ( $self, @args ) = @_;
     unlink "$self->{temporary}/calls";
     return run_command( [ 'fish', '--no-config', '-c', <<'FISH', '--', @args ], { env => $self->{env} } );
-function abbrali --argument-names name
-    abbr -a "$name" $argv[2..]
-    alias "$name" "$argv[2..]"
-end
-source "$TEST_CONFIG"
+alias ghep 'gh pr create --draft'
 set -p fish_function_path "$TEST_FUNCTIONS"
 set -g fish_complete_path "$TEST_COMPLETIONS"
 ghop $argv
@@ -81,8 +74,8 @@ sub missing_pr {
         is( $result->{stderr},     '', 'missing-PR diagnostic is hidden when falling back' );
         is_deeply(
             calls($self),
-            [ [ 'pr', 'view', '--web', @$args ], [ 'pr', 'create', '--web', '--fill-verbose', @$args ] ],
-            'fallback uses the existing ghep command'
+            [ [ 'pr', 'view', '--web', @$args ], [ 'pr', 'create', '--draft', @$args ] ],
+            'fallback forwards arguments to ghep'
         );
     }
     $self->{env}{TEST_CREATE_STATUS} = 7;

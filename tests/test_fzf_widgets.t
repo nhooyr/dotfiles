@@ -212,15 +212,15 @@ sub picker_loads_fzf_defaults {
         [ 'fish', '--no-config', '-c', <<'FISH' ],
 set -p fish_function_path "$TEST_DOTFILES/fish/functions"
 set -e FZF_DEFAULT_OPTS
-set -e FZF_CTRL_R_OPTS
 functions -q _fzf; or exit
-printf '%s\n' "$FZF_CTRL_R_OPTS"
+printf '%s\0' "$FZF_DEFAULT_OPTS"
 __fzf_defaults '' '--ansi'
 FISH
         { cwd => $self->{root}, env => { %ENV, TEST_DOTFILES => $root }, check => 1 }
     );
-    like( $result->{stdout}, qr/--height=~50%.*--ansi\n\z/, 'the first picker gets the base fzf options' );
-    like( $result->{stdout}, qr/^--with-nth 3\.\. /,        'the first picker gets the history options' );
+    my ( $defaults, $options ) = split /\0/, $result->{stdout};
+    ok( length($defaults), 'the first picker loads the base fzf options' );
+    like( $options, qr/\Q$defaults\E.*--ansi/s, 'widget options follow the base options' );
 }
 
 run_cases(

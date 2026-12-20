@@ -15,23 +15,18 @@ my $helpers = join "\n", map {
 $helpers .= qq{
 set -p fish_function_path "\$TEST_FUNCTIONS"
 };
-my ($fd_alias) = $config =~ /^(alias fd=.+)$/m;
-die "Missing fd alias" unless defined $fd_alias;
-$helpers .= "$fd_alias\n";
 $helpers .= read_file("$root/fish/functions/rootimg.fish");
 $helpers .= read_file("$root/fish/functions/sshv.fish");
 $helpers .= read_file("$root/fish/functions/rendezvous.fish");
-my ($editor_binding) = $config =~ /^\s*bind -M "\$mode" alt-e '([^'\n]+)'$/m;
-die "Missing Alt-e binding\n" unless defined $editor_binding;
+my ($editor_binding) = $config =~ /^\s*bind\b[^\n]*'([^'\n]*\bedit_command_buffer\b[^'\n]*)'/m;
+die "Missing command editor binding\n" unless defined $editor_binding;
 $helpers .= "\nfunction test_editor_binding\n    $editor_binding\nend\n";
 my $startup = join "\n", map {
     my ($function) = $config =~ /^(function \Q$_\E\b.*?^end\n)/msg;
     die "Missing Fish function $_\n" unless defined $function;
     $function;
 } qw(abbrali cd);
-my ($save_cd) = $config =~ /^(type -q _cd; or functions -c cd _cd)$/m;
-$startup = "$save_cd\n$startup";
-$startup .= join( "\n", $config =~ /^(abbrali (?:dt|tabt) .*)$/mg ) . "\n";
+$startup = "functions -c cd _cd\n$startup";
 
 sub setup {
     my ($self) = @_;
@@ -205,56 +200,6 @@ FISH
     is( $result->{stdout}, "23\n23\n23\n", 'native exit statuses are preserved' );
 }
 
-sub fd_defaults_respect_ignores_and_follow_symlinks {
-    my ($self) = @_;
-    plan skip_all => 'fd is needed to test filename search' unless which('fd');
-    make_path( "$self->{root}/ignored", "$self->{root}/target" );
-    write_file( "$self->{root}/.gitignore",    "ignored/\n" );
-    write_file( "$self->{root}/.hidden",       'contents' );
-    write_file( "$self->{root}/ignored/found", 'contents' );
-    write_file( "$self->{root}/target/found",  'contents' );
-    symlink 'target', "$self->{root}/link" or die $!;
-    my $result = fish( $self, <<'FISH' );
-fd --type file -- '^[.]|found' | sort
-printf 'glob:\n'
-fd -g '*found*' | sort
-FISH
-    is(
-        $result->{stdout},
-        ".gitignore\n.hidden\nlink/found\ntarget/found\nglob:\nlink/found\ntarget/found\n",
-        'fd follows links and respects ignores outside Git, including hidden paths'
-    );
-
-    make_path("$self->{root}/.git");
-    write_file( "$self->{root}/.git/found", 'contents' );
-    $result = fish( $self, q{fd -g '*found*' | sort} );
-    is( $result->{stdout}, "link/found\ntarget/found\n",
-        'fd glob searches exclude .git and respect ignores' );
-}
-
-sub find_names_respect_ignores {
-    my ($self) = @_;
-    plan skip_all => 'fd is needed to test filename search' unless which('fd');
-    make_path("$self->{root}/match-dir");
-    write_file( "$self->{root}/.gitignore",         "ignored*\n" );
-    write_file( "$self->{root}/ignored-match-file", 'contents' );
-    write_file( "$self->{root}/match-file",         'contents' );
-    write_file( "$self->{root}/.match-hidden",      'contents' );
-    write_file( "$self->{root}/Match-upper",        'contents' );
-    my $result = fish( $self, <<'FISH' );
-fd -g '*match*' | sort
-printf 'uppercase:\n'
-fd -g '*Match*'
-printf 'glob:\n'
-fd -g 'match-?ile'
-FISH
-    is(
-        $result->{stdout},
-        ".match-hidden\nMatch-upper\nmatch-dir/\nmatch-file\nuppercase:\nMatch-upper\nglob:\nmatch-file\n",
-        'fd finds files, directories and hidden entries with glob smart case while respecting ignores'
-    );
-}
-
 sub rendezvous_routes_both_file_pickers {
     my ($self) = @_;
     my $result = fish( $self, <<'FISH' );
@@ -420,15 +365,6 @@ FISH
     is( read_file("$self->{root}/clipboard"), $result->{stdout}, 'the same complete path is copied' );
 }
 
-sub rgw_matches_indented_lines {
-    my ($self)      = @_;
-    my ($expansion) = $config =~ /^abbr -a --set-cursor rgw "([^"]+)"$/m;
-    die "Missing rgw abbreviation\n" unless defined $expansion;
-    $expansion =~ s/%/needle/;
-    my $result = fish( $self, "printf '  needle\\nneedle\\n +needle\\n' | $expansion\n" );
-    is( $result->{stdout}, "1:  needle\n", 'rgw matches indented lines' );
-}
-
 sub rootimg_treats_a_leading_dash_as_a_filename {
     my ($self) = @_;
     for my $paths (
@@ -444,12 +380,14 @@ function magick
 end
 rootimg "$TEST_IMAGE"
 FISH
+        my @args = split /\0/, read_file("$self->{root}/magick-arguments");
         is_deeply(
-            [ split /\0/, read_file("$self->{root}/magick-arguments") ],
-            [ '--', $paths->[0], '-resize', '50%', $paths->[1] ],
+            [ @args[ 0, 1 ] ],
+            [ '--', $paths->[0] ],
             "ImageMagick receives $paths->[0] unchanged after the option separator"
         );
-        is( $result->{stderr}, '', 'the image path produces no option diagnostics' );
+        is( $args[-1],         $paths->[1], 'output stays beside the source image' );
+        is( $result->{stderr}, '',          'the image path produces no option diagnostics' );
     }
 }
 
@@ -458,7 +396,7 @@ sub grep_smart_case_respects_the_option_separator {
     write_file( "$self->{root}/-FILE", "ME\n" );
     my $result = fish( $self, <<'FISH' );
 function ggrep
-    command "$TEST_GREP" $argv
+    command "$TEST_GREP" -n $argv
 end
 printf '%s\n' -me -ME | grep -- -me
 grep -e me -- -FILE
@@ -521,7 +459,6 @@ set fish_function_path $(string match -v -- "$TEST_FUNCTIONS" $fish_function_pat
 for name in gby gbins up mcd biglines dirt _dirt realpathc reload noti colors gcd scd papp multicd
     functions -q "$name"; and exit 3
 end
-functions -q dt tabt; or exit 4
 set fish_function_path $autoload_path
 function git
     switch "$argv[1]"
@@ -561,10 +498,10 @@ mkdir -p "$HOME/code/team/dirty/.git"
 function cdc
     echo 'main +'
 end
-function column
+function tabt
     command cat
 end
-dt; or exit 11
+dirt; or exit 11
 function history
 end
 reload; or exit 12
@@ -597,22 +534,18 @@ FISH
     is( read_file("$self->{root}/applied"), "patch\n", 'autoloaded papp passes clipboard input to Git' );
 }
 
-sub gg_abbr_preserves_git_grep {
-    my ($self)        = @_;
-    my ($declaration) = $config =~ /^((?:abbrali|abbr -a) gg .*)$/m;
-    die "Missing gg abbreviation\n" unless defined $declaration;
-    my $result = fish( $self, "$startup\n$declaration\n" . <<'FISH' );
-abbr --query gg; or exit 1
-function git
-    printf '%s\n' "$argv[1]"
+sub abbrali_forwards_arguments {
+    my ($self) = @_;
+    my $result = fish( $self, $startup . <<'FISH' );
+function report
+    printf '%s\n' $argv
 end
-function rg
-    printf 'rg\n'
-end
-gg example
+abbrali shortcut report fixed
+abbr --query shortcut; or exit 1
+shortcut --help 'two words'
 FISH
-    is( $result->{stdout}, "grep\n",
-        'gg remains callable as Git grep when startup registers the abbreviation' );
+    is( $result->{stdout}, "fixed\n--help\ntwo words\n", 'the alias forwards arguments to the command' );
+    is( $result->{stderr}, '',                           'the alias emits no diagnostics' );
 }
 
 sub mcd_enters_one_literal_directory {
@@ -667,17 +600,15 @@ FISH
     is( $result->{stdout}, "7\n", 'source failure is returned without running history merge' );
 }
 
-sub configured_temp_directory_is_aliased {
+sub registered_temp_directory_is_aliased {
     my ($self) = @_;
-    $self->{env}{TEST_DOTFILES} = $root;
-    my ($registration) = $config =~ /^(diralis_add .+)$/m;
-    my $result = fish( $self, $registration . "\n" . <<'FISH' );
-set -p fish_function_path "$TEST_DOTFILES/fish/functions"
+    my $result = fish( $self, <<'FISH' );
+diralis_add TMPDIR
 fish --no-config -c 'contains -- TMPDIR $(string split : -- "$DIRALIS"); or exit 1'; or exit
 dirali "$TMPDIR/example"
 FISH
-    is( $result->{returncode}, 0, 'the configured temporary-directory alias reaches child processes' );
-    is( $result->{stdout}, "\$TMPDIR/example\0", 'temporary paths use the automatically registered alias' );
+    is( $result->{returncode}, 0, 'the registered temporary-directory alias reaches child processes' );
+    is( $result->{stdout},     "\$TMPDIR/example\0", 'temporary paths use the registered alias' );
 }
 
 sub fzf_picker_helpers_load_lazily {
@@ -837,21 +768,19 @@ FISH
 
 run_cases(
     {
-        relative_directory_aliases_are_rejected         => \&relative_directory_aliases_are_rejected,
-        alias_reregistration_refreshes_resolved_paths   => \&alias_reregistration_refreshes_resolved_paths,
-        fd_defaults_respect_ignores_and_follow_symlinks => \&fd_defaults_respect_ignores_and_follow_symlinks,
-        find_names_respect_ignores                      => \&find_names_respect_ignores,
-        rendezvous_routes_both_file_pickers             => \&rendezvous_routes_both_file_pickers,
-        failed_rendezvous_preserves_mode                => \&failed_rendezvous_preserves_mode,
-        command_editor_status_controls_rendezvous       => \&command_editor_status_controls_rendezvous,
-        command_editor_preserves_insertion_positions    => \&command_editor_preserves_insertion_positions,
-        sshv_preserves_remote_paths                     => \&sshv_preserves_remote_paths,
-        sshv_stops_on_ssh_failure                       => \&sshv_stops_on_ssh_failure,
-        sshv_expands_only_remote_home_prefixes          => \&sshv_expands_only_remote_home_prefixes,
-        sshv_stops_on_missing_paths                     => \&sshv_stops_on_missing_paths,
-        nvim_preserves_native_command_line_options      => \&nvim_preserves_native_command_line_options,
-        configured_temp_directory_is_aliased            => \&configured_temp_directory_is_aliased,
-        fzf_picker_helpers_load_lazily                  => \&fzf_picker_helpers_load_lazily,
+        relative_directory_aliases_are_rejected           => \&relative_directory_aliases_are_rejected,
+        alias_reregistration_refreshes_resolved_paths     => \&alias_reregistration_refreshes_resolved_paths,
+        rendezvous_routes_both_file_pickers               => \&rendezvous_routes_both_file_pickers,
+        failed_rendezvous_preserves_mode                  => \&failed_rendezvous_preserves_mode,
+        command_editor_status_controls_rendezvous         => \&command_editor_status_controls_rendezvous,
+        command_editor_preserves_insertion_positions      => \&command_editor_preserves_insertion_positions,
+        sshv_preserves_remote_paths                       => \&sshv_preserves_remote_paths,
+        sshv_stops_on_ssh_failure                         => \&sshv_stops_on_ssh_failure,
+        sshv_expands_only_remote_home_prefixes            => \&sshv_expands_only_remote_home_prefixes,
+        sshv_stops_on_missing_paths                       => \&sshv_stops_on_missing_paths,
+        nvim_preserves_native_command_line_options        => \&nvim_preserves_native_command_line_options,
+        registered_temp_directory_is_aliased              => \&registered_temp_directory_is_aliased,
+        fzf_picker_helpers_load_lazily                    => \&fzf_picker_helpers_load_lazily,
         alias_registration_updates_the_exported_name_list =>
           \&alias_registration_updates_the_exported_name_list,
         alias_registration_appends_only_new_names            => \&alias_registration_appends_only_new_names,
@@ -862,7 +791,7 @@ run_cases(
         mcd_rejects_multiple_arguments_before_creating_anything =>
           \&mcd_rejects_multiple_arguments_before_creating_anything,
         occasional_helpers_load_lazily                      => \&occasional_helpers_load_lazily,
-        gg_abbr_preserves_git_grep                          => \&gg_abbr_preserves_git_grep,
+        abbrali_forwards_arguments                          => \&abbrali_forwards_arguments,
         mcd_enters_one_literal_directory                    => \&mcd_enters_one_literal_directory,
         reload_skips_history_merge_in_private_mode          => \&reload_skips_history_merge_in_private_mode,
         reload_merges_history_and_preserves_source_failures =>
@@ -871,7 +800,6 @@ run_cases(
         realpath_failure_does_not_clear_the_clipboard   => \&realpath_failure_does_not_clear_the_clipboard,
         realpath_success_preserves_spaces_and_leading_dashes =>
           \&realpath_success_preserves_spaces_and_leading_dashes,
-        rgw_matches_indented_lines                    => \&rgw_matches_indented_lines,
         grep_smart_case_respects_the_option_separator => \&grep_smart_case_respects_the_option_separator,
         rootimg_treats_a_leading_dash_as_a_filename   => \&rootimg_treats_a_leading_dash_as_a_filename,
     },

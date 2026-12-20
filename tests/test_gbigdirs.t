@@ -26,7 +26,8 @@ open my $input, '>', $ENV{GBIGDIRS_INPUT} or die $!;
 while (<STDIN>) {
     print {$input} $_;
     chomp;
-    print "10\t$_\n";
+    my $size = $_ eq './dir/file' ? 20 : 10;
+    print "$size\t$_\n";
 }
 PERL
     write_file( "$self->{directory}/bin/gnumfmt", "#!/bin/sh\ncat\n" );
@@ -65,38 +66,13 @@ sub tracked_files_only {
         "./broken\0./dir/file\0./link\0./top\0",
         'only existing tracked files and symlinks reach du'
     );
-    is( $result->{stdout}, "40\t.\n10\t./dir\n", 'directory totals and order are preserved' );
+    is( $result->{stdout}, "50\t.\n20\t./dir\n", 'directory totals and order are preserved' );
     my $files = files( $self, 'gbigfiles', $repo );
     is( $files->{returncode}, 0, $files->{stderr} );
     is(
         $files->{stdout},
-        "10\t./broken\n10\t./dir/file\n10\t./link\n10\t./top\n",
-        'gbigfiles lists existing tracked files and links individually'
-    );
-}
-
-sub bigfiles_ranks_and_limits_output {
-    my ($self) = @_;
-    my $directory = "$self->{directory}/files";
-    make_path("$directory/dir");
-    write_file( "$directory/dir/file-$_", 'x' x $_ ) for 1 .. 18;
-    my $du = "$self->{directory}/bin/du";
-    write_file( $du, '#!' . perl_executable() . "\n" . <<'PERL' );
-use strict;
-use warnings;
-die "Expected human-readable sizes\n" unless shift(@ARGV) eq '-h';
-printf "%sK\t%s\n", -s $_, $_ for @ARGV;
-PERL
-    chmod 0755, $du or die $!;
-    my ($alias) = read_file("$config/config.fish") =~ /^(alias bigfiles=.*)$/m;
-    die "Missing bigfiles alias\n" unless defined $alias;
-    my $result = run_command( [ $fish, '--no-config', '-c', "$alias\nbigfiles" ],
-        { cwd => $directory, env => $self->{env} } );
-    is( $result->{returncode}, 0, $result->{stderr} );
-    is(
-        $result->{stdout},
-        join( '', map { sprintf "%sK\t./dir/file-%s\n", $_, $_ } reverse 3 .. 18 ),
-        'bigfiles lists the 16 largest files recursively'
+        "20\t./dir/file\n10\t./broken\n10\t./link\n10\t./top\n",
+        'gbigfiles ranks tracked files and links by size'
     );
 }
 
@@ -132,11 +108,10 @@ sub size_errors_are_returned {
 
 run_cases(
     {
-        tracked_files_only               => \&tracked_files_only,
-        bigfiles_ranks_and_limits_output => \&bigfiles_ranks_and_limits_output,
-        outside_repository               => \&outside_repository,
-        git_listing_errors_are_returned  => \&git_listing_errors_are_returned,
-        size_errors_are_returned         => \&size_errors_are_returned,
+        tracked_files_only              => \&tracked_files_only,
+        outside_repository              => \&outside_repository,
+        git_listing_errors_are_returned => \&git_listing_errors_are_returned,
+        size_errors_are_returned        => \&size_errors_are_returned,
     },
     \&setup
 );

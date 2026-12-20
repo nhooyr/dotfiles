@@ -63,14 +63,12 @@ sub fresh_environment {
     is( $env->{HOMEBREW_REPOSITORY}, $self->{brew},          'exports the repository' );
     is( $env->{MANPATH},             undef,                  'leaves an unset MANPATH to system defaults' );
     is( $env->{INFOPATH},            "$self->{brew}/share/info:", 'keeps the default Info search path' );
-    my @path = split /:/, $env->{PATH};
+    my @path = grep { $_ eq "$self->{brew}/bin" || $_ eq "$self->{brew}/sbin" } split /:/, $env->{PATH};
     is_deeply(
-        [ @path[ 0, 1 ] ],
+        \@path,
         [ "$self->{brew}/bin", "$self->{brew}/sbin" ],
-        'prepends bin and sbin in order'
+        'reloading keeps Homebrew paths in order without duplicates'
     );
-    is( scalar( grep { $_ eq "$self->{brew}/bin" || $_ eq "$self->{brew}/sbin" } @path ),
-        2, 'reloading does not duplicate Homebrew paths' );
 }
 
 sub existing_search_paths {

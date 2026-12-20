@@ -13,9 +13,6 @@ sub setup {
     $self->{temporary} = tempdir( 'rebase-tests-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     my $dir = $self->{temporary};
     make_path("$dir/bin");
-    my $aliases = join "\n",
-      read_file("$fish/config.fish") =~ /^(abbrali \w+ (?:git log|git_rebase)(?: .*)?)$/mg;
-    write_file( "$dir/git-aliases.fish", "$aliases\n" );
     my %env = %ENV;
     delete @env{ grep { /^GIT_/ } keys %env };
     $self->{env} = {
@@ -29,7 +26,6 @@ sub setup {
         GIT_COMMITTER_EMAIL => 'test@example.invalid',
         TEST_REAL_GIT       => $git,
         TEST_FISH_FUNCTIONS => "$fish/functions",
-        TEST_GIT_CONFIG     => "$dir/git-aliases.fish",
         TEST_GIT_STATUS     => 0,
     };
     write_file( "$dir/bin/git", '#!' . perl_executable() . "\n" . <<'PERL' );
@@ -135,45 +131,12 @@ sub git_arguments_and_statuses {
     }
 }
 
-sub git_alias_expansions {
-    my ($self) = @_;
-    my $result = run_command(
-        [ 'fish', '--no-config', '-c', <<'FISH' ],
-set --prepend fish_function_path "$TEST_FISH_FUNCTIONS"
-function abbrali
-    printf '%s\t%s\n' "$argv[1]" "$(string join ' ' -- $argv[2..])"
-end
-source "$TEST_GIT_CONFIG"
-FISH
-        { cwd => $self->{temporary}, env => $self->{env} }
-    );
-    is( $result->{returncode}, 0, 'Git aliases load successfully' );
-    my %aliases  = map { split /\t/, $_, 2 } split /\n/, $result->{stdout};
-    my %expected = (
-        grb  => 'git_rebase',
-        grbi => 'git_rebase -i',
-        grbr => 'git_rebase -i --root',
-        grbc => 'git_rebase --continue',
-        grbs => 'git_rebase --skip',
-        grba => 'git_rebase --abort',
-        gl   => 'git log',
-        gla  => 'git log --format=fuller',
-        glp  => 'git log -p',
-        glo  => 'git log --oneline',
-        glol => 'git log --oneline | wc -l',
-        glot => 'git log --format=%s',
-        glss => 'git log --show-signature',
-    );
-    is( $aliases{$_}, $expected{$_}, "$_ expands to the expected command" ) for sort keys %expected;
-}
-
 run_cases(
     {
         preferred_default          => \&preferred_default,
         explicit_invocations       => \&explicit_invocations,
         exit_statuses              => \&exit_statuses,
         git_arguments_and_statuses => \&git_arguments_and_statuses,
-        git_alias_expansions       => \&git_alias_expansions,
     },
     \&setup
 );

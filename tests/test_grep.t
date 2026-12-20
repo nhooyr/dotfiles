@@ -64,7 +64,7 @@ sub run_fish {
         $env->{"GREP_BACKEND"} = $backend;
         $script .= <<'FISH';
 function ggrep
-    command "$GREP_BACKEND" $argv
+    command "$GREP_BACKEND" -n $argv
 end
 FISH
         $command = 'grep';
@@ -101,9 +101,11 @@ sub fish {
 
 sub test_autoload_wrappers_preserve_arguments {
     my ($self) = @_;
-    for my $wrapper ( [ 'grep', 'ggrep', '--color', '-nI' ], [ 'gg', 'git', 'grep', '-IE', '--untracked' ] ) {
-        my ( $name, $backend, @prefix ) = @$wrapper;
+    for my $wrapper ( [ 'grep', 'ggrep' ], [ 'gg', 'git' ] ) {
+        my ( $name, $backend ) = @$wrapper;
         my $command = "function $backend; printf '%s\\0' \$argv; end\n$name";
+        my @prefix  = split /\0/, fish( $self, $command, [], undef );
+        ok( !grep( { $_ eq '-i' } @prefix ), "$name leaves case sensitivity alone without a pattern" );
         for my $case (
             [ [ 'error', 'CAPITAL_FILE' ], '-i' ],
             [ [ '--',        '-me',   'CAPITAL_FILE' ], '-i' ],
@@ -114,7 +116,6 @@ sub test_autoload_wrappers_preserve_arguments {
             [ [ '--unknown', 'error', 'file' ] ],
             [ [ 'érrör',     'CAPITAL_FILE' ], '-i' ],
             [ [ 'Érror',     'file' ] ],
-            [ [] ],
           )
         {
             my ( $args, @flags ) = @$case;
@@ -533,7 +534,7 @@ function type
     test "$argv" = '-q ggrep'; and return 1
     builtin type $argv
 end
-grep --color=never $argv
+grep --color=never -n $argv
 FISH
     for my $case (
         [ [],     "1:a+\n" ],
@@ -625,7 +626,7 @@ sub test_native_grep_backends_preserve_complex_calls_and_errors {
             {
                 $actual   = run_fish( $self, "", $args, undef, $backend );
                 $expected = run_command(
-                    [ $backend, "--color", "-nI", @{$args} ],
+                    [ $backend, '-n', @{$args} ],
                     {
                         "cwd"     => $self->{directory},
                         "env"     => $self->{env},
@@ -666,7 +667,7 @@ error
                     $actual     = run_fish( $self, "", $args, undef, $backend );
                     $case_flags = ( ( ( $pattern eq "error" ) ) ? ["-i"] : [] );
                     $expected   = run_command(
-                        [ $backend, "--color", "-nI", @{$case_flags}, @{$args} ],
+                        [ $backend, '-n', @{$case_flags}, @{$args} ],
                         {
                             "cwd"     => $self->{directory},
                             "env"     => $self->{env},

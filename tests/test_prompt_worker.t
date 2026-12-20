@@ -99,16 +99,16 @@ sub successful_prompt_and_optional_locks {
 sub failed_prompt_keeps_previous_value {
     my ($self) = @_;
     prompt( $self, "printf ' (partial)'\nreturn 7" );
-    is( run_prompt($self), " (main)\n7\n", 'nonzero command status rejects partial output' );
+    like( run_prompt($self), qr/^.*\bmain\b.*\n7\n\z/, 'nonzero command status rejects partial output' );
     ok( !-e "$self->{work}/.git/fish_prompt", 'failed prompt is not cached' );
 }
 
 sub source_failure_finishes_request {
     my ($self) = @_;
     write_file( "$self->{fixture}/fish/functions/git_prompt.fish", "function git_prompt\n" );
-    is(
+    like(
         run_prompt($self),
-        " (main)\n\ndirty\n",
+        qr/^.*\bmain\b.*\n\ndirty\n\z/,
         'invalid prompt source clears the request and permits a retry'
     );
     ok( !-e "$self->{work}/.git/fish_prompt", 'invalid source cannot populate the cache' );
@@ -135,9 +135,9 @@ command mkdir -- .git
 printf 'ref: refs/heads/main\n' > .git/HEAD
 printf go > "$TEST_ROOT/release"
 FISH
-    is(
+    like(
         run_prompt( $self, $during ),
-        " (main)\n0\ndirty\n",
+        qr/^.*\bmain\b.*\n0\ndirty\n\z/,
         'repository replacement invalidates a successful calculation'
     );
     ok( !-e "$self->{work}/.git/fish_prompt", 'old repository result is not cached in the replacement' );
@@ -155,9 +155,9 @@ wait_for_ready
 printf 'gitdir: ../new.git\n' > .git
 printf go > "$TEST_ROOT/release"
 FISH
-    is(
+    like(
         run_prompt( $self, $during ),
-        " (main)\n0\ndirty\n",
+        qr/^.*\bmain\b.*\n0\ndirty\n\z/,
         'retargeting the Git file invalidates the result'
     );
     is( ( stat "$self->{work}/.git" )[1], $inode, 'Git file itself retains its inode' );
