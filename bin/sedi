@@ -3,12 +3,14 @@
 case "${1-}" in
 -h | --help)
 	printf '%s\n' 'Usage: sedi [SED ARG ...]' \
-		'Run sed in place without a backup suffix by default.'
+		'Edit files in place without backups, using gsed when available.'
 	exit 0
 	;;
 esac
 
-if ! sed --version >/dev/null 2>&1; then
-	set -- '' "$@"
+if command -v gsed >/dev/null; then
+	exec gsed -i "$@"
+elif [ "$(uname -s)" = Darwin ]; then
+	exec /usr/bin/sed -i '' "$@"
 fi
 exec sed -i "$@"
