@@ -45,8 +45,12 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Assume file paths never contain control characters, including newlines. Do not report such cases or add
   tests or code to handle them; NUL-delimited path transport is for performance only.
 - Prefer Perl over Python for scripting.
-- Never create or modify `README.md` or other documentation without my explicit permission.
-- Whenever updating `CHANGELOG.md`, bump a released version to the next patch version with `-dev`, preserving any existing `v` prefix. If the current version already ends in `-dev`, keep that version until release; do not bump it again for further changelog edits.
+- Update `CHANGELOG.md` for every user-visible change, however small.
+- Except for these changelog updates, never create or modify `README.md` or other documentation
+  without my explicit permission.
+- When updating `CHANGELOG.md`, check the repository's commit history for the development version
+  format, including prefixes and suffixes. If the current version is a release, bump it to the next
+  patch using that format. If it's already a development version, keep it until release.
 - Keep changelog releases and entries within each release newest first; prepend new entries instead of appending them.
 
 - When creating tests, avoid implementing rigid tests that easily break with new changes. Test meaningful
