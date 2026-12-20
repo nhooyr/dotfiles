@@ -61,16 +61,22 @@ sub ignored_events_do_not_ring_or_break_deduplication {
     my $result = run_command(
         [ 'fish', '--no-config', '-c', <<'FISH', '--', $source ],
 source "$argv[1]"
+set -g last_path file
 function fswatch
-    printf '%s\0' "$PWD/4913" '' "$PWD/file" "$PWD/file" "$PWD/4913" "$PWD/file" '' "$PWD/4913" ''
+    printf '%s\0' "$PWD/4913" '' "$PWD/file" "$PWD/file" "$PWD/4913" "$PWD/file" ''
+    printf '%s\0' "$PWD/file" '' "$PWD/4913" ''
 end
-watchbell
+watchbell; or exit "$status"
+test "$last_path" = file
 FISH
     );
-    is( $result->{returncode}, 0,  'watching succeeds' );
+    is( $result->{returncode}, 0,  'watching preserves the global last_path' );
     is( $result->{stderr},     '', 'ignored events produce no diagnostics' );
-    like( $result->{stdout}, qr/\A[^\n\a]*file\n\a\z/,
-        'only the real change is displayed and rings once, even with interleaved editor probes' );
+    like(
+        $result->{stdout},
+        qr/\A(?:[^\n\a]*file\n\a){2}\z/,
+        'each batch with a real change displays the file and rings once'
+    );
 }
 
 run_cases(

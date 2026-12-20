@@ -51,10 +51,32 @@ sub watcher_status_is_preserved {
     }
 }
 
+sub changes_are_deduplicated_per_batch {
+    my ($self) = @_;
+    my $result = run_command(
+        [ 'fish', '--no-config', '-c', <<'FISH', '--', $source ],
+source "$argv[1]"
+set -g last_path chapter.tex
+function cdc
+end
+function fswatch
+    printf '%s\0' "$argv[-1]/chapter.tex" "$argv[-1]/chapter.tex" '' "$argv[-1]/chapter.tex" ''
+end
+tex -main.tex; or exit "$status"
+test "$last_path" = chapter.tex
+FISH
+        { cwd => $self->{temporary} }
+    );
+    is( $result->{returncode}, 0, 'watching preserves the global last_path' );
+    my @changes = $result->{stdout} =~ /chapter\.tex/g;
+    is( scalar @changes, 2, 'the same file is displayed once per batch' );
+}
+
 run_cases(
     {
-        leading_dash_is_a_filename  => \&leading_dash_is_a_filename,
-        watcher_status_is_preserved => \&watcher_status_is_preserved,
+        leading_dash_is_a_filename         => \&leading_dash_is_a_filename,
+        watcher_status_is_preserved        => \&watcher_status_is_preserved,
+        changes_are_deduplicated_per_batch => \&changes_are_deduplicated_per_batch,
     },
     \&setup
 );

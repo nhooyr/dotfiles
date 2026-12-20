@@ -11,7 +11,7 @@ function watchbell --argument-names pattern
         if test -z "$path"
             if test -n "$last_path"
                 printf '\a'
-                set -e last_path
+                set last_path ''
             end
         else
             set path "$(string replace "$PWD/" '' "$path")"

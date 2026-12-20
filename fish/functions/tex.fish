@@ -14,7 +14,7 @@ function tex --argument-names texfile
     set -l last_path
     fswatch -r0 --batch-marker='' -e '.*' -i '\.tex$' "$dir" | while read -zl path
         if test -z "$path"
-            set -e last_path
+            set last_path ''
             cdc "$dir" latexmk -pdf -silent "$texbase"
         else
             set path "$(string replace "$dir/" '' "$path")"
