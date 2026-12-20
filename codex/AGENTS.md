@@ -7,11 +7,13 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Use `~/.local/share/codex/` for scratch work and standalone outputs. Never create files or directories
   directly under `~/code` unless I explicitly ask.
 - Group related changes and their regression tests into separate logical commits.
-- If a follow up change is being prepared and it improves an earlier unmerged commit, make it a squash commit instead.
-- Use `squash! <original commit title>` as the subject of each squash commit. Its body must contain only
-  the complete commit message (title and body) exactly as it should appear after autosquash.
 - Put follow-up changes I suggest after a commit in a new commit, unless I explicitly ask you to update
   the original commit.
+- Keep substantive follow-ups as separate commits. Reserve autosquash for minor bug fixes that belong
+  in the same logical commit as an earlier unmerged change.
+  - If the original message still fits, use `fixup! <original commit title>` with no body.
+  - If the message needs changing, use `squash! <original commit title>`. Its body must contain only
+    the complete commit message (title and body) exactly as it should appear after autosquash.
 - Always write `regression test` in full when referring to a test.
 - Unless I explicitly ask you to commit, provide an executable `./.commit` at the repository root
   with suggested short titles and bodies for me to review and edit.
