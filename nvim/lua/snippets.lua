@@ -139,7 +139,9 @@ end
 vim.api.nvim_create_autocmd('CompleteDone', {
 	group = vim.api.nvim_create_augroup('snippets', { clear = true }),
 	callback = function()
-		if vim.v.completed_item.user_data == 'snip' then require('snippets').expand() end
+		if vim.v.event.reason == 'accept' and vim.v.completed_item.user_data == 'snip' then
+			require('snippets').expand()
+		end
 	end,
 })
 

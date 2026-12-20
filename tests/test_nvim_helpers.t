@@ -1407,17 +1407,17 @@ local function complete(key, item, select_item)
     feed('i<Cmd>lua test_open_lsp_completion()<CR>' .. (select_item and '<C-n>' or '') .. key .. '<Esc>')
     return reason
 end
-for _, key in ipairs({ '<CR>', '<Esc>' }) do
+for _, key in ipairs({ '<CR>', '<Esc>', '<M-j>', '<M-k>' }) do
     eq(complete(key, lsp_item(2), true), 'discard', key .. ' retains native completion behavior')
 end
 eq(complete('<M-l>', lsp_item(2), true), 'accept', 'Alt-l accepts a selected LSP snippet')
-for _, key in ipairs({ '<M-j>', '<M-k>' }) do
-    eq(complete(key, lsp_item(2), true), 'cancel', key .. ' cancels a selected LSP snippet')
-end
 eq(complete('<M-l>', lsp_item(1), true), 'discard', 'Alt-l leaves a selected plain completion alone')
 eq(complete('<M-l>', lsp_item(2), false), 'discard', 'Alt-l leaves an unselected LSP snippet alone')
-complete('<Esc>', { word = 'todo', user_data = 'snip' }, true)
-eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Escape still expands a selected local snippet')
+local todo = { word = 'todo', user_data = 'snip' }
+eq(complete('<Esc>', todo, true), 'discard', 'Escape discards the selected local completion')
+eq(vim.api.nvim_get_current_line(), 'todo', 'Escape keeps the selected word without expanding it')
+eq(complete('<C-y>', todo, true), 'accept', 'Ctrl-y accepts a local snippet')
+eq(vim.api.nvim_get_current_line(), 'TODO: desc', 'Ctrl-y expands a selected local snippet')
 
 vim.snippet.stop()
 vim.api.nvim_buf_set_lines(0, 0, -1, false, { '' })
@@ -1440,14 +1440,14 @@ local function start_snippet()
 end
 start_snippet()
 feed('tod<C-n><C-n><M-h><Esc>')
-eq(vim.api.nvim_get_current_line(), 'tod tail', 'Alt-h cancels local completion and preserves typed text')
+eq(vim.api.nvim_get_current_line(), 'todo tail', 'Alt-h keeps the selected word without expanding it')
 assert(not vim.snippet.active(), 'Alt-h stops the snippet with the completion menu open')
 start_snippet()
 feed('tod<C-n><C-n><M-k>')
-eq(vim.api.nvim_get_current_line(), 'tod tail', 'Alt-k cancels local completion before jumping forward')
+eq(vim.api.nvim_get_current_line(), 'todo tail', 'Alt-k keeps the selected word and jumps forward')
 feed('tod<C-n><C-n><M-j>')
 feed('done<Esc>')
-eq(vim.api.nvim_get_current_line(), 'done tod', 'Alt-j cancels local completion and jumps back')
+eq(vim.api.nvim_get_current_line(), 'done todo', 'Alt-j keeps the selected word and jumps back')
 LUA
 }
 
