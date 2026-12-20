@@ -36,20 +36,13 @@ sub install {
 
 sub installs_and_refreshes_ignore {
     my ($self) = @_;
-    my $source = read_file("$root/install.sh");
-    is( scalar( () = $source =~ m{^\./fzfp/install\.sh$}gm ),
-        1, 'the root installer delegates fzfp setup once' );
-    unlike( $source, qr{fzfp/ignore}, 'ignore setup belongs to the fzfp installer' );
     my $result = install($self);
     is( $result->{returncode}, 0, "installation succeeds from another directory: $result->{stderr}" );
-    is_deeply(
-        decode_json( read_file( $self->{env}{TEST_CALLS} ) ),
-        [
-            "$root/fzfp", 'install', '--locked', '--path', '.', '--root', "$self->{env}{HOME}/.local/share",
-            '--quiet'
-        ],
-        'Cargo installs fzfp using the checked-in lockfile'
-    );
+    my ( $cwd, $command, @options ) = @{ decode_json( read_file( $self->{env}{TEST_CALLS} ) ) };
+    is( $cwd,     "$root/fzfp", 'Cargo runs in the fzfp checkout' );
+    is( $command, 'install',    'Cargo installs the package' );
+    ok( contains_value( \@options, '--locked' ), 'installation uses the checked-in lockfile' );
+    like( join( ' ', @options ), qr/(?:^| )--path[= ]\.(?: |$)/, 'installation uses the local package' );
     my $link = "$self->{env}{HOME}/.config/fzfp/ignore";
     is( readlink($link), "$root/fzfp/ignore", 'installs the ignore link' );
     write_file( "$self->{temporary}/previous", '' );

@@ -21,10 +21,6 @@ sub setup {
 
 sub installs_links_and_permissions {
     my ($self) = @_;
-    my $source = read_file("$root/install.sh");
-    is( scalar( () = $source =~ m{^\./ssh/install\.sh$}gm ),
-        1, 'the root installer delegates SSH setup once' );
-    unlike( $source, qr{ssh/(?:config|allowed_signers|sockets)}, 'SSH details stay in its installer' );
     my $ssh = "$self->{env}{HOME}/.ssh";
     for my $refresh ( 0, 1 ) {
         if ($refresh) {

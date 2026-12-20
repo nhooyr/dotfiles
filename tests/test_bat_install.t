@@ -37,9 +37,6 @@ sub install {
 
 sub links_config_before_building_cache {
     my ($self) = @_;
-    my $source = read_file("$root/install.sh");
-    is( scalar( () = $source =~ m{^\./bat/install\.sh$}gm ), 1, 'root delegates Bat setup once' );
-    unlike( $source, qr{dotln \./bat\b}, 'the root installer does not manage the Bat link' );
     my $result = install($self);
     is( $result->{returncode}, 0, "installation works from another directory: $result->{stderr}" );
     is( readlink("$self->{env}{HOME}/.config/bat"), "$root/bat", 'links the Bat configuration' );

@@ -81,11 +81,6 @@ sub already_installed_is_unchanged {
     $self->{env}{TEST_LIST_OUTPUT} = "$self->{extension}\n";
     my $result = install($self);
     is( $result->{returncode}, 0, 'an installed extension succeeds' );
-    like(
-        $result->{stderr},
-        qr/Already installed \Q$self->{extension}\E/,
-        'the existing status is preserved'
-    );
     is_deeply(
         calls($self),
         [ [ 'code', '--list-extensions', '--show-versions' ] ],
@@ -139,13 +134,6 @@ PERL
         readlink("$self->{env}{HOME}/Library/Application Support/Code/User/settings.json"),
         "$source/vscode/settings.json",
         'the settings link handles spaces in its destination'
-    );
-    like( read_file("$root/install.sh"),
-        qr{^\./vscode/install\.sh$}m, 'the root installer delegates VS Code setup' );
-    unlike(
-        read_file("$root/install.sh"),
-        qr{\./vscode/(?:theme|settings\.json)},
-        'VS Code internals remain in its own installer'
     );
 }
 

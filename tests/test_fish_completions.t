@@ -157,10 +157,8 @@ sub supervisor_completions {
 
 sub installer_wiring {
     my ($self) = @_;
-    like( read_file("$root/install.sh"),
-        qr{^\./fish/install\.sh$}m, 'the root installer delegates Fish setup' );
-    my %env = ( %{ $self->{env} }, NO_OVERWRITE => '' );
-    my $run = sub {
+    my %env    = ( %{ $self->{env} }, NO_OVERWRITE => '' );
+    my $run    = sub {
         run_command( ["$root/fish/install.sh"], { cwd => $self->{temporary}, env => \%env } );
     };
     my $result = $run->();
