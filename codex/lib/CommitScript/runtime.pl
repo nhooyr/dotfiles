@@ -103,7 +103,7 @@ DIRALI
             'dirali', $fish, $path
           )
         {
-            local $/ = "\0";
+            local $/ = "\n";
             my $display = <$pipe>;
             return $display if close($pipe) && defined($display) && chomp($display);
         }

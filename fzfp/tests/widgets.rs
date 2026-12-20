@@ -653,12 +653,12 @@ fn root_directory_alias_preserves_the_path_separator() {
     let script = r#"
 set -g root /
 set -g diralis root
-test "$(dirali /tmp/file | string split0)" = '$root/tmp/file'; or exit 1
-test "$(dirali / | string split0)" = '$root'; or exit 2
-test "$(dirali relative | string split0)" = relative; or exit 3
+test "$(dirali /tmp/file)" = '$root/tmp/file'; or exit 1
+test "$(dirali /)" = '$root'; or exit 2
+test "$(dirali relative)" = relative; or exit 3
 set -g project "$PWD"
 set -a diralis project
-test "$(dirali "$PWD/file" | string split0)" = '$project/file'; or exit 4
+test "$(dirali "$PWD/file")" = '$project/file'; or exit 4
 "#;
     assert!(path_case(script, "").is_empty());
 }

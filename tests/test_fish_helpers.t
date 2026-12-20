@@ -608,7 +608,7 @@ fish --no-config -c 'contains -- TMPDIR $(string split : -- "$DIRALIS"); or exit
 dirali "$TMPDIR/example"
 FISH
     is( $result->{returncode}, 0, 'the registered temporary-directory alias reaches child processes' );
-    is( $result->{stdout},     "\$TMPDIR/example\0", 'temporary paths use the registered alias' );
+    is( $result->{stdout},     "\$TMPDIR/example\n", 'temporary paths use the registered alias' );
 }
 
 sub fzf_picker_helpers_load_lazily {
@@ -761,7 +761,7 @@ dirali "$TEST_ROOT/first/file"
 FISH
     is(
         $result->{stdout},
-        "\$project/file\0" x 3,
+        "\$project/file\n" x 3,
         're-registration and changed values refresh resolved aliases'
     );
 }

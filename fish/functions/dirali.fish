@@ -1,6 +1,6 @@
 function dirali --argument-names target
     if contains -- "$argv" -h --help
-        printf 'Usage: dirali PATH\nPrint PATH using directory aliases, followed by a NUL terminator.\n'
+        printf 'Usage: dirali PATH\nPrint PATH using directory aliases.\n'
         return 0
     end
     set -l aliased "$target"
@@ -17,7 +17,7 @@ function dirali --argument-names target
         # Registration also clears the cache after an alias is retargeted.
         if not set -q paths[1]; or test "$paths[1]" != "$source"
             test -d "$$name"; or continue
-            set -l directory $(path dirname -Z -- "$source/." | string split0)
+            set -l directory "$(path dirname -- "$source/.")"
             set -l resolved "$(path resolve -- "$directory")"; or continue
             set paths "$source" "$directory"
             test "$resolved" = "$directory"; or set -a paths "$resolved"
@@ -40,5 +40,5 @@ function dirali --argument-names target
             end
         end
     end
-    printf '%s\0' "$aliased"
+    printf '%s\n' "$aliased"
 end

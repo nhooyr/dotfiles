@@ -27,16 +27,13 @@ function fish_prompt
 
     test "$last_status" -ne 0; and set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$__prompt_normal"
 
-    printf '%s %s%s%s\n' "$(prompt_login)" "$__prompt_cwd_color$(prompt_dirali)$__prompt_normal" \
+    printf '%s %s%s%s\n' "$(prompt_login)" "$__prompt_cwd_color$(dirali "$PWD")$__prompt_normal" \
         "$__git_prompt" "$prompt_status"
     printf '%s[%s%s%s]%s ' "$fish_color_suffix" \
         "$__prompt_normal$fish_color_suffix_symbol" "$fish_suffix_symbol" "$__prompt_normal$fish_color_suffix" \
         "$__prompt_normal"
 end
 set -g fish_prompt_pwd_dir_length 0
-function prompt_dirali
-    dirali "$PWD" | string split0
-end
 function fish_title
     set -l ssh
     if set -q SSH_TTY
@@ -48,7 +45,7 @@ function fish_title
         test "$command" = fish; and set command
     end
     set -q command[1]; and set command "$(string sub -l 20 -- "$command") "
-    printf '%s%s%s' "$ssh" "$command" "$(prompt_dirali)"
+    printf '%s%s%s' "$ssh" "$command" "$(dirali "$PWD")"
 end
 function fish_mode_prompt
     if not contains -- "$fish_key_bindings" fish_vi_key_bindings fish_hybrid_key_bindings

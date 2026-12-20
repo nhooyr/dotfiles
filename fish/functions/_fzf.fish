@@ -185,7 +185,7 @@ function fzf_path_widget --argument-names widget
                     end
                     if set -q path[1]
                         string match -q -- '/*' "$path"; or set path "$PWD/$path"
-                        set path $(dirali "$path" | string split0)
+                        set path "$(dirali "$path")"
                         set selected "$(path_quote "$path" "$parsed[3]")"
                     end
                 end
@@ -254,7 +254,7 @@ function fzf_path_widget --argument-names widget
                 if not string match -q -- '/*' "$target"
                     set target "$PWD/$(string replace --regex -- '^\./' '' "$target")"
                 end
-                set -l aliased "$(dirali "$target" | string split0)"
+                set -l aliased "$(dirali "$target")"
                 set escaped "$(path_quote "$aliased" "$parsed[3]")"
             end
             set -l default_command
