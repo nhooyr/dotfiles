@@ -65,7 +65,7 @@ sub mix {
     is(
         $result->{stderr},
         "aqblu=7000\naqhom-coffee-left=3000\naqhom-night=3000\naqhom-guest=3000\n",
-        'all four receive the configured mix in configuration order on ties'
+        'all four receive the configured mix in discovery order on ties'
     );
 
     for my $mask ( 1 .. 15 ) {
@@ -75,13 +75,23 @@ sub mix {
         my @expected  = sort map  { $_ . ( $_ eq 'aqblu' ? '=8000' : '=3429' ) } @available;
         is_deeply( \@writes, \@expected, 'adjusts exactly ' . join( ', ', @available ) );
     }
-    my $partial = mix_script(qw(aqhom-night aqhom-guest-other unrelated));
+    my $expanded = mix_script(
+        qw(aqhom aqhom-coffee-left aqhom-coffee-right aqhom-new aqblu aqhome aqhomish aqblu-other TV));
+    $result = $run->( $expanded, 'up' );
+    is(
+        $result->{stderr},
+        "aqhom=3429\naqhom-coffee-left=3429\naqhom-coffee-right=3429\naqhom-new=3429\naqblu=8000\n",
+        'every playback target gets one absolute step, including both sides of a stereo pair'
+    );
+    $result = $run->( mix_script('aqblu'), 'up' );
+    is( $result->{stderr}, "aqblu=8000\nMissing speakers: aqhom\n", 'reports a missing home group' );
+    my $partial = mix_script(qw(aqhom-night unrelated));
     $result = $run->( $partial, 'up' );
     is( $result->{returncode}, 0, 'one matching speaker is enough' );
     is(
         $result->{stderr},
-        "aqhom-night=3429\nMissing speakers: aqblu, aqhom-coffee, aqhom-guest\n",
-        'a quieter speaker preserves the ratio and every missing name is reported'
+        "aqhom-night=3429\nMissing speakers: aqblu\n",
+        'a quieter speaker preserves the ratio and reports the missing Bluetooth speaker'
     );
     $result = $run->( $partial, 'down' );
     like( $result->{stderr}, qr/^aqhom-night=2571\n/, 'decreases use the same full-mix scale' );
@@ -134,8 +144,8 @@ sub mix {
     isnt( $result->{returncode}, 0, 'no matching speakers is an error' );
     like(
         $result->{stderr},
-        qr/No configured Airfoil speakers found.*aqblu.*aqhom-coffee.*aqhom-night.*aqhom-guest/,
-        'no-match error names all configured speakers'
+        qr/No configured Airfoil speakers found.*aqblu.*aqhom/,
+        'no-match error names both missing speaker groups'
     );
 }
 
@@ -443,7 +453,7 @@ APPLESCRIPT
     my $partial = $run->( $hud, 'up' );
     like(
         $partial->{stderr},
-        qr/Missing speakers: aqblu, aqhom-coffee, aqhom-guest/,
+        qr/Missing speakers: aqblu/,
         'the helper returns missing speakers as a warning with a successful exit'
     );
     like( read_file($snapshot), qr/^$pid 80\.0 /, 'partial success confirms the new volume' );

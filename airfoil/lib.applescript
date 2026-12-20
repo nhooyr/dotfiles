@@ -31,14 +31,6 @@ on unavailable(labelText)
     set missingNames to missingNames & labelText
 end unavailable
 
-on findOutput(availableNames, labelText, prefixMatch)
-    repeat with candidate in availableNames
-        set outputName to contents of candidate
-        if outputName is labelText or (prefixMatch and outputName starts with labelText) then return outputName
-    end repeat
-    return missing value
-end findOutput
-
 -- A speaker can disappear between listing, reading and writing. Airfoil
 -- reports an invalid index for a missing first match, or a missing object.
 on speakerError(outputName, reason, errorNumber)
@@ -57,7 +49,7 @@ on warnings()
     return warningText
 end warnings
 
--- Compare speakers on the HUD scale. Preserve configuration order on ties.
+-- Compare speakers on the HUD scale. Preserve discovery order on ties.
 -- Muted outputs can follow a level but cannot supply one.
 on insertOutput(outputName, weight, hudLevel)
     set entry to {outputName, weight, hudLevel}
@@ -71,30 +63,34 @@ on insertOutput(outputName, weight, hudLevel)
     end repeat
 end insertOutput
 
+on prepareOutput(outputName, weight, peak)
+    if weight is 0 then return insertOutput(outputName, weight, 0)
+    try
+        set hudLevel to 100 * readLevel(outputName) * peak / weight
+    on error reason number errorNumber
+        speakerError(outputName, reason, errorNumber)
+        return
+    end try
+    insertOutput(outputName, weight, hudLevel)
+end prepareOutput
+
 on prepareMix(peak)
     set currentMix to {}
     set missingNames to ""
     set failures to ""
     set availableNames to speakerNames()
-    set speakersToMix to {{"aqblu", bluPercent, false}, {"aqhom-coffee", homPercent, true}, ¬
-        {"aqhom-night", homPercent, false}, {"aqhom-guest", homPercent, false}}
-    repeat with spec in speakersToMix
-        set {labelText, weight, prefixMatch} to contents of spec
-        set outputName to findOutput(availableNames, labelText, prefixMatch)
-        if outputName is missing value then
-            unavailable(labelText)
-        else if weight is 0 then
-            insertOutput(outputName, weight, 0)
-        else
-            try
-                set hudLevel to 100 * readLevel(outputName) * peak / weight
-            on error reason number errorNumber
-                speakerError(outputName, reason, errorNumber)
-                set hudLevel to missing value
-            end try
-            if hudLevel is not missing value then insertOutput(outputName, weight, hudLevel)
+    set foundHome to false
+    if "aqblu" is not in availableNames then unavailable("aqblu")
+    repeat with candidate in availableNames
+        set outputName to contents of candidate
+        if outputName is "aqblu" then
+            prepareOutput(outputName, bluPercent, peak)
+        else if outputName is "aqhom" or outputName starts with "aqhom-" then
+            set foundHome to true
+            prepareOutput(outputName, homPercent, peak)
         end if
     end repeat
+    if not foundHome then unavailable("aqhom")
     if currentMix is {} then error "No configured Airfoil speakers found. " & warnings()
 end prepareMix
 
