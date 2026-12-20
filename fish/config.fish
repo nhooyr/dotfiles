@@ -201,6 +201,7 @@ abbrali ntfg noti fg
 abbrali nte noti eval
 abbrali bell printf '\a'
 abbrali beep printf '\a'
+abbrali cl clear
 
 function cdpath_add
     argparse --exclusive p,a,b h/help p/prepend a/after= b/before= -- $argv; or return

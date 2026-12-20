@@ -5,22 +5,24 @@ function fish_prompt
     set -l normal "$(set_color --reset)"
     set -l cwd_color "$(set_color $fish_color_cwd)"
     set -l suffix_color "$(set_color --bold)"
+    set -l prompt_color "$(set_color --bold)"
 
     set -l suffix '$'
     if fish_is_root_user
         set suffix '#'
+        set prompt_color "$(set_color --bold red)"
     end
 
     set -l prompt_status
     if test "$last_status" -ne 0
         set -l prompt_status_color "$(set_color --underline --italics yellow)"
-        set suffix "$(set_color --underline yellow)$suffix$normal"
+        set prompt_color "$(set_color --bold yellow)"
         set prompt_status " =$prompt_status_color$last_status$normal"
     end
 
     printf '%s %s%s%s\n' "$(prompt_login)" "$cwd_color$(prompt_dirali)$normal" \
         "$__git_prompt" "$prompt_status"
-    printf '%s[%s%s]%s ' "$suffix_color" "$suffix" "$suffix_color" "$normal"
+    printf '%s[%s%s%s]%s ' "$suffix_color" "$normal$prompt_color" "$suffix" "$normal$suffix_color" "$normal"
 end
 set -g fish_prompt_pwd_dir_length 0
 function prompt_dirali
@@ -29,9 +31,6 @@ end
 set -g fish_color_user --bold
 if set -q SSH_TTY
     set -g fish_color_user --bold magenta
-end
-if fish_is_root_user
-    set -g fish_color_user --bold red
 end
 set -g fish_color_cwd blue
 set -g fish_color_host_remote magenta
@@ -62,23 +61,26 @@ function fish_mode_prompt
         return
     end
     set_color --bold
+    printf [
     switch $fish_bind_mode
         case default
             set_color blue
-            printf '[N]'
+            printf 'N'
         case insert
             set_color green
-            printf '[I]'
+            printf 'I'
         case replace replace_one
             set_color cyan
-            printf '[R]'
+            printf 'R'
         case visual
             set_color magenta
-            printf '[V]'
+            printf 'V'
         case operator f F t T
             set_color cyan
-            printf '[N]'
+            printf 'N'
     end
+    set_color --reset --bold
+    printf ']'
     set_color --reset
     printf ' '
 end
