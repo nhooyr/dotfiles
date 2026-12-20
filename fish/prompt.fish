@@ -42,17 +42,15 @@ end
 function fish_title
     set -l ssh
     if set -q SSH_TTY
-        set ssh "[$(prompt_hostname | string sub -l 10)] "
+        set ssh "[$(string sub -l 10 -- "$hostname")] "
     end
-    if set -q argv[1]
-        printf '%s%s %s' "$ssh" "$(string sub -l 20 -- "$argv[1]")" "$(prompt_dirali)"
-    else
-        set -l command "$(status current-command | string sub -l 20) "
-        if test "$command" = 'fish '
-            set command
-        end
-        printf '%s%s%s' "$ssh" "$command" "$(prompt_dirali)"
+    set -l command "$argv[1]"
+    if not set -q argv[1]
+        set command "$(status current-command)"
+        test "$command" = fish; and set command
     end
+    set -q command[1]; and set command "$(string sub -l 20 -- "$command") "
+    printf '%s%s%s' "$ssh" "$command" "$(prompt_dirali)"
 end
 function fish_mode_prompt
     if not contains -- "$fish_key_bindings" fish_vi_key_bindings fish_hybrid_key_bindings
