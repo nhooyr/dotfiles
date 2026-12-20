@@ -1,53 +1,43 @@
+set -g fish_color_user --bold
+set -g fish_color_host_remote magenta
+set -g fish_color_cwd "$(set_color blue)"
+set -g fish_color_suffix "$(set_color --bold)"
+if set -q SSH_TTY
+    set -g fish_suffix_symbol '@'
+    set -g fish_color_suffix_symbol "$(set_color --bold magenta)"
+    if fish_is_root_user
+        set -g fish_suffix_symbol '#'
+    end
+    function prompt_hostname
+        printf '%s' "$hostname"
+    end
+else
+    set -g fish_color_suffix_symbol "$(set_color --bold)"
+    if fish_is_root_user
+        set -g fish_suffix_symbol '#'
+    else
+        set -g fish_suffix_symbol '$'
+    end
+end
+set -g normal "$(set_color --reset)"
+
 function fish_prompt
     set -l last_status "$status"
     set -g __git_prompt_active 1
     git_prompt_ensure
-    set -l normal "$(set_color --reset)"
-    set -l cwd_color "$(set_color $fish_color_cwd)"
-    set -l suffix_color "$(set_color --bold)"
-    set -l prompt_color "$(set_color $fish_color_prompt)"
-    if test -z "$prompt_color"
-        set prompt_color "$(set_color --bold)"
-    end
 
-    set -l suffix "$fish_prompt_suffix"
-    if test -z "$suffix"
-        set suffix '$'
-    end
-    if fish_is_root_user
-        if test "$suffix" != '@'
-            set suffix '#'
-        end
-        set prompt_color "$(set_color --bold red)"
-    end
+    test "$last_status" -ne 0; and \
+        set -l prompt_status " =$(set_color --underline --italics yellow)$last_status$normal"
 
-    set -l prompt_status
-    if test "$last_status" -ne 0
-        set -l prompt_status_color "$(set_color --underline --italics yellow)"
-        set prompt_status " =$prompt_status_color$last_status$normal"
-    end
-
-    printf '%s %s%s%s\n' "$(prompt_login)" "$cwd_color$(prompt_dirali)$normal" \
+    printf '%s %s%s%s\n' "$(prompt_login)" "$fish_color_cwd$(prompt_dirali)$normal" \
         "$__git_prompt" "$prompt_status"
-    printf '%s[%s%s%s]%s ' "$suffix_color" "$normal$prompt_color" "$suffix" "$normal$suffix_color" "$normal"
+    printf '%s[%s%s%s]%s ' "$fish_color_suffix" \
+        "$normal$fish_color_suffix_symbol" "$fish_suffix_symbol" "$normal$fish_color_suffix" \
+        "$normal"
 end
 set -g fish_prompt_pwd_dir_length 0
 function prompt_dirali
-    prompt_pwd "$(dirali "$PWD" | string split0)"
-end
-set -g fish_color_user --bold
-if set -q SSH_TTY
-    set -g fish_color_prompt --bold magenta
-    set -g fish_prompt_suffix '@'
-end
-set -g fish_color_cwd blue
-set -g fish_color_host_remote magenta
-function prompt_hostname
-    if set -q SSH_TTY
-        printf '%s' "$hostname"
-    else
-        string replace -r -- '\..*' '' "$hostname"
-    end
+    dirali "$PWD" | string split0
 end
 function fish_title
     set -l ssh
