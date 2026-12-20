@@ -2,7 +2,10 @@
 set -eu
 
 usage() {
-	printf 'Usage: aqair-up.sh [--mic-only]\nListen on aqair with the Studio Display XDR or MacBook Pro microphone.\n  --mic-only  Wait up to 10 seconds for aqair to take over, then restore only the microphone.\n'
+	printf '%s\n' \
+		'Usage: aqair-up.sh [--mic-only]' \
+		'Connect aqair and select it as the audio output.' \
+		'  --mic-only  Restore the preferred mic if aqair takes over input within 10 seconds.'
 }
 
 case "${1-}" in
@@ -29,9 +32,8 @@ if [ "$#" -eq 0 ]; then
 	fi
 elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
 	wait_for_audio_device input -c aqair || exit 0
+	select_audio_device input Microphone
 else
 	usage >&2
 	exit 2
 fi
-
-select_audio_device input Microphone

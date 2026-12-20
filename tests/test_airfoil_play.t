@@ -56,11 +56,12 @@ SH
     local $ENV{CURRENT_INPUT}  = 'aqblu';
     local $ENV{CONNECTED}      = 0;
     my $display = "-t output -s $ENV{OUTPUT}\n-t input -s $ENV{INPUT}\n";
-    is( $run->('airfoil-play.sh'), $display . "playback\n", 'sets both display devices without Bluetooth' );
+    is( $run->( 'aqblu-up.sh', '--devices-only' ), $display, 'restores speakers and mic without Bluetooth' );
+    is( $run->('airfoil-play.sh'), $display . "playback\n",  'sets both display devices without Bluetooth' );
     is(
         $run->('aqblu-up.sh'),
-        "connect 2c-81-bf-21-ef-8f\n" . $display,
-        'aqblu-up still connects Bluetooth first'
+        "connect 2c-81-bf-21-ef-8f\n-t output -s $ENV{OUTPUT}\n",
+        'connects aqblu and restores only the speakers'
     );
     is(
         $run->( 'aqblu-up.sh', '--mic-only' ),
@@ -71,11 +72,7 @@ SH
     is( run_command( [ 'aqblu-up.sh', '--devices-only', '--mic-only' ] )->{returncode},
         2, 'rejects conflicting audio options' );
     $ENV{CURRENT_OUTPUT} = $ENV{OUTPUT};
-    is(
-        $run->('aqblu-up.sh'),
-        "connect 2c-81-bf-21-ef-8f\n-t input -s $ENV{INPUT}\n",
-        'restores the mic even when aqblu took over only input'
-    );
+    is( $run->('aqblu-up.sh'), "connect 2c-81-bf-21-ef-8f\n", 'leaves mic restoration to the automation' );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
     is( $run->('airfoil-play.sh'), "playback\n", 'does not switch devices already in use' );
     $ENV{INPUT} = 'MacBook Pro Microphone';
@@ -98,17 +95,14 @@ SH
     );
     is(
         $run->('aqair-up.sh'),
-        "connect 74-3f-8e-e9-b8-5b\n-t output -s aqair\n-t input -s MacBook Pro Microphone\n",
-        'connects by Bluetooth address, selects aqair by audio name and restores the laptop microphone'
+        "connect 74-3f-8e-e9-b8-5b\n-t output -s aqair\n",
+        'connects by Bluetooth address and selects aqair as output only'
     );
     $ENV{CONNECTED}      = 1;
     $ENV{CURRENT_OUTPUT} = 'aqair';
     $ENV{INPUT}          = 'Studio Display XDR Microphone';
-    is(
-        $run->('aqair-up.sh'),
-        "-t input -s $ENV{INPUT}\n",
-        'keeps connected AirPods and selects the display mic'
-    );
+    $ENV{CURRENT_INPUT}  = 'USB Microphone';
+    is( $run->('aqair-up.sh'), '', 'keeps connected AirPods and the selected USB microphone' );
     $ENV{CURRENT_INPUT} = $ENV{INPUT};
 
     for my $device (qw(aqair aqblu)) {
