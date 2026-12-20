@@ -49,7 +49,7 @@ npm install -g \
 	vscode-langservers-extracted \
 	pyright \
 	typescript-language-server \
-	typescript-language-server
+	vim-language-server
 
 export GOPATH=~/.local/share/gopath
 go install golang.org/x/tools/gopls@latest
