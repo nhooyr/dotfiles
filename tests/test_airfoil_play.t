@@ -10,7 +10,7 @@ my $source = "$FindBin::Bin/../airfoil";
 sub devices {
     my $dir = tempdir( 'airfoil-play-XXXXXX', TMPDIR => 1, CLEANUP => 1 );
     local $ENV{PATH} = "$dir:/usr/bin:/bin";
-    my @commands = qw(airfoil-play.sh aqblu-up.sh aqair-up.sh);
+    my @commands = qw(airfoil-play.sh aqblu-up.sh aqblu-down.sh aqair-up.sh);
     for my $name (@commands) {
         symlink "$source/$name", "$dir/$name" or die $!;
     }
@@ -30,11 +30,14 @@ case "$*" in
 *) echo "$*" ;;
 esac
 SH
+    local $ENV{BLUEUTIL_LOG} = "$dir/blueutil.log";
     write_file( "$dir/blueutil", <<'SH' );
 #!/bin/sh
+echo "$*" >>"$BLUEUTIL_LOG"
 case "$*" in
 '--is-connected 74-3f-8e-e9-b8-5b') echo "$CONNECTED" ;;
 '--connect '*) echo "connect $2" ;;
+'--disconnect '*) ;;
 *) exit 1 ;;
 esac
 SH
@@ -50,6 +53,10 @@ SH
         }
         is( run_command( [ $command, '--bad' ] )->{returncode}, 2, "$command rejects unknown options" );
     }
+    is( run_command( [ 'aqblu-down.sh', 'extra' ] )->{returncode}, 2, 'aqblu-down rejects arguments' );
+    ok( !-e $ENV{BLUEUTIL_LOG}, 'help and invalid arguments never invoke blueutil' );
+    $run->('aqblu-down.sh');
+    is( read_file( $ENV{BLUEUTIL_LOG} ), "--disconnect 2c-81-bf-21-ef-8f\n", 'disconnects only aqblu' );
     local $ENV{OUTPUT}         = 'Studio Display XDR Speakers';
     local $ENV{INPUT}          = 'Studio Display XDR Microphone';
     local $ENV{CURRENT_OUTPUT} = 'aqblu';

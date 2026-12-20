@@ -16,12 +16,11 @@ case "${1-}" in
 esac
 
 script=$(realpath "$0")
-. "${script%/*}/audio.sh"
+. "${script%/*}/lib.sh"
 
 if [ "$#" -eq 0 ]; then
-	airpods_id='74-3f-8e-e9-b8-5b'
-	if [ "$(blueutil --is-connected "$airpods_id")" != 1 ]; then
-		blueutil --connect "$airpods_id"
+	if [ "$(blueutil --is-connected "$aqair_id")" != 1 ]; then
+		blueutil --connect "$aqair_id"
 	fi
 	if ! wait_for_audio_device output -a aqair; then
 		printf 'aqair did not appear as an audio output.\n' >&2
@@ -31,8 +30,7 @@ if [ "$#" -eq 0 ]; then
 		SwitchAudioSource -t output -s aqair
 	fi
 elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
-	wait_for_audio_device input -c aqair || exit 0
-	select_audio_device input Microphone
+	restore_microphone aqair
 else
 	usage >&2
 	exit 2

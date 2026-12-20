@@ -1,6 +1,9 @@
 # Make Homebrew commands available when launched from Shortcuts.
 PATH="$PATH:/opt/homebrew/bin"
 
+aqair_id='74-3f-8e-e9-b8-5b'
+aqblu_id='2c-81-bf-21-ef-8f'
+
 # Match a current (-c) or available (-a) device by its full name.
 wait_for_audio_device() {
 	attempts=0
@@ -18,5 +21,11 @@ select_audio_device() {
 	fi
 	if [ "$(SwitchAudioSource -t "$1" -c)" != "$device" ]; then
 		SwitchAudioSource -t "$1" -s "$device"
+	fi
+}
+
+restore_microphone() {
+	if wait_for_audio_device input -c "$1"; then
+		select_audio_device input Microphone
 	fi
 }

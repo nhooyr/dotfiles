@@ -16,16 +16,15 @@ case "${1-}" in
 esac
 
 script=$(realpath "$0")
-. "${script%/*}/audio.sh"
+. "${script%/*}/lib.sh"
 
 if [ "$#" -eq 0 ]; then
-	blueutil --connect 2c-81-bf-21-ef-8f
+	blueutil --connect "$aqblu_id"
 	if wait_for_audio_device output -c aqblu; then
 		select_audio_device output Speakers
 	fi
 elif [ "$#" -eq 1 ] && [ "$1" = '--mic-only' ]; then
-	wait_for_audio_device input -c aqblu || exit 0
-	select_audio_device input Microphone
+	restore_microphone aqblu
 else
 	usage >&2
 	exit 2

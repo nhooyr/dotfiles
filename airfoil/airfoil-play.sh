@@ -17,7 +17,7 @@ esac
 
 if [ "$#" -eq 1 ] && [ "$1" = '--restore-devices' ]; then
 	script=$(realpath "$0")
-	. "${script%/*}/audio.sh"
+	. "${script%/*}/lib.sh"
 	select_audio_device output Speakers
 	select_audio_device input Microphone
 elif [ "$#" -gt 0 ]; then
