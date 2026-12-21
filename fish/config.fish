@@ -136,6 +136,7 @@ alias bigdirs='du -hd 1 | sort -hr | head -n 16'
 alias bigfiles='find . \( -type f -o -type l \) -exec du -h {} + | sort -hr | head -n 16'
 abbrali o open
 abbrali o. open .
+abbrali o.. open -R
 abbrali of finder
 abbrali fi finder
 abbrali finder open -R
@@ -174,7 +175,9 @@ abbrali sshu ssh -oControlPath=none
 abbrali ssha ssh-add --apple-use-keychain
 abbrali sshfl sshf -L
 abbrali sshfr sshf -R
-abbrali sshfs sshf -D
+abbrali sshfd sshf -D
+abbrali rsy rsync -avzPhn
+
 abbrali pl perl
 abbr -a --set-cursor plc perl -E "'say %'"
 abbrali b brew
