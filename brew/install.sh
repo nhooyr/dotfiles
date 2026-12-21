@@ -89,7 +89,8 @@ brew install --quiet --cask \
 	android-studio \
 	mactex \
 	session-manager-plugin \
-	gcloud-cli
+	gcloud-cli \
+	claude
 
 npm install --silent -g --ignore-scripts \
 	@olrtg/emmet-language-server \
