@@ -21,6 +21,23 @@ use JSON::PP;
 my $url = $ARGV[-1];
 open my $file, '<', 'routes.json' or die $!;
 my $routes = decode_json(do { local $/; <$file> });
+if (grep { $_ eq '--output' } @ARGV) {
+    die 'private header sent to image host' if grep { /--header|fixture-token/ } @ARGV;
+    open my $log, '>>', 'downloads' or die $!;
+    my ($output, $failed);
+    while (@ARGV) {
+        my $arg = shift;
+        if ($arg eq '--output') { $output = shift; next }
+        next unless $arg eq '--url';
+        my $image = shift;
+        print {$log} "$image\n";
+        my $bytes = $routes->{$image};
+        unless (defined $bytes) { $failed = 1; next }
+        open my $out, '>:raw', $output or die $!;
+        print {$out} $bytes;
+    }
+    exit($failed ? 22 : 0);
+}
 my $input = do { local $/; <STDIN> };
 my $route;
 if ($url eq 'https://accounts.spotify.com/api/token') {
@@ -182,6 +199,106 @@ sub exports_owned_playlists_and_likes {
         [ [ 'Trip/Hop', 'slash', ('') x 7 ] ],
         'CSV retains the original playlist name'
     );
+}
+
+sub gallery {
+    my ($dir)  = @_;
+    my $html   = read_file("$dir/index.html");
+    my ($data) = $html =~ m{<script id="archive" type="application/json">(.*?)</script>}s;
+    return JSON::PP->new->decode($data);
+}
+
+sub archives_shared_artwork {
+    my ($self)  = @_;
+    my $dir     = "$self->{temporary}/spotify-library";
+    my $cover   = 'https://i.scdn.co/image/album';
+    my $podcast = 'https://image-cdn-ak.spotifycdn.com/image/podcast';
+    my $song    = entry( 'Song', 'track' )->{track};
+    $song->{album} = { name => 'Été </script>', images => [ { url => $cover } ] };
+    my $episode = {
+        type   => 'episode',
+        uri    => 'spotify:episode:Pilot',
+        name   => 'Episode',
+        images => [ { url => $podcast } ],
+        show   => { name => 'Series' }
+    };
+    my $routes = {
+        '/me'                  => { id                                            => 'me' },
+        '/me/tracks'           => { %{ page( undef, { track => $song } ) }, total => 1 },
+        '/me/playlists'        => page( undef, playlist( 'mix', 'Mix', 'me' ) ),
+        '/playlists/mix/items' =>
+          page( '/playlists/mix/items?offset=2', { item => $song }, { item => undef } ),
+        '/playlists/mix/items#2' => page( undef, { item => $episode }, { item => $song } ),
+        $cover                   => "\xff\xd8\xffalbum",
+        $podcast                 => "\x89PNG\r\n\x1a\npodcast",
+    };
+    my $result = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    my ( $likes, $mix ) = @{ gallery($dir) };
+    my $shared = $likes->{groups}[0];
+    is( $shared->{songs}[0]{album}, 'Été </script>', 'album name round-trips inside the HTML data block' );
+    my ($album) = grep { $_->{file} eq $shared->{file} } @{ $mix->{groups} };
+    is_deeply(
+        [ map { $_->{p} } @{ $album->{songs} } ],
+        [ 1, 4 ],
+        'shared cover retains both original positions'
+    );
+    my ($show) = grep { $_->{file} ne $shared->{file} } @{ $mix->{groups} };
+    is( $show->{songs}[0]{type}, 'episode', 'episode artwork is available in the playlist' );
+    ok( -s "$dir/Covers/$_->{file}", 'gallery image exists locally' ) for ( $album, $show );
+
+    my $log = "$self->{temporary}/downloads";
+    is_deeply(
+        [ sort split /\n/, read_file($log) ],
+        [ sort ( $cover, $podcast ) ],
+        'downloads each cover once'
+    );
+    delete @$routes{qw(/playlists/mix/items /playlists/mix/items#2)};
+    unlink "$dir/index.html"           or die $!;
+    unlink "$dir/Covers/$show->{file}" or die $!;
+    $result = export_with_routes( $self, $routes );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    ok(
+        -s "$dir/index.html" && -s "$dir/Covers/$show->{file}",
+        'rebuilds gallery and missing cover from cache'
+    );
+    my @calls = split /\n/, read_file($log);
+    is_deeply( [ @calls[ 2 .. $#calls ] ], [$podcast], 'does not fetch archived covers again' );
+}
+
+sub retries_failed_artwork {
+    my ($self) = @_;
+    my $dir    = "$self->{temporary}/spotify-library";
+    my $cover  = 'https://i.scdn.co/image/album';
+    my $item   = entry( 'Song', 'track' );
+    $item->{track}{album}{images} = [ { url => $cover } ];
+    my $routes = {
+        '/me'           => { id                               => 'me' },
+        '/me/tracks'    => { %{ page( undef, $item ) }, total => 1 },
+        '/me/playlists' => page(undef),
+        $cover          => '<html>Error</html>',
+    };
+    isnt( export_with_routes( $self, $routes )->{returncode}, 0, 'an invalid image is reported' );
+    is( exported_rows("$dir/Liked Songs.csv")->[0][5], 'Song', 'a download failure leaves a complete CSV' );
+    is_deeply( gallery($dir)->[0]{groups}, [], 'no broken image link' );
+    $routes->{$cover} = "\xff\xd8\xffalbum";
+    my $result = export_with_routes( $self, $routes );
+    is( $result->{returncode},                  0, $result->{stderr} ) or return;
+    is( scalar @{ gallery($dir)->[0]{groups} }, 1, 'rerun repairs the missing image' );
+}
+
+sub preserves_unrelated_index {
+    my ($self) = @_;
+    my $dir = "$self->{temporary}/backup";
+    make_path($dir);
+    write_file( "$dir/index.html", 'Personal website' );
+    my $routes = {
+        '/me'           => { id                      => 'me' },
+        '/me/tracks'    => { %{ page(undef) }, total => 0 },
+        '/me/playlists' => page(undef),
+    };
+    isnt( export_with_routes( $self, $routes, $dir )->{returncode}, 0, 'reports an existing unrelated page' );
+    is( read_file("$dir/index.html"), 'Personal website', 'preserves unrelated content' );
 }
 
 sub interrupted_playlist {
@@ -380,6 +497,9 @@ sub refuses_another_spotify_account {
 run_cases(
     {
         exports_owned_playlists_and_likes          => \&exports_owned_playlists_and_likes,
+        archives_shared_artwork                    => \&archives_shared_artwork,
+        retries_failed_artwork                     => \&retries_failed_artwork,
+        preserves_unrelated_index                  => \&preserves_unrelated_index,
         resumes_playlist_after_page_failure        => \&resumes_playlist_after_page_failure,
         restarts_changed_playlist_before_resuming  => \&restarts_changed_playlist_before_resuming,
         rejects_a_playlist_changed_during_download => \&rejects_a_playlist_changed_during_download,

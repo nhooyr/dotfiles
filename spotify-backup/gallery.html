@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="spotify-backup">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Cover archive</title>
+<style>
+:root {
+  color-scheme: dark;
+  --lime: #cdf67a;
+  --bg: #111212;
+  --fg: #f7f7f3;
+  --dim: #a1a39f;
+  --border: #343634;
+  --pad: clamp(16px, 3.5vw, 72px);
+  --cell: 185px;
+  font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box }
+body { margin: 0; color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased }
+button, input, select { font: inherit; color: inherit }
+button, select, a { cursor: pointer }
+button, select { border: 0; background: none }
+button { padding: 0 }
+a { color: inherit }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none }
+:focus-visible, .picker:focus-within { outline: 2px solid var(--lime); outline-offset: 3px }
+[hidden] { display: none !important }
+
+header, nav, .line, .row, .logo, .picker, .find, .sizer, #art { display: flex; align-items: center }
+header, nav, .line { justify-content: space-between }
+header { padding: 36px var(--pad) 24px; gap: 22px; flex-wrap: wrap }
+.logo { gap: 8px; color: var(--lime); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; font-weight: 680 }
+.logo svg { width: 16px; height: 16px; fill: currentColor }
+.picker { position: relative; width: fit-content; gap: 12px; margin-top: 8px }
+h1 { font-size: clamp(34px, 3.7vw, 62px); font-weight: 680; letter-spacing: -.055em; line-height: 1.08; margin: 0; overflow-wrap: anywhere }
+#playlist { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0 }
+.picker svg { width: 24px; height: 24px; color: var(--dim) }
+.picker:hover svg { color: var(--lime) }
+#playlist:disabled, #playlist:disabled + svg { display: none }
+.find { border-radius: 24px; background: #212322; color: var(--dim); border: 1px solid var(--border); width: min(390px, 100%); padding: 0 14px; gap: 10px; height: 45px }
+.find:focus-within { border-color: var(--lime) }
+.find input { background: none; color: var(--fg); border: 0; outline: none; flex: 1; min-width: 0 }
+.find input::placeholder { color: #999c99 }
+kbd { border: 1px solid #434642; border-radius: 5px; padding: 2px 6px; font: 12px ui-monospace, monospace }
+
+nav { position: sticky; top: 0; background: var(--bg); z-index: 2; margin: 0 var(--pad); border-top: 1px solid var(--border); padding: 15px 0; gap: 10px; flex-wrap: wrap }
+#count { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px }
+b { color: var(--fg); font-weight: 600 }
+.row { gap: 8px; flex-wrap: wrap }
+#art { height: 35px; gap: 7px; padding: 0 12px; border-radius: 9px; color: #d6d9d5; font-size: 13px; font-weight: 500; border: 1px solid var(--border) }
+#art:hover, select:hover, .icon:hover, a.track:hover { background: #272926; color: white }
+#art[aria-pressed=true] { color: var(--lime); border-color: #637a43; background: #242d1a }
+select { height: 35px; font-weight: 500; font-size: 13px; border-radius: 9px; padding: 0 5px }
+option { background: #202221 }
+.sizer { gap: 7px; border-left: 1px solid var(--border); margin-left: 6px; padding-left: 16px; color: var(--dim) }
+.sizer input { width: 88px; accent-color: var(--lime); cursor: pointer }
+.sizer svg { width: 16px }
+
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cell)), 1fr)); gap: 24px 16px; padding: 8px var(--pad) 12px }
+.tile { text-align: left; min-width: 0; align-self: start; border-radius: 6px; content-visibility: auto; contain-intrinsic-block-size: auto 235px }
+img { width: 100%; aspect-ratio: 1; display: block; object-fit: contain }
+.tile img { border-radius: 6px; background: #1b1c1b; transition: filter .13s }
+.tile:hover img { filter: brightness(1.09) }
+.tile:hover .album { color: var(--lime) }
+.album, .artist { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4 }
+.album { font-weight: 600; letter-spacing: -.01em; margin-top: 9px }
+.artist { margin-top: 2px; color: var(--dim); font-size: 13px }
+#grid.art { gap: 5px }
+.art .tile img { border-radius: 2px }
+.art .album, .art .artist { display: none }
+#empty { text-align: center; margin: 10vh auto; color: var(--dim) }
+#reset { color: var(--lime); margin-top: 10px }
+footer { color: var(--dim); padding: 30px var(--pad); font-size: 12px; display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap }
+footer a { text-underline-offset: 4px }
+
+dialog { background: #191a1a; color: var(--fg); border: 1px solid var(--border); border-radius: 16px; width: min(1110px, 94vw); padding: 0; max-height: 94dvh; overflow: auto; box-shadow: 0 22px 95px #000a }
+dialog::backdrop { background: #060707e6 }
+body:has(dialog[open]) { overflow: hidden }
+.detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr) }
+.artframe { background: #0d0e0e; display: grid; place-items: center }
+#large { max-height: 85vh }
+aside { min-width: 0; display: flex; flex-direction: column; max-height: min(85vh, 56.4vw, 666px) }
+.line { padding: 16px 21px; gap: 6px }
+#counter { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums }
+.icon { height: 34px; width: 34px; display: grid; place-items: center; border-radius: 100%; color: #ddd }
+#meta { overflow: auto; padding: 12px 26px 26px; overflow-wrap: anywhere }
+h2 { margin: 0 0 8px; font-size: clamp(24px, 2.2vw, 36px); line-height: 1.1; letter-spacing: -.04em }
+#albumArtists { color: var(--dim); margin: 6px 0; line-height: 1.5 }
+h3 { font-size: 11px; color: var(--lime); letter-spacing: .11em; text-transform: uppercase; margin: 27px 0 11px }
+.track { display: flex; align-items: center; text-decoration: none; gap: 10px; border-top: 1px solid var(--border); padding: 13px 4px }
+.track small { display: block; color: var(--dim); margin-top: 4px; line-height: 1.4 }
+.track .num { flex: none; font: 11px ui-monospace, monospace; color: var(--dim); min-width: 30px }
+a.track::after { content: "↗"; margin-left: auto }
+#original { display: inline-block; font-size: 12px; text-decoration: none; color: var(--dim); margin-top: 20px }
+#original:hover { color: white }
+
+@media (max-width: 850px) {
+  header { padding-top: 24px; gap: 16px }
+  .find { width: min(345px, 100%) }
+  .sizer { display: none }
+  nav { padding: 12px 0 }
+  .detail { display: block }
+  aside { max-height: none }
+  #large { max-height: 49dvh }
+  #meta { padding: 0 20px 24px }
+  .line { padding: 9px 14px }
+  h3 { margin-top: 20px }
+  #grid { gap: 18px 12px; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)) }
+}
+@media (max-width: 645px) {
+  header { padding-bottom: 16px }
+  .find { width: 100%; height: 41px }
+  .find kbd { display: none }
+  nav { gap: 8px }
+  nav .row { width: 100%; justify-content: space-between; gap: 5px }
+  #art { padding: 0 10px }
+  #sort { padding: 0; max-width: 125px }
+  #count { font-size: 12px }
+  #grid { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #grid.art { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.6 12.4C-3 5.6 6.2-1.9 12 5.6 17.8-1.9 27 5.6 20.4 12.4Z"/></svg>
+      Cover archive
+    </div>
+    <div class="picker">
+      <h1 id="heading"></h1>
+      <select id="playlist" aria-label="Choose playlist"></select>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>
+    </div>
+  </div>
+  <label class="find">
+    <svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+    <input id="query" type="search" aria-label="Search songs, artists, and albums" placeholder="Search songs, artists, or albums" spellcheck="false" autocomplete="off">
+    <kbd>/</kbd>
+  </label>
+</header>
+<nav aria-label="Cover controls">
+  <div id="count" aria-live="polite"></div>
+  <div class="row">
+    <select id="sort" aria-label="Sort covers">
+      <option value="forward">Playlist order</option>
+      <option value="reverse">Reverse order</option>
+      <option value="album">Album A–Z</option>
+      <option value="artists">Artist A–Z</option>
+      <option value="random">Shuffle</option>
+    </select>
+    <button id="art" aria-pressed="false" title="Toggle cover captions">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m4 17 6-6 4 4 3-3 4 4"/><circle cx="15.5" cy="8.5" r="1.3"/></svg>
+      Art only
+    </button>
+    <label class="sizer" title="Cover size">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      <input type="range" id="zoom" min="104" max="350" value="185" aria-label="Cover size">
+    </label>
+  </div>
+</nav>
+<main id="grid" aria-label="Album covers"></main>
+<div id="empty" hidden>No covers found.<br><button id="reset">Clear search</button></div>
+<footer>
+  <span>Spotify · Cover archive</span>
+  <a id="csv" download>Download playlist CSV ↓</a>
+</footer>
+<dialog id="viewer" aria-labelledby="albumName">
+  <div class="detail">
+    <div class="artframe"><img id="large" alt=""></div>
+    <aside>
+      <div class="line">
+        <div class="row">
+          <button class="icon" id="prev" aria-label="Previous cover" title="Previous (←)">
+            <svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg>
+          </button>
+          <span id="counter"></span>
+          <button class="icon" id="next" aria-label="Next cover" title="Next (→)">
+            <svg viewBox="0 0 24 24"><path d="m10 5 7 7-7 7"/></svg>
+          </button>
+        </div>
+        <button class="icon" autofocus id="close" aria-label="Close viewer" title="Close (Esc)">
+          <svg viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></svg>
+        </button>
+      </div>
+      <div id="meta">
+        <h2 id="albumName"></h2>
+        <p id="albumArtists"></p>
+        <h3 id="tracksHeading"></h3>
+        <div id="songs"></div>
+        <a id="original" target="_blank" rel="noopener">Open full-size image ↗</a>
+      </div>
+    </aside>
+  </div>
+</dialog>
+<script id="archive" type="application/json">__DATA__</script>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const archive = JSON.parse($('archive').textContent)
+const number = n => n.toLocaleString('en-CA')
+const count = (n, noun) => number(n) + ' ' + noun + (n === 1 ? '' : 's')
+const date = new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
+const collator = new Intl.Collator('en', { sensitivity: 'base', numeric: true })
+const clean = s => s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  .replace(/[’‘]/g, "'").replace(/ł/g, 'l').replace(/ø/g, 'o')
+const artists = s => (s.artists || '').replaceAll('; ', ', ')
+const album = s => s.album || s.title
+const cover = group => 'Covers/' + encodeURIComponent(group.file)
+let playlist, view, current, shown
+
+function element(tag, cls, text) {
+  const node = document.createElement(tag)
+  if (cls) node.className = cls
+  if (text != null) node.textContent = text
+  return node
+}
+
+function choosePlaylist() {
+  playlist = archive[$('playlist').selectedIndex]
+  $('heading').textContent = playlist.name
+  document.title = playlist.name + ' · Cover archive'
+  $('csv').href = encodeURIComponent(playlist.file)
+  $('sort').options[0].textContent = playlist.id ? 'Playlist order' : 'Newest likes'
+  $('sort').options[1].textContent = playlist.id ? 'Reverse order' : 'Oldest likes'
+  $('query').value = ''
+  render()
+}
+
+function render() {
+  const terms = clean($('query').value).split(/\s+/).filter(Boolean)
+  const sort = $('sort').value
+  view = []
+  let hits = 0
+  for (const group of playlist.groups) {
+    const matches = terms.length ? group.songs.filter(song => {
+      song.keys ??= clean([song.title, song.artists, song.album, song.p].join(' '))
+      return terms.every(term => song.keys.includes(term))
+    }) : group.songs
+    if (!matches.length) continue
+    const first = matches.at(sort === 'reverse' ? -1 : 0)
+    view.push({ group, first, matches })
+    hits += matches.length
+  }
+  if (sort === 'random') {
+    for (let i = view.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      const swap = view[i]
+      view[i] = view[j]
+      view[j] = swap
+    }
+  } else if (sort === 'forward') {
+    view.sort((a, b) => a.first.p - b.first.p)
+  } else if (sort === 'reverse') {
+    view.sort((a, b) => b.first.p - a.first.p)
+  } else {
+    const key = sort === 'album' ? album : artists
+    view.sort((a, b) => collator.compare(key(a.first), key(b.first)))
+  }
+  $('count').replaceChildren(element('b', '', count(view.length, 'cover')), ' · ' + count(hits, playlist.id ? 'item' : 'song'))
+  $('empty').hidden = view.length > 0
+  $('reset').hidden = !terms.length
+  $('grid').replaceChildren()
+  shown = 0
+  window.scrollTo(0, 0)
+  loadNext()
+}
+
+function loadNext() {
+  more.disconnect()
+  const batch = document.createDocumentFragment()
+  const end = Math.min(shown + 96, view.length)
+  for (let i = shown; i < end; i++) {
+    const { group, first } = view[i]
+    const tile = element('button', 'tile')
+    tile.title = [album(first), artists(first)].filter(Boolean).join(' — ')
+    tile.setAttribute('aria-label', tile.title + ' · ' + count(group.songs.length, playlist.id ? 'item' : 'song'))
+    const image = element('img')
+    image.alt = ''
+    image.loading = 'lazy'
+    image.decoding = 'async'
+    image.src = cover(group)
+    tile.append(image, element('span', 'album', album(first)), element('span', 'artist', artists(first)))
+    tile.onclick = () => openAt(i)
+    batch.appendChild(tile)
+  }
+  shown = end
+  $('grid').appendChild(batch)
+  if (shown < view.length) more.observe(document.querySelector('footer'))
+}
+
+function track(song, first) {
+  const row = element(song.id ? 'a' : 'div', 'track')
+  if (song.id) {
+    row.href = 'https://open.spotify.com/' + song.type + '/' + song.id
+    row.target = '_blank'
+    row.rel = 'noopener noreferrer'
+    row.title = 'Open in Spotify'
+  }
+  const words = element('span', '', song.title)
+  const details = []
+  if (song.artists && song.artists !== first.artists) details.push(artists(song))
+  if (song.album && song.album !== first.album) details.push(song.album)
+  if (song.date && Number.isFinite(Date.parse(song.date))) details.push(date.format(new Date(song.date)))
+  if (details.length) words.appendChild(element('small', '', details.join(' · ')))
+  row.append(element('span', 'num', song.p), words)
+  return row
+}
+
+function openAt(index) {
+  if (!view.length) return
+  current = (index + view.length) % view.length
+  const { group, first, matches } = view[current]
+  $('large').src = cover(group)
+  $('large').alt = album(first) + ' artwork'
+  $('original').href = cover(group)
+  $('albumName').textContent = album(first)
+  $('albumArtists').textContent = artists(first)
+  $('counter').textContent = number(current + 1) + ' / ' + number(view.length)
+  $('tracksHeading').textContent = count(group.songs.length, playlist.id ? 'item' : 'liked song')
+  const ordered = new Set([...matches, ...group.songs])
+  $('songs').replaceChildren(...Array.from(ordered, song => track(song, first)))
+  if (!$('viewer').open) $('viewer').showModal()
+  $('viewer').scrollTop = 0
+  $('meta').scrollTop = 0
+}
+
+const more = new IntersectionObserver(entries => {
+  if (entries[0].isIntersecting && shown < view.length) loadNext()
+}, { rootMargin: '100% 0px' })
+
+$('art').onclick = () => $('art').setAttribute('aria-pressed', $('grid').classList.toggle('art'))
+$('zoom').oninput = e => document.documentElement.style.setProperty('--cell', e.target.value + 'px')
+$('playlist').onchange = choosePlaylist
+$('query').oninput = render
+$('sort').onchange = render
+$('reset').onclick = () => {
+  $('query').value = ''
+  render()
+  $('query').focus()
+}
+$('prev').onclick = () => openAt(current - 1)
+$('next').onclick = () => openAt(current + 1)
+$('close').onclick = () => $('viewer').close()
+$('viewer').onclick = e => { if (e.target === $('viewer')) $('viewer').close() }
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.metaKey || e.ctrlKey) return
+  if ($('viewer').open) {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault()
+      openAt(current + (e.key === 'ArrowLeft' ? -1 : 1))
+    }
+  } else if (e.key === '/' && document.activeElement !== $('query')) {
+    e.preventDefault()
+    $('query').focus()
+    $('query').select()
+  } else if (document.activeElement === $('query') && e.key === 'Enter') {
+    openAt(0)
+  }
+})
+
+const names = new Set()
+archive.sort((a, b) => Number(!!a.id) - Number(!!b.id) || collator.compare(a.name, b.name))
+for (const { name, id } of archive) {
+  const label = names.has(name) ? name + ' [' + id + ']' : name
+  $('playlist').add(new Option(label, id))
+  names.add(name)
+}
+$('playlist').disabled = archive.length === 1
+choosePlaylist()
+</script>
+</body>
+</html>

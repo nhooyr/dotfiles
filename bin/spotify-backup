@@ -5,6 +5,7 @@ use Digest::SHA qw(sha256 sha256_hex);
 use Encode      qw(decode_utf8 encode_utf8 FB_CROAK);
 use Fcntl       qw(:flock);
 use File::Path  qw(make_path remove_tree);
+use FindBin     qw($RealBin);
 use IO::Socket::INET;
 use MIME::Base64   qw(encode_base64url);
 use File::Basename qw(dirname);
@@ -20,6 +21,9 @@ Usage: spotify-backup [-h|--help] [DIRECTORY]
 Export Liked Songs and every playlist you own to separate UTF-8 CSV files.
 DIRECTORY defaults to spotify-library. Liked Songs.csv holds saved songs.
 Playlist filenames include their Spotify ID to distinguish duplicate names.
+Open DIRECTORY/index.html to browse the cover gallery offline. Keep Covers/
+beside it. Playlists share images and reruns fetch only missing covers.
+The first run on a CSV-only backup refreshes playlist data to get artwork.
 
 Rerun with the same directory after an interruption. The hidden .spotify-export
 folder keeps completed pages until the playlist CSV is ready. A rerun checks
@@ -236,9 +240,7 @@ sub api_post {
 
 sub import_uris {
     my ($file) = @_;
-    open my $in, '<:raw', $file or die "spotify-backup: $file: $!\n";
-    local $/;
-    my $csv = <$in> // '';
+    my $csv = read_file($file) // '';
     $csv =~ s/\A\xef\xbb\xbf//;
     $csv .= "\n" unless $csv =~ /\n\z/;
 
@@ -293,20 +295,21 @@ if ( defined $import ) {
     exit 0;
 }
 
-authorize() unless $access_token;
-
-sub load_json {
+sub read_file {
     my ($file) = @_;
     open my $in, '<:raw', $file or die "spotify-backup: $file: $!\n";
     local $/;
-    return decode_json(<$in>);
+    return scalar <$in>;
 }
 
-sub save_json {
+sub load_json { return decode_json( read_file(shift) ); }
+sub save_json { save_file( $_[0], encode_json( $_[1] ) ); }
+
+sub save_file {
     my ( $file, $data ) = @_;
     my $out = File::Temp->new( DIR => dirname($file) );
-    print {$out} encode_json($data) or die "spotify-backup: $file: $!\n";
-    close $out                      or die "spotify-backup: $file: $!\n";
+    print {$out} $data or die "spotify-backup: $file: $!\n";
+    close $out         or die "spotify-backup: $file: $!\n";
     rename $out->filename, $file or die "spotify-backup: $file: $!\n";
 }
 
@@ -324,21 +327,24 @@ sub write_row {
 
 sub csv_page {
     my ( $page, $key ) = @_;
-    my @rows;
+    my ( @rows, @images );
     for my $entry ( @{ $page->{items} // die "spotify-backup: no items in page\n" } ) {
         my $item = $entry->{$key} // {};
-        my ( $artists, $album );
+        my ( $artists, $album, $image );
         if ( ( $item->{type} // '' ) eq 'episode' ) {
             $artists = $item->{show}{publisher};
             $album   = $item->{show}{name};
+            $image   = $item->{images}[0]{url} // $item->{show}{images}[0]{url};
         }
         else {
             $artists = join( '; ', map { $_->{name} } @{ $item->{artists} // [] } );
             $album   = $item->{album}{name};
+            $image   = $item->{album}{images}[0]{url};
         }
-        push @rows, [ $entry->{added_at}, $item->{type}, $item->{name}, $artists, $album, $item->{uri} ];
+        push @rows,   [ $entry->{added_at}, $item->{type}, $item->{name}, $artists, $album, $item->{uri} ];
+        push @images, $image;
     }
-    return { rows => \@rows, next => $page->{next} };
+    return { rows => \@rows, images => \@images, next => $page->{next} };
 }
 
 sub likes_head {
@@ -354,12 +360,16 @@ sub playlist_revision {
     return sha256_hex( encode_json( [ $snapshot, $playlist->{name} // '' ] ) );
 }
 
-my $dir   = $ARGV[0] // 'spotify-library';
-my $cache = "$dir/.spotify-export";
+my $dir     = $ARGV[0] // 'spotify-library';
+my $cache   = "$dir/.spotify-export";
+my $gallery = "$dir/index.html";
 make_path($cache);
 open my $lock, '>>', "$cache/lock" or die "spotify-backup: $cache/lock: $!\n";
 flock( $lock, LOCK_EX | LOCK_NB ) or die "spotify-backup: another export is using $dir\n";
+die "spotify-backup: refusing to overwrite unrelated $gallery\n"
+  if -e $gallery && read_file($gallery) !~ /<meta name="generator" content="spotify-backup">/;
 
+authorize() unless $access_token;
 $owner = api_get("$api/me")->{id} // die "spotify-backup: missing Spotify user ID\n";
 my $manifest = "$cache/library.json";
 my $library;
@@ -380,11 +390,13 @@ sub export_playlist {
     $filename =~ s/^\./_./;
     $filename .= " [$id]" if length $id;
     $filename .= '.csv';
-    my $target = "$dir/" . encode_utf8($filename);
-    my $pages  = "$cache/$key";
-    my $done   = $library->{playlists}{$key};
+    my $target  = "$dir/" . encode_utf8($filename);
+    my $pages   = "$cache/$key";
+    my $artwork = "$cache/$key.json";
+    my $done    = $library->{playlists}{$key};
 
-    if ( $done && $done->{revision} eq $revision && $done->{file} eq $filename && -f $target ) {
+    if ( $done && $done->{revision} eq $revision && $done->{file} eq $filename && -f $target && -f $artwork )
+    {
         remove_tree($pages) if -d $pages;
         return;
     }
@@ -396,17 +408,32 @@ sub export_playlist {
     my $position = 0;
     my $url      = $first_url;
     my $n        = 0;
+    my %songs;
+
     for ( ; $url ; $n++ ) {
         my $file = "$pages/$revision-$n.json";
-        my $page;
-        if ( -e $file ) {
-            $page = load_json($file);
-        }
-        else {
+        my $page = -e $file ? load_json($file) : undef;
+        unless ( $page && $page->{images} ) {
             $page = $n == 0 && $first_page ? $first_page : csv_page( api_get($url), $id ? 'item' : 'track' );
             save_json( $file, $page );
         }
-        write_row( $csv, $name, $id, ++$position, @$_ ) for @{ $page->{rows} };
+        for my $i ( 0 .. $#{ $page->{rows} } ) {
+            my $row = $page->{rows}[$i];
+            write_row( $csv, $name, $id, ++$position, @$row );
+            my $image = $page->{images}[$i] or next;
+            my ( $date, $type, $title, $artists, $album, $uri ) = @$row;
+            my ($item_id) = ( $uri // '' ) =~ /\Aspotify:(?:track|episode):([A-Za-z0-9]+)\z/;
+            push @{ $songs{$image} },
+              {
+                p       => $position,
+                id      => $item_id // '',
+                type    => $type,
+                date    => $date,
+                title   => $title,
+                artists => $artists,
+                album   => $album
+              };
+        }
         $url = $page->{next};
     }
     write_row( $csv, $name, $id, ('') x 7 ) unless $position;
@@ -429,9 +456,90 @@ sub export_playlist {
             unlink $old or die "spotify-backup: $old: $!\n";
         }
     }
+    save_json( $artwork, { name => $name, id => $id, songs => \%songs } );
     $library->{playlists}{$key} = { revision => $revision, file => $filename };
     save_json( $manifest, $library );
     remove_tree($pages);
+}
+
+sub image_extension {
+    my ($file) = @_;
+    open my $in, '<:raw', $file or return;
+    read( $in, my $bytes, 12 ) or return;
+    return 'jpg'  if $bytes =~ /\A\xff\xd8\xff/;
+    return 'png'  if $bytes =~ /\A\x89PNG\r\n\x1a\n/;
+    return 'webp' if $bytes =~ /\ARIFF....WEBP/s;
+    return;
+}
+
+sub download_covers {
+    my ($urls) = @_;
+    my $covers = "$dir/Covers";
+    make_path($covers);
+    my ( %files, @missing );
+    my $skipped = 0;
+    for my $url ( sort keys %$urls ) {
+        unless ( $url =~ m{\Ahttps://[\w.-]+\.(?:scdn\.co|spotifycdn\.com)/}i ) {
+            ++$skipped;
+            next;
+        }
+        my $hash = sha256_hex($url);
+        my ($file) = grep { -s "$covers/$_" } map { "$hash.$_" } qw(jpg png webp);
+        if ($file) {
+            $files{$url} = $file;
+        }
+        else {
+            push @missing, [ $url, $hash ];
+        }
+    }
+    warn "spotify-backup: skipped $skipped images outside Spotify's image hosts\n" if $skipped;
+    printf STDERR "Downloading %d new covers\n", scalar @missing if @missing;
+    while (@missing) {
+        my @batch = splice @missing, 0, 64;
+        my $temp  = File::Temp->newdir( DIR => $covers );
+
+        # Keep the Spotify bearer token off CDN requests. Publish only complete images.
+        my @args   = map { ( '--output', "$temp/$_->[1]", '--url', $_->[0] ) } @batch;
+        my $status = system(
+            'curl', qw(--disable --silent --show-error --fail --remove-on-error
+              --globoff --parallel --parallel-max 8 --retry 2 --max-time 30), @args
+        );
+        die "spotify-backup: cover download interrupted\n" if $status == -1 || $status & 127;
+        for my $pair (@batch) {
+            my ( $url, $hash ) = @$pair;
+            my $extension = image_extension("$temp/$hash") or next;
+            my $file      = "$hash.$extension";
+            rename "$temp/$hash", "$covers/$file" or die "spotify-backup: $file: $!\n";
+            $files{$url} = $file;
+        }
+    }
+    return ( \%files, keys(%$urls) - keys(%files) - $skipped );
+}
+
+sub write_gallery {
+    my $html = read_file("$RealBin/../spotify-backup/gallery.html");
+    my ( @playlists, %urls );
+    for my $key ( sort keys %{ $library->{playlists} } ) {
+        my $file = "$cache/$key.json";
+        next unless -f $file;
+        my $playlist = load_json($file);
+        $playlist->{file} = $library->{playlists}{$key}{file};
+        $urls{$_} = 1 for keys %{ $playlist->{songs} };
+        push @playlists, $playlist;
+    }
+    my ( $files, $failed ) = download_covers( \%urls );
+    for my $playlist (@playlists) {
+        my $songs = delete $playlist->{songs};
+        $playlist->{groups} = [
+            map  { { file => $files->{$_}, songs => $songs->{$_} } }
+            grep { exists $files->{$_} } sort keys %$songs
+        ];
+    }
+    my $data = encode_json( \@playlists );
+    $data =~ s/</\\u003c/g;    # Keep playlist and song names inside the JSON script tag.
+    $html =~ s/__DATA__/$data/ or die "spotify-backup: invalid gallery template\n";
+    save_file( $gallery, $html );
+    die "spotify-backup: $failed covers unavailable. Rerun to retry missing covers.\n" if $failed;
 }
 
 my $url = "$api/me/tracks?limit=50";
@@ -454,3 +562,4 @@ while ($url) {
     }
     $url = $page->{next};
 }
+write_gallery();
