@@ -2,7 +2,7 @@
 use strict;
 use warnings;
 use Digest::SHA qw(sha256 sha256_hex);
-use Encode      qw(encode_utf8);
+use Encode      qw(decode_utf8 encode_utf8 FB_CROAK);
 use Fcntl       qw(:flock);
 use File::Path  qw(make_path remove_tree);
 use IO::Socket::INET;
@@ -15,6 +15,7 @@ use JSON::PP     qw(decode_json encode_json);
 
 my $usage = <<'HELP';
 Usage: spotify-backup [-h|--help] [DIRECTORY]
+       spotify-backup --import FILE.csv --name NAME
 
 Export Liked Songs and every playlist you own to separate UTF-8 CSV files.
 DIRECTORY defaults to spotify-library. Liked Songs.csv holds saved songs.
@@ -41,13 +42,28 @@ Each item keeps its playlist position, including duplicates. Unavailable items
 have blank metadata. An empty playlist has one row with a blank position.
 The Liked Songs collection has a blank playlist ID.
 
-  -h, --help  Show this help.
+Import creates a new private playlist. It reads the uri column in CSV order,
+including duplicate tracks and episodes, and skips local or unavailable items.
+Each import asks for playlist-modify-private access in your browser without
+saving the write token. An explicit SPOTIFY_ACCESS_TOKEN needs that scope instead.
+If an import stops, check the printed playlist link before running it again.
+
+  --import FILE  Read a Spotify backup CSV instead of exporting.
+  --name NAME    Name the new private playlist.
+  -h, --help     Show this help.
 HELP
-my $help;
+my ( $help, $import, $import_name );
 Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
-GetOptions( 'h|help' => \$help ) or exit 2;
+GetOptions( 'h|help' => \$help, 'import=s' => \$import, 'name=s' => \$import_name ) or exit 2;
 if ($help) { print $usage; exit 0; }
-die $usage if @ARGV > 1;
+if ( defined $import ) {
+    die $usage if @ARGV || !length $import || !defined $import_name;
+    $import_name = decode_utf8( $import_name, FB_CROAK );
+    die $usage unless $import_name =~ /\S/;
+}
+else {
+    die $usage if @ARGV > 1 || defined $import_name;
+}
 umask 0077;
 
 my $token_url = 'https://accounts.spotify.com/api/token';
@@ -96,15 +112,19 @@ sub browser_token {
     my $state    = encode_base64url( substr( $entropy, 0, 32 ) );
     my $verifier = encode_base64url( substr( $entropy, 32 ) );
     my $query    = oauth_form(
-        client_id             => $client_id,
-        response_type         => 'code',
-        redirect_uri          => $redirect,
-        scope                 => 'user-library-read playlist-read-private playlist-read-collaborative',
+        client_id     => $client_id,
+        response_type => 'code',
+        redirect_uri  => $redirect,
+        scope         => defined $import
+        ? 'playlist-modify-private'
+        : 'user-library-read playlist-read-private playlist-read-collaborative',
         state                 => $state,
         code_challenge_method => 'S256',
         code_challenge        => encode_base64url( sha256($verifier) ),
     );
-    print STDERR "Opening Spotify in your browser for read-only access to your library.\n";
+    print STDERR defined $import
+      ? "Opening Spotify in your browser to create a private playlist.\n"
+      : "Opening Spotify in your browser for read-only access to your library.\n";
     system( 'open', "https://accounts.spotify.com/authorize?$query" ) == 0
       or die "Could not open the Spotify sign-in page\n";
 
@@ -165,6 +185,12 @@ sub authorize {
     my $saved = -e $file ? load_json($file) : {};
     $client_id ||= $saved->{client_id};
     die "spotify-backup: set SPOTIFY_CLIENT_ID for the first sign-in (see --help)\n" unless $client_id;
+    if ( defined $import ) {
+        my $auth = browser_token($client_id);
+        $access_token = $auth->{access_token}
+          or die "spotify-backup: Spotify did not return an access token\n";
+        return;
+    }
     my $refresh = ( $saved->{client_id} // '' ) eq $client_id ? $saved->{refresh_token} : undef;
     my $auth;
 
@@ -188,8 +214,6 @@ sub authorize {
     }
 }
 
-authorize() unless $access_token;
-
 sub api_get {
     my ($url) = @_;
     die "spotify-backup: unexpected Spotify page URL\n" unless index( $url, "$api/" ) == 0;
@@ -201,6 +225,75 @@ sub api_get {
     }
     return curl_json( @request, $url );
 }
+
+sub api_post {
+    my ( $path, $body ) = @_;
+
+    # Retrying a write after losing the response could duplicate a playlist or batch.
+    return curl_json( "Authorization: Bearer $access_token\nContent-Type: application/json\n",
+        '--header', '@-', '--data-binary', encode_json($body), "$api/$path" );
+}
+
+sub import_uris {
+    my ($file) = @_;
+    open my $in, '<:raw', $file or die "spotify-backup: $file: $!\n";
+    local $/;
+    my $csv = <$in> // '';
+    $csv =~ s/\A\xef\xbb\xbf//;
+    $csv .= "\n" unless $csv =~ /\n\z/;
+
+    # Quoted fields can span lines. Validate every record before creating anything.
+    my ( @fields, @uris, $column, $position, $width );
+    my ( $skipped, $record ) = ( 0, 0 );
+    while ( $csv =~ /\G(?:"((?:[^"]|"")*)"|([^,"\r\n]*))(,|\r?\n)/gc ) {
+        my ( $field, $separator ) = ( $1 // $2, $3 );
+        $field =~ s/""/"/g;
+        push @fields, $field;
+        next if $separator eq ',';
+        my @row = splice @fields;
+        ++$record;
+        if ( $record == 1 ) {
+            $width = @row;
+            my @columns = grep { $row[$_] eq 'uri' } 0 .. $#row;
+            die "spotify-backup: expected one uri column in $file\n" unless @columns == 1;
+            $column = $columns[0];
+            ($position) = grep { $row[$_] eq 'position' } 0 .. $#row;
+            next;
+        }
+        die "spotify-backup: wrong field count in CSV record $record\n" unless @row == $width;
+        my $uri = $row[$column];
+        next if $uri eq '' && defined $position && $row[$position] eq '';    # Empty playlist marker
+        if ( $uri eq '' || $uri =~ /\Aspotify:local:/ ) {
+            ++$skipped;
+            next;
+        }
+        die "spotify-backup: invalid Spotify URI in CSV record $record\n"
+          unless $uri =~ /\Aspotify:(?:track|episode):[a-zA-Z0-9]{22}\z/;
+        push @uris, $uri;
+    }
+    die "spotify-backup: malformed CSV in $file\n"                       if ( pos($csv) // 0 ) != length $csv;
+    warn "spotify-backup: skipped $skipped unavailable or local items\n" if $skipped;
+    die "spotify-backup: no tracks or episodes in $file\n" unless @uris || ( $record == 2 && !$skipped );
+    return @uris;
+}
+
+if ( defined $import ) {
+    my @uris = import_uris($import);
+    authorize() unless $access_token;
+    my $id = api_post( 'me/playlists', { name => $import_name, public => JSON::PP::false } )->{id} // '';
+    die "spotify-backup: missing or invalid new playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
+    my $link = "https://open.spotify.com/playlist/$id";
+    print STDERR "Created private playlist $link\n";
+    my $total = @uris;
+    while (@uris) {
+        my @batch = splice @uris, 0, 100;
+        api_post( "playlists/$id/items", { uris => \@batch } );
+        printf STDERR "Added %d of %d items\n", $total - @uris, $total;
+    }
+    exit 0;
+}
+
+authorize() unless $access_token;
 
 sub load_json {
     my ($file) = @_;
