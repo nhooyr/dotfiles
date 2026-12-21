@@ -253,7 +253,7 @@ sub archives_shared_artwork {
         [ sort ( $cover, $podcast ) ],
         'downloads each cover once'
     );
-    delete @$routes{qw(/playlists/mix/items /playlists/mix/items#2)};
+    delete @$routes{ '/playlists/mix/items', '/playlists/mix/items#2' };
     unlink "$dir/index.html"           or die $!;
     unlink "$dir/Covers/$show->{file}" or die $!;
     $result = export_with_routes( $self, $routes );
@@ -285,6 +285,94 @@ sub retries_failed_artwork {
     my $result = export_with_routes( $self, $routes );
     is( $result->{returncode},                  0, $result->{stderr} ) or return;
     is( scalar @{ gallery($dir)->[0]{groups} }, 1, 'rerun repairs the missing image' );
+}
+
+sub gallery_from_saved_csv {
+    my ($self) = @_;
+    delete $self->{env}{SPOTIFY_ACCESS_TOKEN};
+    my $dir = "$self->{temporary}/archive";
+    make_path($dir);
+    my $file    = "$dir/Liked Songs.csv";
+    my $track   = '0123456789abcdefghijkl';
+    my $episode = 'abcdefghijkl0123456789';
+    my $csv =
+        "playlist,playlist_id,position,added_at,type,title,title_english,artists,album,uri\r\n"
+      . qq{Liked Songs,,1,,track,"Été, ""live""\nencore",Summer,Zoë,Live,spotify:track:$track\r\n}
+      . "Liked Songs,,2,,,,,,,\r\n"
+      . "Liked Songs,,3,,track,Demo,,Band,,spotify:local:Band::Demo:60\r\n"
+      . "Liked Songs,,4,,episode,Pilot,,Station,Series,spotify:episode:$episode\r\n"
+      . "Liked Songs,,5,,track,Repeat,,Zoë,Live,spotify:track:$track\r\n";
+    write_file( $file, $csv );
+    my @args     = ( '--gallery', $file, $dir );
+    my $base     = 'https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2F';
+    my $song_url = $base . "track%2F$track";
+    my $show_url = $base . "episode%2F$episode";
+    my $cover    = 'https://i.scdn.co/image/album';
+    my $podcast  = 'https://image-cdn-ak.spotifycdn.com/image/podcast';
+    my $routes   = {
+        $song_url => encode_json( { thumbnail_url => $cover } ),
+        $cover    => "\xff\xd8\xffalbum",
+        $podcast  => "\xff\xd8\xffpodcast",
+    };
+    isnt( export_with_routes( $self, $routes, @args )->{returncode}, 0, 'reports missing episode lookup' );
+    is( read_file($file), $csv, 'a failed lookup preserves the source CSV' );
+    $routes->{$show_url} = encode_json( { thumbnail_url => $podcast } );
+    my $result = export_with_routes( $self, $routes, @args );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    my ($likes) = @{ gallery($dir) };
+    my @songs = sort { $a->{p} <=> $b->{p} } map { @{ $_->{songs} } } @{ $likes->{groups} };
+    is_deeply(
+        [ map { [ $_->{p}, $_->{id} ] } @songs ],
+        [ [ 1, $track ], [ 4, $episode ], [ 5, $track ] ],
+        'skips unavailable and local items without renumbering or losing duplicates'
+    );
+    is( $songs[0]{title}, "Été, \"live\"\nencore", 'uses the original multiline title from the saved CSV' );
+    ok( -s "$dir/Covers/$_->{file}", 'saved playlist has local artwork' ) for @{ $likes->{groups} };
+    unlink "$dir/index.html" or die $!;
+    $result = export_with_routes( $self, {}, @args );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    ok( -s "$dir/index.html", 'rebuilds the gallery offline' );
+    is_deeply(
+        [ sort split /\n/, read_file("$self->{temporary}/downloads") ],
+        [ sort ( $song_url, $show_url, $show_url, $cover, $podcast ) ],
+        'only the failed lookup is repeated'
+    );
+    is( read_file($file), $csv, 'generating beside Liked Songs.csv never replaces it' );
+    ok( !-e "$self->{temporary}/browser-opened", 'the gallery needs no sign-in' );
+}
+
+sub rejects_malformed_gallery_csv {
+    my ($self) = @_;
+    my $dir = $self->{temporary};
+    write_file( "$dir/source.csv",
+            "playlist,playlist_id,position,added_at,type,title,artists,album,uri\n"
+          . "Old,,1,,track,Song,Band,Record,spotify:track:0123456789abcdefghijkl\n"
+          . "Old,,2,,track,\"unfinished" );
+    my $result = export_with_routes( $self, {}, '--gallery', 'source.csv', 'gallery' );
+    isnt( $result->{returncode}, 0, 'rejects a broken CSV' );
+    ok( !-e "$dir/downloads", 'checks the entire CSV before looking up any artwork' );
+}
+
+sub keeps_csv_gallery_separate {
+    my ($self) = @_;
+    my $dir    = $self->{temporary};
+    my $routes = {
+        '/me'           => { id                      => 'me' },
+        '/me/tracks'    => { %{ page(undef) }, total => 0 },
+        '/me/playlists' => page(undef),
+    };
+    my $result = export_with_routes( $self, $routes, 'live' );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    my @args = ( '--gallery', 'live/Liked Songs.csv' );
+    $result = export_with_routes( $self, {}, @args, 'saved' );
+    is( $result->{returncode}, 0, $result->{stderr} ) or return;
+    my $live  = read_file("$dir/live/index.html");
+    my $saved = read_file("$dir/saved/index.html");
+    isnt( export_with_routes( $self, $routes, @args, 'live' )->{returncode}, 0, 'protects the live gallery' );
+    isnt( export_with_routes( $self, $routes, 'saved' )->{returncode}, 0, 'protects the saved gallery' );
+    is( read_file("$dir/live/index.html"),  $live,  'the live gallery is unchanged' );
+    is( read_file("$dir/saved/index.html"), $saved, 'the saved gallery is unchanged' );
+    ok( !-e "$dir/saved/Liked Songs.csv", 'the saved gallery never starts a library export' );
 }
 
 sub preserves_unrelated_index {
@@ -499,6 +587,9 @@ run_cases(
         exports_owned_playlists_and_likes          => \&exports_owned_playlists_and_likes,
         archives_shared_artwork                    => \&archives_shared_artwork,
         retries_failed_artwork                     => \&retries_failed_artwork,
+        gallery_from_saved_csv                     => \&gallery_from_saved_csv,
+        rejects_malformed_gallery_csv              => \&rejects_malformed_gallery_csv,
+        keeps_csv_gallery_separate                 => \&keeps_csv_gallery_separate,
         preserves_unrelated_index                  => \&preserves_unrelated_index,
         resumes_playlist_after_page_failure        => \&resumes_playlist_after_page_failure,
         restarts_changed_playlist_before_resuming  => \&restarts_changed_playlist_before_resuming,

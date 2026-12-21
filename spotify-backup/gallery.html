@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="generator" content="spotify-backup">
+<meta name="generator" content="__GENERATOR__">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
@@ -225,7 +225,8 @@ function choosePlaylist() {
   playlist = archive[$('playlist').selectedIndex]
   $('heading').textContent = playlist.name
   document.title = playlist.name + ' · Cover archive'
-  $('csv').href = encodeURIComponent(playlist.file)
+  $('csv').hidden = !playlist.file
+  if (playlist.file) $('csv').href = encodeURIComponent(playlist.file)
   $('sort').options[0].textContent = playlist.id ? 'Playlist order' : 'Newest likes'
   $('sort').options[1].textContent = playlist.id ? 'Reverse order' : 'Oldest likes'
   $('query').value = ''
