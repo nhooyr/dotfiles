@@ -45,7 +45,7 @@ local function find_line(lines, pattern, start)
 	end
 end
 
-local function add_stat(block)
+local function add_numstat(block)
 	local lines = vim.api.nvim_buf_get_lines(0, block.finish, -1, false)
 	local first = find_line(lines, '^diff %-%-git ', 1)
 	if not first then return end
@@ -56,35 +56,42 @@ local function add_stat(block)
 	for _, strip in ipairs(unprefixed and { 0, 1 } or { 1, 0 }) do
 		result = vim.system({
 			'git', '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotePath=true',
-			'apply', '--stat', '--numstat', '-p' .. strip,
+			'apply', '--numstat', '-p' .. strip,
 		}, { stdin = patch, text = true, cwd = '/' }):wait()
 		if result.code == 0 then break end
 	end
 	if result.code ~= 0 then return end
-	local stat = vim.split(result.stdout, '\n', { trimempty = true })
-	local count, tails = (#stat - 1) / 2, {}
-	if count < 1 then return end
-	-- Numstat supplies full paths even when the stat display truncates them.
-	for i = 1, count do
-		local path = stat[count + 1 + i]:match('^[^\t]+\t[^\t]+\t(.+)$')
-		local tail = stat[i]:match('.* |(.-)%s*$')
-		tails[path] = tail
-		local decoded = unquote_path(path)
-		if decoded then tails[decoded], tails[vim.json.encode(decoded)] = tail, tail end
+	local counts, files, additions, deletions = {}, 0, 0, 0
+	for added, deleted, path in result.stdout:gmatch('([%d-]+)\t([%d-]+)\t([^\n]+)') do
+		files = files + 1
+		if added ~= '-' then
+			additions = additions + tonumber(added)
+			deletions = deletions + tonumber(deleted)
+			added, deleted = '+' .. added, '-' .. deleted
+		end
+		counts[unquote_path(path)] = { added, deleted }
 	end
-	local width = 0
+	if files == 0 then return end
+
+	local summary = ('#\tnumstat:    %d file%s changed'):format(files, files == 1 and '' or 's')
+	local summary_width = vim.fn.strdisplaywidth(summary)
+	local width = summary_width
 	for _, row in ipairs(block.rows) do
 		row.width = vim.fn.strdisplaywidth(row.text)
 		width = math.max(width, row.width)
 	end
-	local output = { '#\tstat:       ' .. stat[count + 1]:gsub('^%s+', '') }
+	local plus, minus = '+' .. additions, '-' .. deletions
+	local format = ' | %' .. #plus .. 's %' .. #minus .. 's'
+	local function render(text, size, numbers)
+		if not numbers then return text end
+		return text .. string.rep(' ', width - size) .. format:format(numbers[1], numbers[2])
+	end
+	local output = { render(summary, summary_width, { plus, minus }) }
 	local original = { [output[1]] = staged_heading }
 	for _, row in ipairs(block.rows) do
 		local path = row.path
 		if row.status == 'renamed' or row.status == 'copied' then path = path:match('.* %-> (.+)$') or path end
-		local tail = tails[path]
-		local padding = string.rep(' ', width - row.width)
-		output[#output + 1] = row.text .. (tail and padding .. ' |' .. tail or '')
+		output[#output + 1] = render(row.text, row.width, counts[unquote_path(path)])
 		original[output[#output]] = row.text
 	end
 	vim.api.nvim_buf_set_lines(0, block.header, block.finish - 1, false, output)
@@ -201,7 +208,7 @@ local function setup()
 	local block = staged_block(preview)
 	if not block then return end
 	prefill_title(block)
-	if preview and block.finish then add_stat(block) end
+	if preview and block.finish then add_numstat(block) end
 end
 
 return { setup = setup, prefill_title = prefill_title }

@@ -119,7 +119,7 @@ sub edit {
 
 sub stat_lines {
     my ($snapshot) = @_;
-    my ($start)    = grep { $snapshot->{lines}[$_] =~ /^#\tstat:/ } 0 .. $#{ $snapshot->{lines} };
+    my ($start)    = grep { $snapshot->{lines}[$_] =~ /^#\tnumstat:/ } 0 .. $#{ $snapshot->{lines} };
     return [] unless defined $start;
     my $end = $start;
     $end++ while $snapshot->{lines}[$end] ne '#';
@@ -129,7 +129,7 @@ sub stat_lines {
 sub without_stat {
     my ($snapshot) = @_;
     my @lines      = @{ $snapshot->{lines} };
-    my ($start)    = grep { $lines[$_] =~ /^#\tstat:/ } 0 .. $#lines;
+    my ($start)    = grep { $lines[$_] =~ /^#\tnumstat:/ } 0 .. $#lines;
     if ( defined $start ) {
         my $end = $start;
         $end++ while $snapshot->{original}[$end] ne '#';
@@ -201,7 +201,7 @@ sub unstaged_verbose_diff {
         my $snapshot = edit( $self, 'commit', '-vv', @$args );
         prefixed( $snapshot, 'one.txt' );
         my $stat = join( "\n", @{ stat_lines($snapshot) } );
-        like( $stat, qr/one\.txt.*\|.*2.*\+-/, 'the stat describes the staged edit' );
+        like( $stat, qr/one\.txt\s+\|\s+\+1\s+-1/, 'the counts describe the staged edit' );
         unlike( $stat, qr/two\.txt/, 'the stat excludes unstaged changes with -vv' );
     }
 }
@@ -228,18 +228,15 @@ sub preview_stat_is_once_and_not_committed {
 sub status_stat_layout {
     my ($self) = @_;
     seed($self);
-    put( $self, $_, "changed\n" ) for qw(one.txt two.txt);
+    put( $self, 'one.txt', "changed\n" x 12 );
+    put( $self, 'two.txt', "two\nextra\n" );
     git( $self, 'add', '.' );
     my $snapshot = edit( $self, 'commit' );
     my $stat     = stat_lines($snapshot);
-    is(
-        $stat->[0],
-        "#\tstat:       2 files changed, 2 insertions(+), 2 deletions(-)",
-        'summary follows the staged heading'
-    );
-    like( $stat->[1], qr/^#\tmodified:   one\.txt\s+\|\s+2 \+-$/, 'first status row includes its stat' );
-    like( $stat->[2], qr/^#\tmodified:   two\.txt\s+\|\s+2 \+-$/, 'second status row includes its stat' );
-    is( index( $stat->[1], '|' ), index( $stat->[2], '|' ), 'stat columns align' );
+    like( $stat->[0], qr/2 files changed\s+\|\s+\+13\s+-1$/,      'summary totals both columns' );
+    like( $stat->[1], qr/modified:\s+one\.txt\s+\|\s+\+12\s+-1$/, 'exact counts for a replacement' );
+    like( $stat->[2], qr/modified:\s+two\.txt\s+\|\s+\+1\s+-0$/,  'an addition has no deletions' );
+    is( index( $stat->[1], '-' ), index( $stat->[2], '-' ), 'different digit widths keep columns aligned' );
 }
 
 sub stat_paths {
@@ -260,10 +257,10 @@ sub stat_paths {
         my $snapshot = edit( $self, '-c', "core.quotePath=$quote", 'commit' );
         my $stat     = stat_lines($snapshot);
         is( scalar @$stat, 8, 'all status rows remain visible' );
-        like( $_, qr/\|\s+\d/, 'every status row receives its matching stat' ) for @$stat[ 1 .. $#$stat ];
+        like( $_, qr/\|\s+\+\d+\s+-\d+$/, 'each status row has counts' ) for @$stat[ 1 .. $#$stat ];
         like(
             $stat->[-1],
-            qr/renamed:.*zzz\.txt.*\|\s+0$/,
+            qr/renamed:.*zzz\.txt.*\|\s+\+0\s+-0$/,
             'rename receives its own stat after status sorting'
         );
         like( join( "\n", @$stat ), qr/\Q$paths[-1]\E/, 'long status paths are not truncated' );
@@ -277,11 +274,14 @@ sub binary_stat {
     git( $self, 'add', '.' );
     git( $self, 'commit', '-qm', 'Add binary' );
     put( $self, 'binary.bin', "new\0data" );
+    put( $self, 'one.txt',    "one\nextra\n" );
     git( $self, 'add', '.' );
+
     for my $args ( ['commit'], [ '-c', 'diff.noprefix=true', 'commit' ] ) {
         my $snapshot = edit( $self, @$args );
-        like( join( "\n", @{ stat_lines($snapshot) } ),
-            qr/binary\.bin.*\|.*Bin/, 'binary changes have a stat' );
+        my $stat     = stat_lines($snapshot);
+        like( $stat->[0], qr/2 files changed\s+\|\s+\+1\s+-0$/, 'binary files add no line counts' );
+        like( $stat->[1], qr/binary\.bin\s+\|\s+-\s+-$/,        'binary changes keep both numstat dashes' );
     }
 }
 
