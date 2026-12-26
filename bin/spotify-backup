@@ -1,11 +1,13 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Digest::SHA qw(sha256 sha256_hex);
-use Encode      qw(decode_utf8 encode_utf8 FB_CROAK);
-use Fcntl       qw(:flock);
-use File::Path  qw(make_path remove_tree);
-use FindBin     qw($RealBin);
+use feature 'fc';
+use Unicode::Normalize qw(NFKC);
+use Digest::SHA        qw(sha256 sha256_hex);
+use Encode             qw(decode_utf8 encode_utf8 FB_CROAK);
+use Fcntl              qw(:flock);
+use File::Path         qw(make_path remove_tree);
+use FindBin            qw($RealBin);
 use IO::Socket::INET;
 use MIME::Base64   qw(encode_base64url);
 use File::Basename qw(basename dirname);
@@ -16,6 +18,8 @@ use JSON::PP     qw(decode_json encode_json);
 
 my $usage = <<'HELP';
 Usage: spotify-backup [-h|--help] [DIRECTORY]
+       spotify-backup --duplicates [--apply]
+       spotify-backup --remove-liked-from PLAYLIST [--apply]
        spotify-backup --gallery FILE.csv DIRECTORY
        spotify-backup --import FILE.csv --name NAME
 
@@ -52,30 +56,64 @@ Each item keeps its playlist position, including duplicates. Unavailable items
 have blank metadata. An empty playlist has one row with a blank position.
 The Liked Songs collection has a blank playlist ID.
 
+--duplicates scans current Liked Songs. It groups matching Spotify IDs or
+recording codes (ISRCs), similar releases by the same artist, tracks labeled
+as covers and shared titles by different artists. These are suggestions.
+Different songs can share a title and covers can have different titles.
+With --apply, each run creates new private playlists for any matches found.
+The playlists are "Liked Songs - Possible Duplicates" and
+"Liked Songs - Possible Covers". This requires playlist-modify-private
+and never changes Liked Songs.
+
+--remove-liked-from accepts a Spotify playlist URL, URI or ID. It lists every
+occurrence of a track in the playlist whose Spotify URI is in Liked Songs.
+With --apply, it removes those occurrences from that playlist only. It does
+not unlike songs, match by title or recording code, or remove episodes.
+Write access requires playlist-modify-public for public playlists and
+playlist-modify-private for private playlists. If a batch fails, preview again.
+
 Import creates a new private playlist. It reads the uri column in CSV order,
 including duplicate tracks and episodes, and skips local or unavailable items.
 Each import asks for playlist-modify-private access in your browser without
 saving the write token. An explicit SPOTIFY_ACCESS_TOKEN needs that scope instead.
 If an import stops, check the printed playlist link before running it again.
 
-  --gallery FILE  Build a cover gallery from a Spotify backup CSV.
-  --import FILE   Create a private playlist from a Spotify backup CSV.
-  --name NAME     Name the new private playlist.
-  -h, --help      Show this help.
+  --duplicates                  Check Liked Songs for duplicates and covers.
+  --remove-liked-from PLAYLIST  Find already-liked tracks in a playlist.
+  --apply                       Create review playlists or remove matches.
+  --gallery FILE                Build a cover gallery from a Spotify backup CSV.
+  --import FILE                 Create a private playlist from a Spotify backup CSV.
+  --name NAME                   Name the new private playlist.
+  -h, --help                    Show this help.
 HELP
-my ( $help, $import, $import_name, $gallery_csv );
+my ( $help, $import, $import_name, $gallery_csv, $duplicates, $remove_from, $apply );
 Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
 GetOptions(
-    'h|help'    => \$help,
-    'import=s'  => \$import,
-    'name=s'    => \$import_name,
-    'gallery=s' => \$gallery_csv
+    'h|help'              => \$help,
+    'duplicates'          => \$duplicates,
+    'remove-liked-from=s' => \$remove_from,
+    'apply'               => \$apply,
+    'import=s'            => \$import,
+    'name=s'              => \$import_name,
+    'gallery=s'           => \$gallery_csv
 ) or exit 2;
 if ($help) { print $usage; exit 0; }
 
-if ( defined $gallery_csv ) {
-    die $usage
-      if @ARGV != 1 || !length $gallery_csv || !length $ARGV[0] || defined $import || defined $import_name;
+die $usage if ( grep { defined } ( $gallery_csv, $import, $duplicates, $remove_from ) ) > 1;
+die $usage if defined $import_name && !defined $import;
+die $usage if $apply && !$duplicates && !defined $remove_from;
+if ( defined $remove_from ) {
+    die $usage if @ARGV;
+    $remove_from =~ s{\A(?:spotify:playlist:|https://open\.spotify\.com/(?:intl-[a-z-]+/)?playlist/)}{};
+    $remove_from =~ s{/?(?:[?#].*)?\z}{};
+    die "spotify-backup: expected a Spotify playlist URL, URI or ID\n"
+      unless $remove_from =~ /\A[A-Za-z0-9]{22}\z/;
+}
+elsif ($duplicates) {
+    die $usage if @ARGV;
+}
+elsif ( defined $gallery_csv ) {
+    die $usage if @ARGV != 1 || !length $gallery_csv || !length $ARGV[0];
 }
 elsif ( defined $import ) {
     die $usage if @ARGV || !length $import || !defined $import_name;
@@ -83,7 +121,7 @@ elsif ( defined $import ) {
     die $usage unless $import_name =~ /\S/;
 }
 else {
-    die $usage if @ARGV > 1 || defined $import_name;
+    die $usage if @ARGV > 1;
 }
 umask 0077;
 
@@ -120,9 +158,9 @@ sub oauth_form {
 }
 
 sub browser_token {
-    my ($client_id) = @_;
-    my $redirect    = 'http://127.0.0.1:8765/spotify_callback';
-    my $listener    = IO::Socket::INET->new(
+    my ( $client_id, $write_scope ) = @_;
+    my $redirect = 'http://127.0.0.1:8765/spotify_callback';
+    my $listener = IO::Socket::INET->new(
         LocalAddr => '127.0.0.1',
         LocalPort => 8765,
         Listen    => 4,
@@ -136,15 +174,13 @@ sub browser_token {
         client_id     => $client_id,
         response_type => 'code',
         redirect_uri  => $redirect,
-        scope         => defined $import
-        ? 'playlist-modify-private'
-        : 'user-library-read playlist-read-private playlist-read-collaborative',
-        state                 => $state,
+        scope => $write_scope // 'user-library-read playlist-read-private playlist-read-collaborative',
+        state => $state,
         code_challenge_method => 'S256',
         code_challenge        => encode_base64url( sha256($verifier) ),
     );
-    print STDERR defined $import
-      ? "Opening Spotify in your browser to create a private playlist.\n"
+    print STDERR $write_scope
+      ? "Opening Spotify in your browser for $write_scope access.\n"
       : "Opening Spotify in your browser for read-only access to your library.\n";
     system( 'open', "https://accounts.spotify.com/authorize?$query" ) == 0
       or die "Could not open the Spotify sign-in page\n";
@@ -189,11 +225,13 @@ sub browser_token {
 }
 
 my $api          = 'https://api.spotify.com/v1';
+my $likes_url    = "$api/me/tracks?limit=50";
 my $client_id    = $ENV{SPOTIFY_CLIENT_ID};
 my $access_token = $ENV{SPOTIFY_ACCESS_TOKEN};
 my ( $expires_at, $owner );
 
 sub authorize {
+    my ($write_scope) = @_;
     my $state = $ENV{XDG_STATE_HOME} // '';
     $state = "$ENV{HOME}/.local/state" unless $state =~ m{^/};
     my $dir = "$state/spotify-export";
@@ -206,10 +244,11 @@ sub authorize {
     my $saved = -e $file ? load_json($file) : {};
     $client_id ||= $saved->{client_id};
     die "spotify-backup: set SPOTIFY_CLIENT_ID for the first sign-in (see --help)\n" unless $client_id;
-    if ( defined $import ) {
-        my $auth = browser_token($client_id);
+    if ($write_scope) {
+        my $auth = browser_token( $client_id, $write_scope );
         $access_token = $auth->{access_token}
           or die "spotify-backup: Spotify did not return an access token\n";
+        $expires_at = undef;
         return;
     }
     my $refresh = ( $saved->{client_id} // '' ) eq $client_id ? $saved->{refresh_token} : undef;
@@ -247,12 +286,213 @@ sub api_get {
     return curl_json( @request, $url );
 }
 
-sub api_post {
-    my ( $path, $body ) = @_;
+sub api_write {
+    my ( $method, $path, $body ) = @_;
 
     # Retrying a write after losing the response could duplicate a playlist or batch.
     return curl_json( "Authorization: Bearer $access_token\nContent-Type: application/json\n",
-        '--header', '@-', '--data-binary', encode_json($body), "$api/$path" );
+        '--header', '@-', '--request', $method, '--data-binary', encode_json($body), "$api/$path" );
+}
+
+sub authorize_write {
+    my ($scope) = @_;
+    return if $ENV{SPOTIFY_ACCESS_TOKEN};
+    authorize($scope);
+    die "spotify-backup: Spotify account changed since the scan. No changes made.\n"
+      if defined $owner && ( api_get("$api/me")->{id} // '' ) ne $owner;
+}
+
+sub create_playlist {
+    my ( $name, @uris ) = @_;
+    my $id = api_write( 'POST', 'me/playlists', { name => $name, public => JSON::PP::false } )->{id} // '';
+    die "spotify-backup: missing or invalid new playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
+    print STDERR "Created private playlist https://open.spotify.com/playlist/$id\n";
+    my $total = @uris;
+    while (@uris) {
+        my @batch = splice @uris, 0, 100;
+        api_write( 'POST', "playlists/$id/items", { uris => \@batch } );
+        printf STDERR "Added %d of %d items\n", $total - @uris, $total;
+    }
+}
+
+sub live_tracks {
+    my ( $url, $field ) = @_;
+    my ( @tracks, %pages );
+    while ($url) {
+        die "spotify-backup: repeated Spotify page\n" if $pages{$url}++;
+        my $page = api_get($url);
+        for my $entry ( @{ $page->{items} // die "spotify-backup: no items in page\n" } ) {
+            my $track = $entry->{$field} or next;
+            next if $entry->{is_local} || $track->{is_local};
+            next unless ( $track->{uri} // '' ) =~ /\Aspotify:track:[a-zA-Z0-9]+\z/;
+            push @tracks, $track;
+        }
+        $url = $page->{next};
+    }
+    return @tracks;
+}
+
+sub track_line {
+    my ($track) = @_;
+    my ($id)    = $track->{uri} =~ /:([^:]+)\z/;
+    my $artists = join ', ',  map  { $_->{name} // '' } @{ $track->{artists} // [] };
+    my $label   = join ' - ', grep { defined && length } ( $artists, $track->{name}, $track->{album}{name} );
+    $label =~ s/\p{Cc}+/ /g;
+    return "  $label  https://open.spotify.com/track/$id\n";
+}
+
+sub normalized {
+    my $text = fc NFKC(shift);
+    $text =~ s/['\x{2019}]//g;
+    return join ' ', $text =~ /[\p{L}\p{N}\p{M}]+/g;
+}
+
+sub base_title {
+    my ($name) = @_;
+    my $cover = 0;
+
+    # Strip only version labels. Keep ordinary subtitles and parenthetical titles.
+    while ( $name =~ m{^(.+)(?:\s[-\x{2013}\x{2014}]\s|[\[(])\s*([^\[\]()]+?)[\])]?\s*$} ) {
+        my ( $base, $label ) = ( $1, $2 );
+        if ( $label =~ /\bcover\b|^originally (?:performed )?by\b/i ) {
+            $cover = 1;
+        }
+        elsif ($label !~ /^(?:live|acoustic|remaster(?:ed)?|demo|stripped|instrumental|feat|ft)\b/i
+            && $label !~ /\b(?:remix|version|radio edit)$/i )
+        {
+            last;
+        }
+        $name = $base;
+    }
+    return ( normalized($name), $cover );
+}
+
+sub report_duplicates {
+    my @tracks = @_;
+    my ( %recording, %by_recording, %by_title );
+    for my $track (@tracks) {
+        my $isrc = uc( $track->{external_ids}{isrc} // '' );
+        $isrc =~ s/[- ]//g;
+        $recording{ $track->{uri} } = "ISRC $isrc" if length $isrc;
+    }
+    for my $track (@tracks) {
+        my $key = $recording{ $track->{uri} } //= $track->{uri};
+        push @{ $by_recording{$key} }, $track;
+        my ( $title, $cover ) = base_title( $track->{name} // '' );
+        next unless length $title;
+        my $lead   = $track->{artists}[0] // {};
+        my $artist = $lead->{id}          // normalized( $lead->{name} // '' );
+        my $group  = $by_title{$title} //= { artists => {} };
+        push @{ $group->{tracks} }, $track;
+        push @{ $group->{artists}{$artist} }, $track if length $artist;
+        $group->{cover} = 1 if $cover;
+    }
+
+    my ( %review, %seen );
+    my $flag = sub {
+        my ( $list, $reason, $group ) = @_;
+        print "$reason\n", ( map { track_line($_) } @$group ), "\n";
+        for my $track (@$group) {
+            my $uri = $track->{uri};
+            push @{ $review{$list} }, $uri unless $seen{$list}{$uri}++;
+        }
+    };
+
+    # Group versions first so an album/single pair stays next to its acoustic version.
+    for my $key ( sort keys %by_title ) {
+        my $group   = $by_title{$key};
+        my $artists = $group->{artists};
+        for my $artist ( sort keys %$artists ) {
+            my $versions = $artists->{$artist};
+            my %distinct = map { $recording{ $_->{uri} } => 1 } @$versions;
+            $flag->( 'Duplicates', 'Possible duplicates or versions (same title and artist)', $versions )
+              if keys(%distinct) > 1;
+        }
+        my $songs    = $group->{tracks};
+        my %distinct = map { $recording{ $_->{uri} } => 1 } @$songs;
+        if ( $group->{cover} ) {
+            $flag->( 'Covers', 'Cover indicated in title', $songs );
+        }
+        elsif ( keys(%$artists) > 1 && keys(%distinct) > 1 ) {
+            $flag->( 'Covers', 'Possible covers (same title, different artists)', $songs );
+        }
+    }
+    for my $key ( sort keys %by_recording ) {
+        my $group = $by_recording{$key};
+        $flag->( 'Duplicates', "Duplicate recording ($key)", $group ) if @$group > 1;
+    }
+    printf "%d tracks checked.\n", scalar @tracks;
+    for my $list ( sort keys %review ) {
+        printf "Liked Songs - Possible %s: %d tracks\n", $list, scalar @{ $review{$list} };
+    }
+    return unless %review;
+    unless ($apply) {
+        print "Preview only. Rerun with --apply to create private review playlists.\n";
+        return;
+    }
+    authorize_write('playlist-modify-private');
+    for my $list ( sort keys %review ) {
+        create_playlist( "Liked Songs - Possible $list", @{ $review{$list} } );
+    }
+}
+
+sub playlist_items_url {
+    my ($id) = @_;
+    return "$api/playlists/$id/items?limit=100&additional_types=track,episode";
+}
+
+sub remove_liked {
+    my ( $id, @likes ) = @_;
+    my %liked    = map { $_->{uri} => 1 } @likes;
+    my $metadata = "$api/playlists/$id?fields=id,name,public,snapshot_id";
+    my $playlist = api_get($metadata);
+    die "spotify-backup: unexpected playlist ID\n" unless ( $playlist->{id} // '' ) eq $id;
+    my $name = $playlist->{name} // '';
+    $name =~ s/\p{Cc}+/ /g;
+    my $snapshot = $playlist->{snapshot_id} // die "spotify-backup: missing playlist version\n";
+    my $url      = playlist_items_url($id);
+    my @matches  = grep { $liked{ $_->{uri} } } live_tracks( $url, 'item' );
+    printf "%s (https://open.spotify.com/playlist/%s): %d liked entries\n", $name, $id, scalar @matches;
+    print track_line($_) for @matches;
+    return unless @matches;
+
+    unless ($apply) {
+        print "Preview only. Rerun with --apply to remove these entries from the playlist.\n";
+        return;
+    }
+
+    authorize_write(
+        $playlist->{public} ? 'playlist-modify-public' : 'playlist-read-private playlist-modify-private' );
+
+    # A URI removes all occurrences. Never send title, artist or ISRC matches here.
+    my %seen;
+    my @uris = grep { !$seen{$_}++ } map { $_->{uri} } @matches;
+    while (@uris) {
+        die "spotify-backup: playlist changed since the scan. Preview again.\n"
+          unless ( api_get($metadata)->{snapshot_id} // '' ) eq $snapshot;
+        my @batch  = splice @uris, 0, 100;
+        my $result = api_write( 'DELETE', "playlists/$id/items",
+            { items => [ map { { uri => $_ } } @batch ], snapshot_id => $snapshot } );
+        $snapshot = $result->{snapshot_id} // die "spotify-backup: missing updated playlist version\n";
+        printf STDERR "Removed %d distinct tracks, %d remaining\n", scalar @batch, scalar @uris;
+    }
+    die "spotify-backup: some matched tracks remain in the playlist. Preview again.\n"
+      if grep { $seen{ $_->{uri} } } live_tracks( $url, 'item' );
+    printf "Verified removal of %d playlist entries.\n", scalar @matches;
+}
+
+if ( $duplicates || defined $remove_from ) {
+    authorize() unless $access_token;
+    $owner = api_get("$api/me")->{id} // die "spotify-backup: missing Spotify user ID\n";
+    binmode STDOUT, ':encoding(UTF-8)';
+    my @likes = live_tracks( $likes_url, 'track' );
+    if ($duplicates) {
+        report_duplicates(@likes);
+    }
+    else {
+        remove_liked( $remove_from, @likes );
+    }
+    exit 0;
 }
 
 sub read_playlist_csv {
@@ -301,19 +541,8 @@ sub read_playlist_csv {
 
 if ( defined $import ) {
     my ( undef, $items ) = read_playlist_csv($import);
-    my @uris = map { $_->{uri} } @$items;
-    authorize() unless $access_token;
-    my $id = api_post( 'me/playlists', { name => $import_name, public => JSON::PP::false } )->{id} // '';
-    die "spotify-backup: missing or invalid new playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
-    my $link = "https://open.spotify.com/playlist/$id";
-    print STDERR "Created private playlist $link\n";
-    my $total = @uris;
-
-    while (@uris) {
-        my @batch = splice @uris, 0, 100;
-        api_post( "playlists/$id/items", { uris => \@batch } );
-        printf STDERR "Added %d of %d items\n", $total - @uris, $total;
-    }
+    authorize_write('playlist-modify-private');
+    create_playlist( $import_name, map { $_->{uri} } @$items );
     exit 0;
 }
 
@@ -618,11 +847,10 @@ sub write_gallery {
     die "spotify-backup: $failed covers unavailable. Rerun to retry missing covers.\n" if $failed;
 }
 
-my $url = "$api/me/tracks?limit=50";
-my ( $liked_revision, $first ) = likes_head($url);
-export_playlist( 'Liked Songs', '', $liked_revision, $url, $first );
+my ( $liked_revision, $first ) = likes_head($likes_url);
+export_playlist( 'Liked Songs', '', $liked_revision, $likes_url, $first );
 
-$url = "$api/me/playlists?limit=50";
+my $url = "$api/me/playlists?limit=50";
 while ($url) {
     my $page = api_get($url);
     for my $playlist ( @{ $page->{items} // die "spotify-backup: no playlists in page\n" } ) {
@@ -630,11 +858,7 @@ while ($url) {
         my $id = $playlist->{id} // '';
         die "spotify-backup: invalid playlist ID\n" unless $id =~ /\A[a-zA-Z0-9]+\z/;
         my $name = $playlist->{name} // '';
-        export_playlist(
-            $name, $id,
-            playlist_revision($playlist),
-            "$api/playlists/$id/items?limit=100&additional_types=track,episode"
-        );
+        export_playlist( $name, $id, playlist_revision($playlist), playlist_items_url($id) );
     }
     $url = $page->{next};
 }

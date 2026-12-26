@@ -388,7 +388,7 @@ abbrali ghch gh pr checkout
 abbrali ghep gh pr create --web --fill-verbose
 abbrali ghl gh repo list --visibility public --source --no-archived --json url --jq '.[].url'
 
-abbrali dt dirt
+abbrali dt 'dirt; and dirtb'
 abbrali dtb dirtb
 abbrali dtc dirtci
 abbrali dtci dirtci
@@ -523,15 +523,6 @@ abbrali dnsq 'sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder'
 abbr -a --command go i install
 abbrali wb watchbell
 abbrali netq networkquality
-
-abbrali sb 'spotify-backup "$noise/spotify"'
-
-abbrali afu airfoil-up.sh
-abbrali afp airfoil-play.sh
-abbrali afd airfoil-down.sh
-abbrali aqbu aqblu-up.sh
-abbrali aqbd aqblu-down.sh
-abbrali aqau aqair-up.sh
 
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"

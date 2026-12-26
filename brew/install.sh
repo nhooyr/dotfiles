@@ -90,7 +90,10 @@ brew install --quiet --cask \
 	mactex \
 	session-manager-plugin \
 	gcloud-cli \
-	claude
+	claude \
+	signal \
+	telegram \
+	whatsapp
 
 npm install --silent -g --ignore-scripts \
 	@olrtg/emmet-language-server \

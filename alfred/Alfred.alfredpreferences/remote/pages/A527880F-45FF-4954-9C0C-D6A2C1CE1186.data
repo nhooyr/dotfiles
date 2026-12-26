@@ -7,7 +7,7 @@
 	<key>hidelabels</key>
 	<false/>
 	<key>iconid</key>
-	<string>9F72F957-1306-436B-9BE3-7D72D9B724EC</string>
+	<string>AAD34A12-1F46-4901-A89C-396A4DE4C720</string>
 	<key>iconisuserspecified</key>
 	<true/>
 	<key>items</key>
@@ -16,11 +16,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.showalfred</string>
 			<key>buttoniconid</key>
-			<string>2C317AD5-E6CD-4355-8447-53C0E97103CE</string>
+			<string>739E20BD-F644-47FF-90D1-A60606588976</string>
 			<key>buttonlabel</key>
 			<string>Show Alfred</string>
 			<key>itemuid</key>
-			<string>A43EC841-EC9C-452B-9188-2EA20EB728ED</string>
+			<string>89501D93-976B-43B8-B1E7-193BD8540A24</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -33,11 +33,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>2B6F8D7E-FEF0-4CD7-9215-A796A66FFE11</string>
+			<string>66D28CAE-8B3B-49E8-8DA4-D7D9C14B8EA7</string>
 			<key>buttonlabel</key>
 			<string>Sleep</string>
 			<key>itemuid</key>
-			<string>70B38B1E-82D6-4844-BCB9-DC3267FEC005</string>
+			<string>80ECD409-AA16-4AA0-A5FE-C07467B68591</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -50,11 +50,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>D52DE06D-ED51-4AC9-B9B6-32009A66CBB4</string>
+			<string>2A0386FE-66A0-413B-A395-F0D0C2245B7A</string>
 			<key>buttonlabel</key>
 			<string>Sleep Displays</string>
 			<key>itemuid</key>
-			<string>2F18F909-1815-4BA8-9F65-41783D6CF01F</string>
+			<string>2A8823D3-FEC1-4AFC-97A0-5259BF7D1DB1</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -67,11 +67,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>724AC1F6-DF17-418E-9055-EA995BD2ADA6</string>
+			<string>847EB881-1AF0-4A61-A998-BB656E228B2A</string>
 			<key>buttonlabel</key>
 			<string>Screen Saver</string>
 			<key>itemuid</key>
-			<string>BB6DFC6A-F58C-4259-8619-A192B3BF3D6B</string>
+			<string>4022181A-C8F6-4416-9C9A-DF36474D6903</string>
 		</dict>
 		<dict/>
 		<dict>
@@ -85,11 +85,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>E7C1D119-2D48-482E-9350-208E8828C911</string>
+			<string>18BE8402-46EC-40D1-9A5C-BC9CF930C9F6</string>
 			<key>buttonlabel</key>
 			<string>Mac Vol Up</string>
 			<key>itemuid</key>
-			<string>23BC00AA-1F22-411A-8C18-CA4BE1C61B02</string>
+			<string>B33C7B63-B19D-4AEB-AAED-A0B9BD3839A8</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -102,11 +102,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>3CB47562-9985-4BEC-87A9-3B7AFF5AB707</string>
+			<string>891032CC-6C52-4EE0-A555-C019829B3815</string>
 			<key>buttonlabel</key>
 			<string>Mac Vol Down</string>
 			<key>itemuid</key>
-			<string>C67F01B3-9061-4F1F-8CBD-4DBD5876BCD9</string>
+			<string>7DA12CB8-D7C7-4072-B91E-78A842713D5C</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -119,11 +119,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>A03D1DBE-75DD-4F47-80ED-ECF19BA4CBD8</string>
+			<string>EC6A227D-C8ED-4E88-8151-A94820698AE2</string>
 			<key>buttonlabel</key>
 			<string>Mute Mac</string>
 			<key>itemuid</key>
-			<string>981E97E2-FE28-4C2F-818A-A72E15F7A820</string>
+			<string>1C5C9CE4-EB6E-4009-939C-9AE6181AB258</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -136,11 +136,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>301F8F94-32DF-4670-8815-4FD07CCF3D0C</string>
+			<string>709BE2AB-D69B-40DA-B7DF-74AD28D693A9</string>
 			<key>buttonlabel</key>
 			<string>Show Trash</string>
 			<key>itemuid</key>
-			<string>1E902A20-F574-48EF-83EF-509FA20DF624</string>
+			<string>C23C1102-2229-40EE-93C2-44DC7BD016A4</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -153,11 +153,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>FB39D1D2-59BD-4F65-BDC1-0F6DE05F832A</string>
+			<string>300D1CAD-5803-4813-BFE4-026B64DB04E9</string>
 			<key>buttonlabel</key>
 			<string>Empty Trash</string>
 			<key>itemuid</key>
-			<string>DEA89348-E246-4B79-A97B-64D4A7A1F688</string>
+			<string>C16688C7-3AF1-4338-848D-1DEAE0B0AD70</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -170,11 +170,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>56DC0DF8-D1A8-4394-8AF5-82865BEFEACD</string>
+			<string>69FC620C-7ED1-499F-BC31-B3760B794BFE</string>
 			<key>buttonlabel</key>
 			<string>Quit All Apps</string>
 			<key>itemuid</key>
-			<string>46A84BB0-933C-4C95-BD82-C47376D23318</string>
+			<string>A03F9B74-2755-41B6-88A9-D9C6428103F6</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -187,11 +187,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>F6B1BA54-4D6E-4731-9327-78F22CE0C9F8</string>
+			<string>B0B37C69-A8F6-470D-9152-F81D08FD1B60</string>
 			<key>buttonlabel</key>
 			<string>Eject All</string>
 			<key>itemuid</key>
-			<string>CB581C4E-5FA7-4D24-92ED-A75EE2C1E624</string>
+			<string>1D541583-A3E9-4A5F-83FE-AAA38E881E8B</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -204,11 +204,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>708DFB3A-5F4E-407F-81DF-60C65E6CF683</string>
+			<string>97462B1B-5639-4D24-8237-023B44935598</string>
 			<key>buttonlabel</key>
 			<string>Lock</string>
 			<key>itemuid</key>
-			<string>269EEFE0-AC65-42F9-B85B-7B811C8D2B73</string>
+			<string>1CBC6FC7-7935-4ACA-9730-C1F59907D1C2</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -221,11 +221,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>76E5533E-23CC-40D7-B7A9-DC2303E49804</string>
+			<string>0CE29033-27DE-42A7-BBE6-41C190CF6951</string>
 			<key>buttonlabel</key>
 			<string>Log Out</string>
 			<key>itemuid</key>
-			<string>AE1B659D-EA22-43DA-A683-9733DAB8D37F</string>
+			<string>F09A8ED9-F9C4-446D-B8DA-38CB0EAF3271</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -238,11 +238,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>9A244EFB-AB68-4A1E-91E0-308D281766FB</string>
+			<string>F0C67B7E-4163-4CFA-9444-D33854688029</string>
 			<key>buttonlabel</key>
 			<string>Restart</string>
 			<key>itemuid</key>
-			<string>91895465-8BB8-4F27-A7E9-FAFF4225437D</string>
+			<string>DF945AEB-3698-4172-BE1B-65E09800259A</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -255,11 +255,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>6AA4CA80-7F29-4BEA-8416-8220C30D9993</string>
+			<string>0230FD77-A475-4404-9D8E-21C03C452BE5</string>
 			<key>buttonlabel</key>
 			<string>Shut Down</string>
 			<key>itemuid</key>
-			<string>182B382E-8AA1-4FA4-9D13-0942C21668FD</string>
+			<string>CC28CFB4-28E9-4F23-90F4-B9BE55D48712</string>
 		</dict>
 	</array>
 	<key>itemsall</key>
@@ -268,11 +268,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.showalfred</string>
 			<key>buttoniconid</key>
-			<string>2C317AD5-E6CD-4355-8447-53C0E97103CE</string>
+			<string>739E20BD-F644-47FF-90D1-A60606588976</string>
 			<key>buttonlabel</key>
 			<string>Show Alfred</string>
 			<key>itemuid</key>
-			<string>A43EC841-EC9C-452B-9188-2EA20EB728ED</string>
+			<string>89501D93-976B-43B8-B1E7-193BD8540A24</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -285,11 +285,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>2B6F8D7E-FEF0-4CD7-9215-A796A66FFE11</string>
+			<string>66D28CAE-8B3B-49E8-8DA4-D7D9C14B8EA7</string>
 			<key>buttonlabel</key>
 			<string>Sleep</string>
 			<key>itemuid</key>
-			<string>70B38B1E-82D6-4844-BCB9-DC3267FEC005</string>
+			<string>80ECD409-AA16-4AA0-A5FE-C07467B68591</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -302,11 +302,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>D52DE06D-ED51-4AC9-B9B6-32009A66CBB4</string>
+			<string>2A0386FE-66A0-413B-A395-F0D0C2245B7A</string>
 			<key>buttonlabel</key>
 			<string>Sleep Displays</string>
 			<key>itemuid</key>
-			<string>2F18F909-1815-4BA8-9F65-41783D6CF01F</string>
+			<string>2A8823D3-FEC1-4AFC-97A0-5259BF7D1DB1</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -319,11 +319,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>724AC1F6-DF17-418E-9055-EA995BD2ADA6</string>
+			<string>847EB881-1AF0-4A61-A998-BB656E228B2A</string>
 			<key>buttonlabel</key>
 			<string>Screen Saver</string>
 			<key>itemuid</key>
-			<string>BB6DFC6A-F58C-4259-8619-A192B3BF3D6B</string>
+			<string>4022181A-C8F6-4416-9C9A-DF36474D6903</string>
 		</dict>
 		<dict/>
 		<dict>
@@ -337,11 +337,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>E7C1D119-2D48-482E-9350-208E8828C911</string>
+			<string>18BE8402-46EC-40D1-9A5C-BC9CF930C9F6</string>
 			<key>buttonlabel</key>
 			<string>Mac Vol Up</string>
 			<key>itemuid</key>
-			<string>23BC00AA-1F22-411A-8C18-CA4BE1C61B02</string>
+			<string>B33C7B63-B19D-4AEB-AAED-A0B9BD3839A8</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -354,11 +354,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>3CB47562-9985-4BEC-87A9-3B7AFF5AB707</string>
+			<string>891032CC-6C52-4EE0-A555-C019829B3815</string>
 			<key>buttonlabel</key>
 			<string>Mac Vol Down</string>
 			<key>itemuid</key>
-			<string>C67F01B3-9061-4F1F-8CBD-4DBD5876BCD9</string>
+			<string>7DA12CB8-D7C7-4072-B91E-78A842713D5C</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -371,11 +371,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>A03D1DBE-75DD-4F47-80ED-ECF19BA4CBD8</string>
+			<string>EC6A227D-C8ED-4E88-8151-A94820698AE2</string>
 			<key>buttonlabel</key>
 			<string>Mute Mac</string>
 			<key>itemuid</key>
-			<string>981E97E2-FE28-4C2F-818A-A72E15F7A820</string>
+			<string>1C5C9CE4-EB6E-4009-939C-9AE6181AB258</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -388,11 +388,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>301F8F94-32DF-4670-8815-4FD07CCF3D0C</string>
+			<string>709BE2AB-D69B-40DA-B7DF-74AD28D693A9</string>
 			<key>buttonlabel</key>
 			<string>Show Trash</string>
 			<key>itemuid</key>
-			<string>1E902A20-F574-48EF-83EF-509FA20DF624</string>
+			<string>C23C1102-2229-40EE-93C2-44DC7BD016A4</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -405,11 +405,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>FB39D1D2-59BD-4F65-BDC1-0F6DE05F832A</string>
+			<string>300D1CAD-5803-4813-BFE4-026B64DB04E9</string>
 			<key>buttonlabel</key>
 			<string>Empty Trash</string>
 			<key>itemuid</key>
-			<string>DEA89348-E246-4B79-A97B-64D4A7A1F688</string>
+			<string>C16688C7-3AF1-4338-848D-1DEAE0B0AD70</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -422,11 +422,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>56DC0DF8-D1A8-4394-8AF5-82865BEFEACD</string>
+			<string>69FC620C-7ED1-499F-BC31-B3760B794BFE</string>
 			<key>buttonlabel</key>
 			<string>Quit All Apps</string>
 			<key>itemuid</key>
-			<string>46A84BB0-933C-4C95-BD82-C47376D23318</string>
+			<string>A03F9B74-2755-41B6-88A9-D9C6428103F6</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -439,11 +439,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>F6B1BA54-4D6E-4731-9327-78F22CE0C9F8</string>
+			<string>B0B37C69-A8F6-470D-9152-F81D08FD1B60</string>
 			<key>buttonlabel</key>
 			<string>Eject All</string>
 			<key>itemuid</key>
-			<string>CB581C4E-5FA7-4D24-92ED-A75EE2C1E624</string>
+			<string>1D541583-A3E9-4A5F-83FE-AAA38E881E8B</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -456,11 +456,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>708DFB3A-5F4E-407F-81DF-60C65E6CF683</string>
+			<string>97462B1B-5639-4D24-8237-023B44935598</string>
 			<key>buttonlabel</key>
 			<string>Lock</string>
 			<key>itemuid</key>
-			<string>269EEFE0-AC65-42F9-B85B-7B811C8D2B73</string>
+			<string>1CBC6FC7-7935-4ACA-9730-C1F59907D1C2</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -473,11 +473,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>76E5533E-23CC-40D7-B7A9-DC2303E49804</string>
+			<string>0CE29033-27DE-42A7-BBE6-41C190CF6951</string>
 			<key>buttonlabel</key>
 			<string>Log Out</string>
 			<key>itemuid</key>
-			<string>AE1B659D-EA22-43DA-A683-9733DAB8D37F</string>
+			<string>F09A8ED9-F9C4-446D-B8DA-38CB0EAF3271</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -490,11 +490,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>9A244EFB-AB68-4A1E-91E0-308D281766FB</string>
+			<string>F0C67B7E-4163-4CFA-9444-D33854688029</string>
 			<key>buttonlabel</key>
 			<string>Restart</string>
 			<key>itemuid</key>
-			<string>91895465-8BB8-4F27-A7E9-FAFF4225437D</string>
+			<string>DF945AEB-3698-4172-BE1B-65E09800259A</string>
 		</dict>
 		<dict>
 			<key>actionconfig</key>
@@ -507,11 +507,11 @@
 			<key>actionuid</key>
 			<string>remote.alfred.systemcommand</string>
 			<key>buttoniconid</key>
-			<string>6AA4CA80-7F29-4BEA-8416-8220C30D9993</string>
+			<string>0230FD77-A475-4404-9D8E-21C03C452BE5</string>
 			<key>buttonlabel</key>
 			<string>Shut Down</string>
 			<key>itemuid</key>
-			<string>182B382E-8AA1-4FA4-9D13-0942C21668FD</string>
+			<string>CC28CFB4-28E9-4F23-90F4-B9BE55D48712</string>
 		</dict>
 		<dict/>
 		<dict/>
