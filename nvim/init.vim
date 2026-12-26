@@ -187,12 +187,10 @@ xnoremap <M-r> :s###g<Left><Left>
 
 nnoremap q <Cmd>quit<CR>
 nnoremap <M-q> q
-noremap <C-q> <Cmd>qall!<CR>
-inoremap <C-q> <Esc>:qall!<CR>
+noremap <C-q> <Cmd>cq<CR>
+inoremap <C-q> <Esc>:cq<CR>
 noremap <C-s> <Cmd>xit<CR>
 inoremap <C-s> <Esc>:xit<CR>
-noremap <M-a> <Cmd>cq<CR>
-inoremap <M-a> <Esc>:cq<CR>
 
 let g:orig_file = get(g:, 'orig_file', resolve(expand('%:p')))
 nnoremap <M-CR> <Cmd>lua require('rendezvous').quit_and_run()<CR>
