@@ -204,7 +204,12 @@ sub unstaged_verbose_diff {
     put( $self, 'two.txt',   "two\nthree\nfour\n" );
     put( $self, 'notes.txt', "untracked\n" );
     for my $args ( [ '-c', 'commit.verbose=2', 'commit' ], [ 'commit', '-vv', '--cleanup=scissors' ] ) {
+        local $self->{env}{GIT_TRACE2_EVENT} = "$self->{temporary}/git-trace";
+        write_file( $self->{env}{GIT_TRACE2_EVENT}, '' );
         my $snapshot = edit( $self, @$args );
+        my @calls    = grep { $_->{event} eq 'start' && contains_value( $_->{argv}, '--numstat' ) }
+          map { decode_json($_) } split /\n/, read_file( $self->{env}{GIT_TRACE2_EVENT} );
+        is( scalar @calls, 1, 'both previews share one Git numstat invocation' );
         prefixed( $snapshot, 'one.txt', 'Update' );
         my $staged   = stat_lines($snapshot);
         my $unstaged = stat_lines( $snapshot, 'Changes not staged for commit' );
@@ -620,6 +625,14 @@ sub rename_and_delete {
     seed($self);
     git( $self, 'mv', 'one.txt', 'renamed.txt' );
     prefixed( edit( $self, 'commit' ), 'renamed.txt', 'Update' );
+    put( $self, 'renamed.txt', "one\nx\n" );
+    git( $self, 'add', 'renamed.txt' );
+    my $renamed = edit( $self, '-c', 'diff.noprefix=true', 'commit' );
+    like(
+        stat_lines($renamed)->[1],
+        qr/renamed:.*renamed\.txt\s+\|\s+\+1\s+-0$/,
+        'an edited rename without diff prefixes keeps its line counts'
+    );
     git( $self, 'reset', '--hard', 'HEAD' );
     git( $self, 'rm', 'one.txt' );
     prefixed( edit( $self, 'commit' ), 'one.txt', 'Fiat Nox' );

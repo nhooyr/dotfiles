@@ -47,26 +47,44 @@ local function unquote_path(path)
 	if path:gsub('\\.', ''):match('^"[^"]*"$') then return vim.fn.eval(path) end
 end
 
-local function find_line(lines, pattern, start)
-	for i = start, #lines do
-		if lines[i]:find(pattern) then return i end
+local function numstat_rows(lines)
+	local first, header, staged_files
+	local files, strip = 0, 1
+	for i, line in ipairs(lines) do
+		if line == unstaged_heading then
+			staged_files = files
+		elseif line:find('^diff %-%-git ') then
+			first = first or i
+			header = line
+			files = files + 1
+			if line:find('^diff %-%-git (.+) %1$') then strip = 0 end
+		elseif header and (line:find('^rename from ') or line:find('^copy from ')) then
+			-- For different paths, compare the header with Git's unprefixed source name.
+			local source = line:match(' from (.*)$')
+			if vim.startswith(header, 'diff --git ' .. source .. ' ') then strip = 0 end
+		end
 	end
+	if not first then return end
+
+	local patch = table.concat(lines, '\n', first) .. '\n'
+	local result = vim.system({
+		'git', '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotePath=true',
+		'apply', '--numstat', '-p' .. strip,
+	}, { stdin = patch, text = true, cwd = '/' }):wait()
+	if result.code ~= 0 then return end
+
+	-- Git emits one row per diff header in patch order, even when a path appears in both sections.
+	local rows = vim.split(result.stdout, '\n', { plain = true, trimempty = true })
+	if #rows ~= files then return end
+	if not staged_files then return rows end
+	return vim.list_slice(rows, 1, staged_files), vim.list_slice(rows, staged_files + 1)
 end
 
-local function add_numstat(block, patch, original)
-	local result
-	local unprefixed = ('\n' .. patch):find('\ndiff %-%-git ([^\n]+) %1\n')
-	for _, strip in ipairs(unprefixed and { 0, 1 } or { 1, 0 }) do
-		result = vim.system({
-			'git', '--no-pager', '-c', 'color.ui=false', '-c', 'core.quotePath=true',
-			'apply', '--numstat', '-p' .. strip,
-		}, { stdin = patch, text = true, cwd = '/' }):wait()
-		if result.code == 0 then break end
-	end
-	if result.code ~= 0 then return end
-	local counts, files, additions, deletions = {}, 0, 0, 0
-	for added, deleted, path in result.stdout:gmatch('([%d-]+)\t([%d-]+)\t([^\n]+)') do
-		files = files + 1
+local function add_numstat(block, rows, original)
+	local counts, additions, deletions = {}, 0, 0
+	for _, line in ipairs(rows) do
+		local added, deleted, path = line:match('^([%d-]+)\t([%d-]+)\t(.+)$')
+		if not path then return end
 		if added ~= '-' then
 			additions = additions + tonumber(added)
 			deletions = deletions + tonumber(deleted)
@@ -74,9 +92,7 @@ local function add_numstat(block, patch, original)
 		end
 		counts[unquote_path(path)] = { added, deleted }
 	end
-	if files == 0 then return end
-
-	local summary = ('#\tnumstat:    %d file%s changed'):format(files, files == 1 and '' or 's')
+	local summary = ('#\tnumstat:    %d file%s changed'):format(#rows, #rows == 1 and '' or 's')
 	local summary_width = vim.fn.strdisplaywidth(summary)
 	local width = summary_width
 	for _, row in ipairs(block.rows) do
@@ -104,24 +120,14 @@ local function preview_numstats(staged, unstaged)
 	local last = unstaged or staged
 	if not last or not last.finish then return end
 	local lines = vim.api.nvim_buf_get_lines(0, last.finish, -1, false)
-	local first = find_line(lines, '^diff %-%-git ', 1)
-	if not first then return end
-
-	-- With -vv Git repeats each status heading above its patch. With -v the staged patch has no heading.
-	local split = find_line(lines, '^#', first + 1)
-	local second = split and find_line(lines, '^diff %-%-git ', split + 1)
-	if lines[first - 1] == unstaged_heading then first, second = nil, first end
+	local staged_rows, unstaged_rows = numstat_rows(lines)
+	if not staged_rows then return end
 
 	-- Insert the lower summary first so the staged row positions stay valid.
-	if unstaged and second then
-		add_numstat(unstaged, table.concat(lines, '\n', second) .. '\n')
-	end
+	if unstaged and unstaged_rows and #unstaged_rows > 0 then add_numstat(unstaged, unstaged_rows) end
 	-- Only the staged rows feed the title when the config is reloaded.
 	local original = {}
-	if staged and first then
-		local patch = table.concat(lines, '\n', first, split and split - 1 or #lines) .. '\n'
-		add_numstat(staged, patch, original)
-	end
+	if staged and #staged_rows > 0 then add_numstat(staged, staged_rows, original) end
 	vim.b.gitcommit_stat_rows = original
 end
 
