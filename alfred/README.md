@@ -4,7 +4,7 @@
 
 1. Light speed responsiveness.
 2. Clipboard and snippets management.
-3. Spotify integration with my [nhooyr/Spotify.alfredworkflow](https://github.com/nhooyr/Spotify.alfredworkflow).
+3. Music.app integration.
 4. Terminal.app integration with my [./Terminal.alfredworkflow](./Terminal.alfredworkflow) that uses my
    [../term/termapp](../term/termapp).
    - Its `$` keyword allows opening a terminal window with an optional command.
