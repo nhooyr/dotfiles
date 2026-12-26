@@ -423,7 +423,15 @@ sub prefer_paths_without_test {
     prefixed( edit( $self, 'commit' ), 'nvim/lua' );
 
     git( $self, 'restore', '--staged', '--', 'nvim/lua/gitcommit.lua', 'nvim/lua/quickfix.lua' );
-    prefixed( edit( $self, 'commit' ), 'tests' );
+    prefixed( edit( $self, 'commit' ), 'tests', 'Fiat Lux' );
+
+    git( $self, 'commit', '-qm', 'Add regression tests' );
+    put( $self, 'tests/prefix.t', "changed\n" );
+    git( $self, 'add', 'tests/prefix.t' );
+    prefixed( edit( $self, 'commit' ), 'tests/prefix.t', 'Update' );
+
+    git( $self, 'add', 'nvim/lua/gitcommit.lua' );
+    prefixed( edit( $self, 'commit' ), 'nvim/lua/gitcommit.lua', 'Fiat Lux' );
 }
 
 sub large_staged_list {
@@ -573,8 +581,11 @@ sub mixed_staged_changes {
     put( $self, 'tests/new.t', "new\n" );
     prefixed( edit( $self, 'commit' ), 'txt', 'Fiat Nox' );
 
-    # Regression test paths influence the description even when excluded from the prefix.
     git( $self, 'add', 'tests/new.t' );
+    prefixed( edit( $self, 'commit' ), 'txt', 'Fiat Nox' );
+
+    put( $self, 'three.txt', "replacement\n" );
+    git( $self, 'add', 'three.txt' );
     prefixed( edit( $self, 'commit' ), 'txt', 'Update' );
 }
 

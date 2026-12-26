@@ -91,15 +91,16 @@ local function add_stat(block)
 	vim.b.gitcommit_stat_rows = original
 end
 
+local function title_group()
+	return { paths = {}, all_new = true, all_deleted = true }
+end
+
 local function prefill_title(block)
 	block = block or staged_block()
 	if not block or not block.prefill then return end
 
-	local files, non_test_files = {}, {}
-	local all_new, all_deleted = true, true
+	local source, tests = title_group(), title_group()
 	for _, row in ipairs(block.rows) do
-		all_new = all_new and row.status == 'new file'
-		all_deleted = all_deleted and row.status == 'deleted'
 		local path = row.path
 		if row.status == 'renamed' or row.status == 'copied' then
 			local target = path:match('^.- %-> (.+)$')
@@ -108,13 +109,14 @@ local function prefill_title(block)
 		end
 		path = unquote_path(path)
 		if not path then return end
-		files[#files + 1] = path
-		if not path:find('test', 1, true) then
-			non_test_files[#non_test_files + 1] = path
-		end
+		local group = path:find('test', 1, true) and tests or source
+		group.paths[#group.paths + 1] = path
+		group.all_new = group.all_new and row.status == 'new file'
+		group.all_deleted = group.all_deleted and row.status == 'deleted'
 	end
+	local group = #source.paths > 0 and source or tests
+	local files = group.paths
 	if #files == 0 then return end
-	if #non_test_files > 0 then files = non_test_files end
 
 	local prefix = files[1]
 	if #files > 1 then prefix = vim.fs.dirname(prefix) end
@@ -167,7 +169,7 @@ local function prefill_title(block)
 		if prefix == '.' then prefix = files[1] end
 	end
 
-	local description = all_new and 'Fiat Lux' or all_deleted and 'Fiat Nox' or 'Update'
+	local description = group.all_new and 'Fiat Lux' or group.all_deleted and 'Fiat Nox' or 'Update'
 	vim.api.nvim_win_set_cursor(0, { 1, 0 })
 	vim.snippet.expand(prefix:gsub('[\\$}]', '\\%0') .. ': ${1:' .. description .. '}')
 	vim.bo.modified = true
