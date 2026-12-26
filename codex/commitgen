@@ -3,16 +3,17 @@ use strict;
 use warnings;
 use FindBin qw($RealBin);
 use lib "$RealBin/lib";
-use CommitScript qw(generate);
-use Cwd          qw(abs_path);
+use CommitScript   qw(generate);
+use Cwd            qw(abs_path);
+use File::Basename qw(basename);
 use File::Spec;
 use Getopt::Long qw(GetOptions);
 
 my ( $help, $output );
 Getopt::Long::Configure(qw(no_auto_abbrev no_ignore_case));
 GetOptions( 'h|help' => \$help, 'o|output=s' => \$output ) or exit 2;
-my $usage = <<'HELP';
-Usage: commitgen [-h|--help] [-o|--output PATH] PLAN.json
+my $usage = sprintf <<'HELP', basename($0);
+Usage: %s [-h|--help] [-o|--output PATH] PLAN.json
 
 Generate a standalone, reviewable ./.commit for the current Git repository.
 Validate the sequence in a temporary checkout before publishing the script.

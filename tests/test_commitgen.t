@@ -242,6 +242,13 @@ sub help_and_completion_are_read_only {
     is( $completion->{returncode}, 0, 'generated helper prints completions on request' );
     like( $completion->{stdout}, qr/^complete -c \.commit -s h -l help\b/m, 'completion offers help' );
     like( $completion->{stdout}, qr/^complete -c \.commit -l skip\b/m,      'completion offers skipping' );
+    my $alias = "$self->{repo}/review";
+    symlink '.commit', $alias or die $!;
+    my $help = run_command( [ $alias, '--help' ], { check => 1 } )->{stdout};
+    like( $help, qr{^Usage: \./review\b},          'usage names the invoked helper' );
+    like( $help, qr{\./review --completions fish}, 'the completion example uses the invoked helper' );
+    my $fish = run_command( [ $alias, '--completions', 'fish' ], { check => 1 } )->{stdout};
+    like( $fish, qr/^complete -c review -s h\b/m, 'completions target the invoked helper' );
     is( read_file("$self->{repo}/.commit"), $original,     'help and completions preserve the helper' );
     is( git( $self, 'rev-parse', 'HEAD' ),  $self->{base}, 'help and completions create no commits' );
     ok( !-e "$self->{temporary}/editor-calls", 'generation and help do not open the commit editor' );

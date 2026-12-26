@@ -14,33 +14,38 @@ use JSON::PP qw(decode_json encode_json);
 my $generated_fingerprint = '0000000000000000000000000000000000000000000000000000000000000000';
 my $script                = abs_path($0);
 my @identity              = stat $script;
-my $usage                 = <<'USAGE';
-Usage: ./.commit [--skip | -h | --help | --completions fish]
+my $name                  = basename($0);
+if ( $name =~ /[^\w.-]/ ) {
+    $name =~ s/(['\\])/\\$1/g;
+    $name = "'$name'";
+}
+my $usage = <<"USAGE";
+Usage: ./$name [--skip | -h | --help | --completions fish]
 
 Review each prepared step with your staged edits. Changes planned for later
 or skipped steps stay separate.
 Use --skip to pass over the next pending step and keep its edits in the checkout.
 Branches may change when the same prepared patches still apply.
 Rerun after interruption to resume. The helper moves to the Trash on success.
-Load Fish completions on request: ./.commit --completions fish | source
+Load Fish completions on request: ./$name --completions fish | source
 USAGE
 if ( @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
     print $usage;
     exit 0;
 }
 if ( @ARGV == 2 && $ARGV[0] eq '--completions' && $ARGV[1] eq 'fish' ) {
-    print <<'FISH';
-complete -c .commit -f
-complete -c .commit -s h -l help -d 'Show usage'
-complete -c .commit -l skip -d 'Skip the next pending step'
-complete -c .commit -l completions -x -a fish -d 'Print Fish completions'
+    print <<"FISH";
+complete -c $name -f
+complete -c $name -s h -l help -d 'Show usage'
+complete -c $name -l skip -d 'Skip the next pending step'
+complete -c $name -l completions -x -a fish -d 'Print Fish completions'
 FISH
     exit 0;
 }
 my $skip = @ARGV == 1 && $ARGV[0] eq '--skip';
 die $usage if @ARGV && !$skip;
 $| = 1;
-$SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./.commit to resume.\n" };
+$SIG{INT} = $SIG{TERM} = sub { die "Interrupted; rerun ./$name to resume.\n" };
 
 sysopen my $lock, '/tmp/commitgen-commit-' . sha256_hex($script) . '.lock', O_CREAT | O_RDWR, 0600
   or die "Cannot open the commit helper lock: $!\n";
@@ -77,13 +82,13 @@ sub capture_result {
 
 sub capture {
     my ( $success, $value ) = capture_result(@_);
-    $success or die "Git failed; rerun ./.commit after resolving the error.\n";
+    $success or die "Git failed; rerun ./$name after resolving the error.\n";
     return $value;
 }
 
 sub run {
     system @_;
-    $? == 0 or die "Command failed; rerun ./.commit after resolving the error.\n";
+    $? == 0 or die "Command failed; rerun ./$name after resolving the error.\n";
 }
 sub git { run( 'git', '--no-pager', @_ ) }
 
@@ -163,7 +168,7 @@ sub finish {
             }
         }
         else {
-            print "Commit sequence complete; moving ./.commit to the Trash.\n";
+            print "Commit sequence complete; moving ./$name to the Trash.\n";
             run( 'trash', $held );
         }
         1;
@@ -197,7 +202,7 @@ my $skip_path  = "$progress/skipped-$script_key-$generated_fingerprint.json";
 my @skipped    = -f $skip_path ? @{ decode_json( read_file($skip_path) ) } : ();
 
 sub require_no_merge {
-    die "A merge is in progress; finish or abort it before running ./.commit.\n" if -f "$git_dir/MERGE_HEAD";
+    die "A merge is in progress; finish or abort it before running ./$name.\n" if -f "$git_dir/MERGE_HEAD";
 }
 
 require_no_merge();
@@ -618,7 +623,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
         my $merged = merge_trees( $before, $head_tree, $after );
         next GROUP if defined($merged) && $merged eq $head_tree;
         capture( 'rev-parse', 'HEAD^{tree}' ) eq $head_tree
-          or die "HEAD changed during preparation; rerun ./.commit --skip.\n";
+          or die "HEAD changed during preparation; rerun ./$name --skip.\n";
         $skipped[$i] = 1;
         write_file( "$skip_path.tmp", encode_json( \@skipped ) );
         rename "$skip_path.tmp", $skip_path or die "Cannot record the skipped step: $!\n";
@@ -630,7 +635,7 @@ GROUP: for my $i ( 0 .. $#groups ) {
     my $head         = capture( 'rev-parse', 'HEAD' );
     my ( $base, $expected, $final ) = prepare_remaining( $i, $head );
     read_file("$git_dir/HEAD") eq $head_content && capture( 'rev-parse', 'HEAD' ) eq $head
-      or die "HEAD changed during preparation; rerun ./.commit.\n";
+      or die "HEAD changed during preparation; rerun ./$name.\n";
     if ( !defined $expected ) {
         record_completion( $group, $head );
         next GROUP;
