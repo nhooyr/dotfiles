@@ -545,20 +545,20 @@ sub conflict_navigation {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
 vim.api.nvim_buf_set_lines(0, 0, -1, false, {
-    'text', 'inline <<<<<<<', '<<<<<<< ours', 'ours', '=======',
-    '||||||| base', 'base', '<<<<<< six', '>>>>>>> theirs', 'tail', '<><><>< mixed',
+    'text', 'inline <<<<<<<', '<<<<<<< ours', 'ours', '||||||| base',
+    'base', '=======', '<<<<<< six', '>>>>>>> theirs', 'tail', '<><><>< mixed',
 })
 vim.api.nvim_win_set_cursor(0, { 1, 0 })
-for _, row in ipairs({ 3, 6, 9, 3 }) do
+for _, row in ipairs({ 3, 5, 7, 9, 3 }) do
     feed(']c')
     eq(vim.fn.line('.'), row, 'forward conflict navigation skips nonmarkers and wraps')
 end
-for _, row in ipairs({ 9, 6, 3 }) do
+for _, row in ipairs({ 9, 7, 5, 3 }) do
     feed('[c')
     eq(vim.fn.line('.'), row, 'backward conflict navigation wraps')
 end
 feed('2]c')
-eq(vim.fn.line('.'), 9, 'forward navigation accepts a count')
+eq(vim.fn.line('.'), 7, 'two jumps from the opening marker reach the separator')
 feed('2[c')
 eq(vim.fn.line('.'), 3, 'backward navigation accepts a count')
 
