@@ -3,11 +3,10 @@
 on run argv
 	set usageText to "Usage: airplay [-h|--help]"
 	if argv is {"-h"} or argv is {"--help"} then
-		return usageText & linefeed & ¬
-			"Shuffle and repeat the True Love playlist in Music at 32% volume" & linefeed & ¬
+		return usageText & linefeed &¬
+			"Shuffle and repeat the True Love playlist in Music at 32% volume" & linefeed &¬
 			"on aqhom-coffee, aqhom-guest and aqhom-night."
 	end if
-	-- The Alfred Remote trigger has an empty argument.
 	if argv is not {} and argv is not {""} then error usageText
 
 	tell application "Music"
