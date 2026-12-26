@@ -1,13 +1,14 @@
 local staged_heading = '# Changes to be committed:'
+local unstaged_heading = '# Changes not staged for commit:'
 
-local function staged_block(preview)
+local function status_blocks(preview)
 	local chunk_size = 64
 	local lines = vim.api.nvim_buf_get_lines(0, 0, chunk_size, false)
 	local prefill = lines[1] == '' and vim.fs.basename(vim.api.nvim_buf_get_name(0)) == 'COMMIT_EDITMSG'
 	if not prefill and not preview then return end
 
 	local original = vim.b.gitcommit_stat_rows or {}
-	local block
+	local staged, unstaged
 	for i = 0, vim.api.nvim_buf_line_count(0) - 1 do
 		local offset = i % chunk_size
 		if offset == 0 and i > 0 then
@@ -15,22 +16,29 @@ local function staged_block(preview)
 		end
 		local line = lines[offset + 1]
 		line = original[line] or line
-		if line == staged_heading then
-			block = block or { header = i + 1, rows = {}, prefill = prefill }
+		local block = unstaged or staged
+		if line == unstaged_heading and preview then
+			unstaged = { header = i + 1, rows = {} }
+		elseif block and block.finish then
+			break
+		elseif line == staged_heading then
+			staged = staged or { header = i + 1, rows = {}, prefill = prefill }
+		elseif block and line == '#' then
+			block.finish = i + 1
+			if not preview or unstaged then break end
 		elseif block then
-			if line == '#' then
-				block.finish = i + 1
-				break
-			end
 			local status, path = line:match('^#\t([^:]+):%s+(.+)$')
-			if not path then return end
+			if not path then
+				if unstaged then return staged end
+				return
+			end
 			block.rows[#block.rows + 1] = { text = line, status = status, path = path }
 		elseif prefill and line:find('%S') and line:sub(1, 1) ~= '#' then
 			prefill = false
 			if not preview then return end
 		end
 	end
-	return block
+	return staged, unstaged
 end
 
 local function unquote_path(path)
@@ -45,12 +53,7 @@ local function find_line(lines, pattern, start)
 	end
 end
 
-local function add_numstat(block)
-	local lines = vim.api.nvim_buf_get_lines(0, block.finish, -1, false)
-	local first = find_line(lines, '^diff %-%-git ', 1)
-	if not first then return end
-	local last = find_line(lines, '^#', first + 1)
-	local patch = table.concat(lines, '\n', first, last and last - 1 or #lines) .. '\n'
+local function add_numstat(block, patch, original)
 	local result
 	local unprefixed = ('\n' .. patch):find('\ndiff %-%-git ([^\n]+) %1\n')
 	for _, strip in ipairs(unprefixed and { 0, 1 } or { 1, 0 }) do
@@ -87,14 +90,38 @@ local function add_numstat(block)
 		return text .. string.rep(' ', width - size) .. format:format(numbers[1], numbers[2])
 	end
 	local output = { render(summary, summary_width, { plus, minus }) }
-	local original = { [output[1]] = staged_heading }
+	if original then original[output[1]] = staged_heading end
 	for _, row in ipairs(block.rows) do
 		local path = row.path
 		if row.status == 'renamed' or row.status == 'copied' then path = path:match('.* %-> (.+)$') or path end
 		output[#output + 1] = render(row.text, row.width, counts[unquote_path(path)])
-		original[output[#output]] = row.text
+		if original then original[output[#output]] = row.text end
 	end
 	vim.api.nvim_buf_set_lines(0, block.header, block.finish - 1, false, output)
+end
+
+local function preview_numstats(staged, unstaged)
+	local last = unstaged or staged
+	if not last or not last.finish then return end
+	local lines = vim.api.nvim_buf_get_lines(0, last.finish, -1, false)
+	local first = find_line(lines, '^diff %-%-git ', 1)
+	if not first then return end
+
+	-- With -vv Git repeats each status heading above its patch. With -v the staged patch has no heading.
+	local split = find_line(lines, '^#', first + 1)
+	local second = split and find_line(lines, '^diff %-%-git ', split + 1)
+	if lines[first - 1] == unstaged_heading then first, second = nil, first end
+
+	-- Insert the lower summary first so the staged row positions stay valid.
+	if unstaged and second then
+		add_numstat(unstaged, table.concat(lines, '\n', second) .. '\n')
+	end
+	-- Only the staged rows feed the title when the config is reloaded.
+	local original = {}
+	if staged and first then
+		local patch = table.concat(lines, '\n', first, split and split - 1 or #lines) .. '\n'
+		add_numstat(staged, patch, original)
+	end
 	vim.b.gitcommit_stat_rows = original
 end
 
@@ -186,7 +213,7 @@ end
 local descriptions = { ['new file'] = 'Fiat Lux', deleted = 'Fiat Nox' }
 
 local function prefill_title(block)
-	block = block or staged_block()
+	block = block or status_blocks()
 	if not block or not block.prefill then return end
 
 	local files = title_files(block.rows)
@@ -205,10 +232,9 @@ local function setup()
 	vim.bo.tabstop = 4
 	vim.bo.textwidth = 80
 	local preview = not vim.b.gitcommit_stat_rows
-	local block = staged_block(preview)
-	if not block then return end
-	prefill_title(block)
-	if preview and block.finish then add_numstat(block) end
+	local staged, unstaged = status_blocks(preview)
+	if staged then prefill_title(staged) end
+	if preview then preview_numstats(staged, unstaged) end
 end
 
 return { setup = setup, prefill_title = prefill_title }

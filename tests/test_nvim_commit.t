@@ -118,23 +118,24 @@ sub edit {
 }
 
 sub stat_lines {
-    my ($snapshot) = @_;
-    my ($start)    = grep { $snapshot->{lines}[$_] =~ /^#\tnumstat:/ } 0 .. $#{ $snapshot->{lines} };
+    my ( $snapshot, $heading ) = @_;
+    $heading //= 'Changes to be committed';
+    my $lines = $snapshot->{lines};
+    my ($start) =
+      grep { $lines->[ $_ - 1 ] eq "# $heading:" && $lines->[$_] =~ /^#\tnumstat:/ } 1 .. $#$lines;
     return [] unless defined $start;
     my $end = $start;
-    $end++ while $snapshot->{lines}[$end] ne '#';
-    return [ @{ $snapshot->{lines} }[ $start .. $end - 1 ] ];
+    $end++ while $end <= $#$lines && $lines->[$end] ne '#';
+    return [ @$lines[ $start .. $end - 1 ] ];
 }
 
 sub without_stat {
     my ($snapshot) = @_;
-    my @lines      = @{ $snapshot->{lines} };
-    my ($start)    = grep { $lines[$_] =~ /^#\tnumstat:/ } 0 .. $#lines;
-    if ( defined $start ) {
-        my $end = $start;
-        $end++ while $snapshot->{original}[$end] ne '#';
-        splice @lines, $start, scalar @{ stat_lines($snapshot) },
-          @{ $snapshot->{original} }[ $start .. $end - 1 ];
+    my @lines = grep { !/^#\tnumstat:/ } @{ $snapshot->{lines} };
+    for my $i ( 0 .. $#lines ) {
+        my $original = $snapshot->{original}[$i] // next;
+        next unless $original =~ /^#\t/;
+        $lines[$i] =~ s/^\Q$original\E +\|.*$/$original/;
     }
     return \@lines;
 }
@@ -169,7 +170,10 @@ sub one_staged_file {
     put( $self, 'one.txt', "changed\n" );
     put( $self, 'two.txt', "unstaged\n" );
     git( $self, 'add', 'one.txt' );
-    prefixed( edit( $self, 'commit' ), 'one.txt', 'Update' );
+    my $snapshot = edit( $self, 'commit' );
+    prefixed( $snapshot, 'one.txt', 'Update' );
+    is_deeply( stat_lines( $snapshot, 'Changes not staged for commit' ),
+        [], 'single verbosity supplies no unstaged patch to count' );
 }
 
 sub independent_of_patch_format {
@@ -194,16 +198,37 @@ sub independent_of_patch_format {
 sub unstaged_verbose_diff {
     my ($self) = @_;
     seed($self);
-    put( $self, 'one.txt', "staged\n" );
-    put( $self, 'two.txt', "unstaged\n" );
+    put( $self, 'one.txt', "one\nstaged\n" );
     git( $self, 'add', 'one.txt' );
-    for my $args ( [], ['--cleanup=scissors'] ) {
-        my $snapshot = edit( $self, 'commit', '-vv', @$args );
-        prefixed( $snapshot, 'one.txt' );
-        my $stat = join( "\n", @{ stat_lines($snapshot) } );
-        like( $stat, qr/one\.txt\s+\|\s+\+1\s+-1/, 'the counts describe the staged edit' );
-        unlike( $stat, qr/two\.txt/, 'the stat excludes unstaged changes with -vv' );
+    put( $self, 'one.txt',   "unstaged\n" );
+    put( $self, 'two.txt',   "two\nthree\nfour\n" );
+    put( $self, 'notes.txt', "untracked\n" );
+    for my $args ( [ '-c', 'commit.verbose=2', 'commit' ], [ 'commit', '-vv', '--cleanup=scissors' ] ) {
+        my $snapshot = edit( $self, @$args );
+        prefixed( $snapshot, 'one.txt', 'Update' );
+        my $staged   = stat_lines($snapshot);
+        my $unstaged = stat_lines( $snapshot, 'Changes not staged for commit' );
+        like(
+            $staged->[0],
+            qr/1 file changed\s+\|\s+\+1\s+-0$/,
+            'only the staged edit contributes to the commit'
+        );
+        like( $staged->[1],   qr/one\.txt\s+\|\s+\+1\s+-0$/, 'staged counts for a partially staged file' );
+        like( $unstaged->[0], qr/2 files changed\s+\|\s+\+3\s+-2$/, 'separate unstaged totals' );
+        like( $unstaged->[1], qr/one\.txt\s+\|\s+\+1\s+-2$/,        'unstaged counts for the same file' );
+        like( $unstaged->[2], qr/two\.txt\s+\|\s+\+2\s+-0$/,        'counts for a wholly unstaged file' );
+        like( join( "\n", @{ $snapshot->{lines} } ), qr/^#\tnotes\.txt$/m, 'untracked paths stay plain' );
     }
+
+    git( $self, 'restore', '--staged', 'one.txt' );
+    my $empty = edit( $self, 'commit', '-vv', '--allow-empty' );
+    unchanged($empty);
+    is_deeply( stat_lines($empty), [], 'an empty commit has no staged counts' );
+    like(
+        stat_lines( $empty, 'Changes not staged for commit' )->[0],
+        qr/2 files changed\s+\|\s+\+3\s+-1$/,
+        'an unstaged patch can appear on its own'
+    );
 }
 
 sub preview_stat_is_once_and_not_committed {
@@ -211,11 +236,12 @@ sub preview_stat_is_once_and_not_committed {
     seed($self);
     put( $self, 'one.txt', "changed\n" );
     git( $self, 'add', 'one.txt' );
+    put( $self, 'two.txt', "unstaged\n" );
+    git( $self, 'config', 'commit.verbose', '2' );
     $self->{env}{TEST_REPEAT_SETUP} = 1;
     my $snapshot = edit( $self, 'commit' );
     like( $snapshot->{lines}[0], qr/^one\.txt: \S/, 'repeated setup uses the original staged paths' );
-    my $stat = join( "\n", @{ stat_lines($snapshot) } );
-    is( scalar( () = $stat =~ /1 file changed/g ), 1, 'repeated setup does not duplicate the stat' );
+    is( scalar( grep { /^#\tnumstat:/ } @{ $snapshot->{lines} } ), 2, 'one summary per patch after reload' );
     $self->{env}{TEST_SAVE} = 'Committed message';
     git( $self, 'commit' );
     is(
