@@ -1,7 +1,7 @@
 #!/usr/bin/osascript
 
 on run argv
-	set usageText to "Usage: airplay [-h|--help]"
+	set usageText to "Usage: " & (name of (info for (path to me))) & " [-h|--help]"
 	if argv is {"-h"} or argv is {"--help"} then
 		return usageText & linefeed &¬
 			"Shuffle and repeat the True Love playlist in Music at 32% volume" & linefeed &¬

@@ -1,18 +1,20 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use POSIX qw(WNOHANG SIG_BLOCK SIG_SETMASK SIGHUP SIGINT SIGTERM sigprocmask);
-use Fcntl qw(F_GETFL F_SETFL O_NONBLOCK);
-use Errno qw(EINTR);
+use POSIX          qw(WNOHANG SIG_BLOCK SIG_SETMASK SIGHUP SIGINT SIGTERM sigprocmask);
+use Fcntl          qw(F_GETFL F_SETFL O_NONBLOCK);
+use Errno          qw(EINTR);
+use File::Basename qw(basename);
 
-my $usage = <<'HELP';
-Usage: super [-h|--help] [--] COMMAND [ARG ...]
+my $name  = basename($0);
+my $usage = <<"HELP";
+Usage: $name [-h|--help] [--] COMMAND [ARG ...]
 
 Run a command whose lifetime is tied to the calling process.
-Use `super COMMAND ... &` to run it in the background. Arguments, environment,
+Use `$name COMMAND ... &` to run it in the background. Arguments, environment,
 and standard streams are passed through unchanged; no shell is involved.
 
-When the calling process exits or super receives HUP, INT, or TERM, kill the
+When the calling process exits or $name receives HUP, INT, or TERM, kill the
 command and its remaining descendants. Also clean up descendants when the
 command finishes. Descendants must remain in the command's process group.
 Return the command's exit status, or 128 plus the terminating signal number.

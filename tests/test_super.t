@@ -18,10 +18,13 @@ sub setup {
 
 sub help_and_errors {
     my ($self) = @_;
+    my $alias = "$self->{root}/supervise";
+    symlink $super, $alias or die $!;
     for my $flag ( '-h', '--help' ) {
-        my $result = run_command( [ $super, $flag ] );
+        my $result = run_command( [ $alias, $flag ] );
         is( $result->{returncode}, 0, "$flag succeeds" );
-        like( $result->{stdout}, qr/^Usage: super /, 'usage is printed' );
+        like( $result->{stdout}, qr/^Usage: supervise /, 'usage names the symlink' );
+        like( $result->{stdout}, qr/supervise COMMAND/,  'the example uses the same name' );
         is( $result->{stderr}, '', 'help has no diagnostics' );
     }
     my $missing = run_command( [ $super, "$self->{root}/missing" ] );

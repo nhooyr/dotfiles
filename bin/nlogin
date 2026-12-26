@@ -3,7 +3,7 @@ set -eu
 
 case "${1-}" in
 -h | --help)
-	printf '%s\n' 'Usage: nlogin' 'Generate an email alias and a password, then copy both to the clipboard.'
+	printf '%s\n' "Usage: ${0##*/}" 'Generate an email alias and a password, then copy both to the clipboard.'
 	exit 0
 	;;
 esac

@@ -1,7 +1,7 @@
 #!/bin/sh
 
 usage() {
-	printf 'Usage: fmtinv [FILE.tsv|-]\nFormat an invoice from a TSV file, standard input (-), or the clipboard.\n'
+	printf 'Usage: %s [FILE.tsv|-]\nFormat an invoice from a TSV file, standard input (-), or the clipboard.\n' "${0##*/}"
 }
 
 format_invoice() {

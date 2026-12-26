@@ -108,12 +108,13 @@ sub airplay_arguments {
     # Never send Apple events to Music, even if argument handling breaks.
     my $script = read_file("$root/bin/airplay");
     $script =~ s/tell application "Music".*?end tell/return "playback"/s or die 'Cannot isolate Music';
-    my $command = "$self->{root}/airplay";
+    my $command = "$self->{root}/play music";
     write_file( $command, $script );
     chmod 0755, $command or die $!;
     for my $flag (qw(-h --help)) {
         my $result = run_command( [ $command, $flag ], { check => 1 } );
-        like( $result->{stdout}, qr/^Usage: airplay\b/, "$flag shows help without playback" );
+        like( $result->{stdout}, qr/^Usage: play music\b/,
+            "$flag names the renamed script without playback" );
     }
     for my $args ( [], [''] ) {
         is( run_command( [ $command, @$args ], { check => 1 } )->{stdout},
@@ -121,7 +122,7 @@ sub airplay_arguments {
     }
     my $invalid = run_command( [ $command, '--unknown' ] );
     isnt( $invalid->{returncode}, 0, 'unknown options fail without playback' );
-    like( $invalid->{stderr}, qr/Usage: airplay\b/, 'invalid arguments report usage' );
+    like( $invalid->{stderr}, qr/Usage: play music\b/, 'invalid arguments report usage' );
 }
 
 sub commands_show_help_without_side_effects {
@@ -142,11 +143,12 @@ SH
         TEST_CLIPBOARD_LOG => $log,
     );
     for my $name (qw(nid nemail nlogin npass totp pbc dotln fmtinv hpath lscolors)) {
+        my $alias = "alias-$name";
+        symlink "$root/bin/$name", "$self->{root}/$alias" or die $!;
         for my $flag (qw(-h --help)) {
-            my $result =
-              run_command( [ "$root/bin/$name", $flag ], { env => \%env } );
+            my $result = run_command( [ "$self->{root}/$alias", $flag ], { env => \%env } );
             is( $result->{returncode}, 0, "$name $flag succeeds" );
-            like( $result->{stdout}, qr/^Usage: \Q$name\E\b/, "$name $flag prints help" );
+            like( $result->{stdout}, qr/^Usage: \Q$alias\E\b/, "$name $flag uses the invoked name" );
         }
         like( complete( $self, "$name --he" ), qr/^--help\t/m, "$name completes the help option" );
     }

@@ -3,7 +3,7 @@ set -eu
 
 case "${1-}" in
 -h | --help)
-	printf '%s\n' 'Usage: npass [LENGTH]' 'Generate and copy a password. Length defaults to 20 and ranges from 5 to 9999.'
+	printf '%s\n' "Usage: ${0##*/} [LENGTH]" 'Generate and copy a password. Length defaults to 20 and ranges from 5 to 9999.'
 	exit 0
 	;;
 esac

@@ -3,7 +3,7 @@ set -eu
 
 case "${1-}" in
 -h | --help)
-	printf 'Usage: lscolors\nShow examples of ls file and directory colors.\n'
+	printf 'Usage: %s\nShow examples of ls file and directory colors.\n' "${0##*/}"
 	exit 0
 	;;
 esac

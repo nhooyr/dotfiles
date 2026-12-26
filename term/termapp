@@ -1,10 +1,11 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
+use File::Basename qw(basename);
 
 if ( @ARGV && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
-    print <<'HELP';
-Usage: termapp [-h|--help] [--] [COMMAND [ARG ...]]
+    printf <<'HELP', basename($0);
+Usage: %s [-h|--help] [--] [COMMAND [ARG ...]]
 
 Open a new Terminal.app window. Pass a single shell command string, or
 pass a command and its arguments separately to preserve argument boundaries.

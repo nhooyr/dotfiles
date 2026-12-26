@@ -2,7 +2,7 @@
 
 case "${1-}" in
 -h | --help)
-	printf '%s\n' 'Usage: sedi [SED ARG ...]' \
+	printf '%s\n' "Usage: ${0##*/} [SED ARG ...]" \
 		'Edit files in place without backups, using gsed when available.'
 	exit 0
 	;;

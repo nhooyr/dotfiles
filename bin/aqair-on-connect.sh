@@ -3,7 +3,7 @@ set -eu
 
 usage() {
 	printf '%s\n' \
-		'Usage: aqair-on-connect.sh' \
+		"Usage: ${0##*/}" \
 		'For about 10 seconds, restore the preferred mic when aqair connects.'
 }
 

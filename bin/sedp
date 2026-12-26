@@ -1,11 +1,12 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Cwd    qw(abs_path);
-use Encode qw(decode_utf8 encode_utf8 FB_CROAK);
+use Cwd            qw(abs_path);
+use Encode         qw(decode_utf8 encode_utf8 FB_CROAK);
+use File::Basename qw(basename);
 
-my $usage = <<'USAGE';
-Usage: sedp [-i[SUFFIX]] [-e SCRIPT]... [SCRIPT] [FILE ...]
+my $usage = sprintf <<'USAGE', basename($0);
+Usage: %s [-i[SUFFIX]] [-e SCRIPT]... [SCRIPT] [FILE ...]
 
 Apply sed substitutions such as 's/pattern/replacement/g' to UTF-8 input
 using Perl regular expressions. Read standard input when no files are given.

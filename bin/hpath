@@ -3,7 +3,7 @@ set -eu
 
 case "${1-}" in
 -h | --help)
-	printf 'Usage: hpath\nRead standard input and abbreviate paths under HOME with ~.\n'
+	printf 'Usage: %s\nRead standard input and abbreviate paths under HOME with ~.\n' "${0##*/}"
 	exit 0
 	;;
 esac

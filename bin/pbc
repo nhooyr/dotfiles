@@ -3,7 +3,7 @@ set -eu
 
 case "${1-}" in
 -h | --help)
-	printf '%s\n' 'Usage: pbc' 'Print stdin and copy it to the clipboard, trimming one final newline from the copy.'
+	printf '%s\n' "Usage: ${0##*/}" 'Print stdin and copy it to the clipboard, trimming one final newline from the copy.'
 	exit 0
 	;;
 '') ;;

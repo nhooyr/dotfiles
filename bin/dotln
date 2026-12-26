@@ -2,7 +2,7 @@
 set -eu
 
 usage() {
-	printf 'Usage: dotln SRC DST\nLink DST to SRC. Set NO_OVERWRITE to skip existing symbolic links.\n'
+	printf 'Usage: %s SRC DST\nLink DST to SRC. Set NO_OVERWRITE to skip existing symbolic links.\n' "${0##*/}"
 }
 
 case "$#:${1-}" in

@@ -6,7 +6,7 @@ use File::Temp     qw(tempdir);
 
 if (@ARGV) {
     my $help = @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' );
-    print { $help ? \*STDOUT : \*STDERR } "Usage: grsign\n";
+    print { $help ? \*STDOUT : \*STDERR } 'Usage: ', basename($0), "\n";
     print "Re-sign commits and annotated tags on all local branches and tags.\n" if $help;
     exit( $help ? 0 : 2 );
 }
