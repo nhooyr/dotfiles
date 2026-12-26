@@ -15,8 +15,10 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
   - If the message needs changing, use `squash! <original commit title>`. Its body must contain only
     the complete commit message (title and body) exactly as it should appear after autosquash.
 - Always write `regression test` in full when referring to a test.
-- Unless I explicitly ask you to commit, provide an executable `./.commit` at the repository root
-  with suggested short titles and bodies for me to review and edit.
+- Always prepare an executable `./.commit` at the repository root with suggested short titles and
+  bodies for me to review and edit. Never commit directly.
+  - A request for a separate commit means a separate step in `./.commit`.
+  - Leave the script for me to run unless I explicitly ask you to run it.
 - Generate `./.commit` with the dotfiles checkout's `codex/commitgen`, never from scratch. Locate that
   checkout by resolving `~/.codex/AGENTS.md`, then run the generator by its absolute path from the
   repository being committed. Supply a JSON plan with ordered groups and suggested messages;
