@@ -35,7 +35,6 @@ sub setup {
 let $MYVIMRC = expand('<sfile>:p')
 let g:loaded_copilot = 1
 let g:test_config_sources = get(g:, 'test_config_sources', 0) + 1
-execute 'set runtimepath^=' . fnameescape($TEST_DOTFILES . '/nvim')
 lua << EOF
 vim.pack.add = function() error('startup must not install plugins') end
 -- Keep editor helper tests independent of installed language servers.
@@ -130,6 +129,9 @@ LUA
 
 sub startup_and_config_paths {
     my ($self) = @_;
+    my $config = "$self->{env}{XDG_CONFIG_HOME}/nvim";
+    make_path($config);
+    symlink "$root/nvim/lua", "$config/lua" or die $!;
     run_script( $self, <<'LUA' );
 eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'startup records the original file')
 eq(vim.fn.exists(':Plug'), 2, 'plugin installation is an explicit command')

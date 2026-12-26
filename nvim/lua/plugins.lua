@@ -71,7 +71,8 @@ vim.filetype.add({
 	},
 })
 
-local config_dir = vim.fn.fnamemodify(debug.getinfo(1, 'S').source:sub(2), ':p:h:h')
+local source = vim.fn.resolve(debug.getinfo(1, 'S').source:sub(2))
+local config_dir = vim.fn.fnamemodify(source, ':p:h:h')
 if vim.api.nvim_list_runtime_paths()[1] ~= config_dir then
 	vim.opt.runtimepath:prepend({ vim.fn.escape(config_dir, ',') })
 end
