@@ -92,6 +92,38 @@ sub wrappers_inherit_native_completions {
         qr/^--fixture-option\t/m, 'vgrep inherits installed rg completions' );
 }
 
+sub airplay_completions {
+    my ($self) = @_;
+    my $options = complete( $self, 'airplay -' );
+    like( $options, qr/^-h\t/m,     'offers short help' );
+    like( $options, qr/^--help\t/m, 'offers long help' );
+    is( complete( $self, 'airplay ' ),         '', 'does not suggest files' );
+    is( complete( $self, 'airplay --help -' ), '', 'help takes no further options' );
+}
+
+sub airplay_arguments {
+    my ($self) = @_;
+    plan skip_all => 'AppleScript requires macOS' unless $^O eq 'darwin';
+
+    # Never send Apple events to Music, even if argument handling breaks.
+    my $script = read_file("$root/bin/airplay");
+    $script =~ s/tell application "Music".*?end tell/return "playback"/s or die 'Cannot isolate Music';
+    my $command = "$self->{root}/airplay";
+    write_file( $command, $script );
+    chmod 0755, $command or die $!;
+    for my $flag (qw(-h --help)) {
+        my $result = run_command( [ $command, $flag ], { check => 1 } );
+        like( $result->{stdout}, qr/^Usage: airplay\b/, "$flag shows help without playback" );
+    }
+    for my $args ( [], [''] ) {
+        is( run_command( [ $command, @$args ], { check => 1 } )->{stdout},
+            "playback\n", 'shell and Alfred invocations reach playback' );
+    }
+    my $invalid = run_command( [ $command, '--unknown' ] );
+    isnt( $invalid->{returncode}, 0, 'unknown options fail without playback' );
+    like( $invalid->{stderr}, qr/Usage: airplay\b/, 'invalid arguments report usage' );
+}
+
 sub commands_show_help_without_side_effects {
     my ($self) = @_;
     my $mock   = "$self->{root}/mock";
@@ -127,6 +159,8 @@ run_cases(
         fzfp_tracks_two_argument_alias_options    => \&fzfp_tracks_two_argument_alias_options,
         vidir_completes_flags_and_one_directory   => \&vidir_completes_flags_and_one_directory,
         wrappers_inherit_native_completions       => \&wrappers_inherit_native_completions,
+        airplay_completions                       => \&airplay_completions,
+        airplay_arguments                         => \&airplay_arguments,
         commands_show_help_without_side_effects   => \&commands_show_help_without_side_effects,
     },
     \&setup

@@ -1,17 +1,28 @@
 #!/usr/bin/osascript
 
-tell application "Music"
-	launch
+on run argv
+	set usageText to "Usage: airplay [-h|--help]"
+	if argv is {"-h"} or argv is {"--help"} then
+		return usageText & linefeed & ¬
+			"Shuffle and repeat the True Love playlist in Music at 32% volume" & linefeed & ¬
+			"on aqhom-coffee, aqhom-guest and aqhom-night."
+	end if
+	-- The Alfred Remote trigger has an empty argument.
+	if argv is not {} and argv is not {""} then error usageText
 
-	set current AirPlay devices to {¬
-		AirPlay device "aqhom-coffee",¬
-		AirPlay device "aqhom-guest",¬
-		AirPlay device "aqhom-night"¬
-	}
+	tell application "Music"
+		launch
 
-	set sound volume to 32
-	set shuffle enabled to true
-	set song repeat to all
+		set current AirPlay devices to {¬
+			AirPlay device "aqhom-coffee",¬
+			AirPlay device "aqhom-guest",¬
+			AirPlay device "aqhom-night"¬
+		}
 
-	play user playlist "True Love"
-end tell
+		set sound volume to 32
+		set shuffle enabled to true
+		set song repeat to all
+
+		play user playlist "True Love"
+	end tell
+end run
