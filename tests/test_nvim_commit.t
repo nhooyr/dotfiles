@@ -140,10 +140,11 @@ sub without_stat {
 }
 
 sub prefixed {
-    my ( $snapshot, $path ) = @_;
+    my ( $snapshot, $path, $expected ) = @_;
     my ($description) = $snapshot->{lines}[0] =~ /^\Q$path\E: (\S.*)$/;
     ok( defined $description, 'title uses the expected prefix' );
-    is( $snapshot->{mode}, 's', 'description is in Select mode' );
+    is( $description,      $expected, 'description matches the staged changes' ) if defined $expected;
+    is( $snapshot->{mode}, 's',       'description is in Select mode' );
     ok( $snapshot->{snippet_active}, 'native snippet is active' );
     is_deeply( $snapshot->{selection}, [$description], 'only the description is selected' );
     is( $snapshot->{original}[0], '', 'Git supplied a blank title' );
@@ -168,7 +169,7 @@ sub one_staged_file {
     put( $self, 'one.txt', "changed\n" );
     put( $self, 'two.txt', "unstaged\n" );
     git( $self, 'add', 'one.txt' );
-    prefixed( edit( $self, 'commit' ), 'one.txt' );
+    prefixed( edit( $self, 'commit' ), 'one.txt', 'Update' );
 }
 
 sub independent_of_patch_format {
@@ -371,7 +372,7 @@ sub shared_directory {
     seed($self);
     put( $self, $_, "new\n" ) for qw(nvim/init.vim nvim/lua/foo.lua nvim/lua/bar.lua);
     git( $self, 'add', 'nvim' );
-    prefixed( edit( $self, 'commit' ), 'nvim' );
+    prefixed( edit( $self, 'commit' ), 'nvim', 'Fiat Lux' );
 }
 
 sub deepest_shared_directory {
@@ -509,7 +510,7 @@ sub initial_commit {
     my ($self) = @_;
     put( $self, 'first.txt', "first\n" );
     git( $self, 'add', '.' );
-    prefixed( edit( $self, 'commit' ), 'first.txt' );
+    prefixed( edit( $self, 'commit' ), 'first.txt', 'Fiat Lux' );
 }
 
 sub alt_enter_accepts_prefilled_title {
@@ -559,10 +560,22 @@ sub rename_and_delete {
     my ($self) = @_;
     seed($self);
     git( $self, 'mv', 'one.txt', 'renamed.txt' );
-    prefixed( edit( $self, 'commit' ), 'renamed.txt' );
+    prefixed( edit( $self, 'commit' ), 'renamed.txt', 'Update' );
     git( $self, 'reset', '--hard', 'HEAD' );
     git( $self, 'rm', 'one.txt' );
-    prefixed( edit( $self, 'commit' ), 'one.txt' );
+    prefixed( edit( $self, 'commit' ), 'one.txt', 'Fiat Nox' );
+}
+
+sub mixed_staged_changes {
+    my ($self) = @_;
+    seed($self);
+    git( $self, 'rm', 'one.txt', 'two.txt' );
+    put( $self, 'tests/new.t', "new\n" );
+    prefixed( edit( $self, 'commit' ), 'txt', 'Fiat Nox' );
+
+    # Regression test paths influence the description even when excluded from the prefix.
+    git( $self, 'add', 'tests/new.t' );
+    prefixed( edit( $self, 'commit' ), 'txt', 'Update' );
 }
 
 sub path_spelling {
@@ -657,6 +670,7 @@ run_cases(
         alt_enter_accepts_prefilled_title      => \&alt_enter_accepts_prefilled_title,
         existing_titles                        => \&existing_titles,
         rename_and_delete                      => \&rename_and_delete,
+        mixed_staged_changes                   => \&mixed_staged_changes,
         path_spelling                          => \&path_spelling,
         quoted_path_spelling                   => \&quoted_path_spelling,
         description_replacement                => \&description_replacement,

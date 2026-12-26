@@ -96,7 +96,10 @@ local function prefill_title(block)
 	if not block or not block.prefill then return end
 
 	local files, non_test_files = {}, {}
+	local all_new, all_deleted = true, true
 	for _, row in ipairs(block.rows) do
+		all_new = all_new and row.status == 'new file'
+		all_deleted = all_deleted and row.status == 'deleted'
 		local path = row.path
 		if row.status == 'renamed' or row.status == 'copied' then
 			local target = path:match('^.- %-> (.+)$')
@@ -164,8 +167,9 @@ local function prefill_title(block)
 		if prefix == '.' then prefix = files[1] end
 	end
 
+	local description = all_new and 'Fiat Lux' or all_deleted and 'Fiat Nox' or 'Update'
 	vim.api.nvim_win_set_cursor(0, { 1, 0 })
-	vim.snippet.expand(prefix:gsub('[\\$}]', '\\%0') .. ': ${1:Update}')
+	vim.snippet.expand(prefix:gsub('[\\$}]', '\\%0') .. ': ${1:' .. description .. '}')
 	vim.bo.modified = true
 end
 
