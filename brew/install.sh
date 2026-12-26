@@ -81,7 +81,6 @@ brew install --quiet --cask \
 	discord \
 	fastrawviewer \
 	google-chrome \
-	spotify \
 	visual-studio-code \
 	slack \
 	zoom \
