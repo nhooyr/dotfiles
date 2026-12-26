@@ -1,13 +1,14 @@
 function ghc --description 'Create a private GitHub repository and open its checkout'
-    set -l usage 'Usage: ghc <OWNER/REPO>
+    set -lx 0 "$(status function)"
+    set -l usage "Usage: $0 <OWNER/REPO>
 
 Create a private GitHub repository, then open its checkout with ghe.
 If the repository already exists, open its checkout instead.
 Accepts exactly one OWNER/REPO argument; repository URLs and extra flags are not accepted.
 Uses GH_HOST when set, otherwise github.com.
 
-  -h, --help    Show this help.'
-    0="$(status current-function)" usage="$usage" __ghc $argv
+  -h, --help    Show this help."
+    usage="$usage" __ghc $argv
 end
 
 function __ghc --argument-names repository

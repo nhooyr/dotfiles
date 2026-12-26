@@ -1,7 +1,7 @@
 function gbins --description 'Print staged or committed binary files'
     if contains -- "$argv" -h --help
-        printf '%s\n' 'Usage: gbins
-List binary files in the Git index, including committed and staged files.'
+        printf 'Usage: %s
+List binary files in the Git index, including committed and staged files.\n' "$(status function)"
         return
     end
     set -l empty_tree "$(git hash-object -t tree /dev/null)"; or return

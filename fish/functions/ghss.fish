@@ -1,12 +1,13 @@
 function ghss --description 'Upload a screenshot to GitHub and copy its Markdown'
-    set -l usage 'Usage: ghss [PHOTO]
+    set -lx 0 "$(status function)"
+    set -l usage "Usage: $0 [PHOTO]
 
 Upload a PNG or JPEG to GitHub (override the repository with GH_REPO).
-Default to OWNER/REPO from the last two path components of $dotfiles.
+Default to OWNER/REPO from the last two path components of \$dotfiles.
 Without a path, read a macOS clipboard image using pngpaste.
 Validate the image, then print its Markdown and copy it with pbc.
-Uses gh authentication; requires write access.'
-    0="$(status current-function)" usage="$usage" __ghss $argv
+Uses gh authentication; requires write access."
+    usage="$usage" __ghss $argv
 end
 
 function __ghss_upload --argument-names directory

@@ -1,7 +1,7 @@
 function gbigdirs --description 'Show the largest directories using Git-tracked files'
     if contains -- "$argv" -h --help
-        printf '%s\n' 'Usage: gbigdirs
-Show the largest top-level directories using files tracked by Git.'
+        printf 'Usage: %s
+Show the largest top-level directories using files tracked by Git.\n' "$(status function)"
         return
     end
     git rev-parse --show-toplevel >/dev/null; or return

@@ -1,6 +1,6 @@
 function reload
     if contains -- "$argv" -h --help
-        printf 'Usage: reload\nReload Fish configuration and merge history outside private mode.\n'
+        printf 'Usage: %s\nReload Fish configuration and merge history outside private mode.\n' "$(status function)"
         return 0
     end
     for path in $compgen_paths

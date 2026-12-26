@@ -59,12 +59,13 @@ sub help_has_no_side_effects {
             my $result = fish( $self, <<'FISH', $name, $option );
 set -l before "$PWD"
 set -g CDPATH unchanged
-$argv[1] "$argv[2]"; or exit "$status"
+functions --copy "$argv[1]" other-command; or exit 1
+other-command "$argv[2]"; or exit "$status"
 test "$PWD" = "$before"; or exit 98
 test "$CDPATH" = unchanged; or exit 99
 FISH
             is( $result->{returncode}, 0, "$name $option succeeds" );
-            like( $result->{stdout}, qr/^Usage: \Q$name\E(?: |\n)/, "$name $option prints its own usage" );
+            like( $result->{stdout}, qr/^Usage: other-command(?: |\n)/, "$name $option uses the new name" );
             is( $result->{stderr}, '', "$name $option has no diagnostics" );
         }
     }

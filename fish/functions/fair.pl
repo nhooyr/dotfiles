@@ -1,20 +1,22 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Cwd          qw(abs_path);
-use File::Copy   qw(copy);
-use File::Temp   qw(tempfile);
-use Getopt::Long qw(GetOptionsFromArray);
-use List::Util   qw(min max sum);
-use POSIX        qw(floor);
-use Time::Local  qw(timegm_modern timelocal_modern);
+use Cwd            qw(abs_path);
+use File::Basename qw(basename);
+use File::Copy     qw(copy);
+use File::Temp     qw(tempfile);
+use Getopt::Long   qw(GetOptionsFromArray);
+use List::Util     qw(min max sum);
+use POSIX          qw(floor);
+use Time::Local    qw(timegm_modern timelocal_modern);
 use Time::Piece;
 
 sub usage {
-    return <<'HELP';
-Usage: fair [COUNT] [--date1 YYYY-MM-DD --date2 YYYY-MM-DD]
-       fair --sort
-Create and push COUNT empty commits in $fair (default: 1; maximum: 99999).
+    my $name = $ENV{FAIR_COMMAND} // basename($0);
+    return <<"HELP";
+Usage: $name [COUNT] [--date1 YYYY-MM-DD --date2 YYYY-MM-DD]
+       $name --sort
+Create and push COUNT empty commits in \$fair (default: 1; maximum: 99999).
 Use natural-looking dates in the recent past, or within the supplied range.
 With --sort, redistribute the dates of existing commits.
 
@@ -26,14 +28,14 @@ sub main {
     my @args = @_;
     if ( @args && $args[0] eq '--todo' ) {
         shift @args;
-        @args == 2                 or die "Usage: fair.pl --todo ORDER TODO\n";
+        @args == 2 or die 'Usage: ', basename($0), " --todo ORDER TODO\n";
         copy( $args[0], $args[1] ) or die "fair: cannot write rebase order: $!\n";
         return 0;
     }
     if ( @args && $args[0] eq '--redate' ) {
         shift @args;
         @args == 1 && $args[0] =~ /\A\@\d+ [+-]\d{4}\z/
-          or die "Usage: fair.pl --redate DATE\n";
+          or die 'Usage: ', basename($0), " --redate DATE\n";
         local $ENV{GIT_AUTHOR_DATE}    = $args[0];
         local $ENV{GIT_COMMITTER_DATE} = $args[0];
         git_run( 'commit', '--amend', '--no-edit', '--allow-empty', '--only', '--date', $args[0] );

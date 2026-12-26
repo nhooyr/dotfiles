@@ -57,11 +57,15 @@ for action in cd cdc ga gcm gcma gp
 end
 set -l previous "$PWD"
 for name in gby gbins gbigdirs gbigfiles gcd scd fair ghg ghss ghe ghc gho
+    functions --copy "$name" "other-$name"; or exit 1
     for flag in --help -h
-        set -l output "$($name $flag)"; or exit 1
-        string match -q "Usage: $name*" -- "$output"; or exit 2
+        set -l output "$("other-$name" "$flag")"; or exit 1
+        string match -q "Usage: other-$name*" -- "$output"; or exit 2
     end
 end
+other-ghg --help | string match -q '*| other-ghg -*'; or exit 4
+other-gho --help | string match -q '  other-gho --copy *'; or exit 5
+other-fair --help | string match -q '*other-fair --sort'; or exit 6
 test "$PWD" = "$previous"; or exit 3
 FISH
     is( $result->{stderr}, '', 'help has no errors outside a repository' );

@@ -1,7 +1,8 @@
 source "$(status dirname)/../github.fish"; or return
 
 function ghe --description 'Clone a GitHub repository and open its referenced path'
-    set -l usage 'Usage: ghe <OWNER/REPO | GITHUB_URL>
+    set -lx 0 "$(status function)"
+    set -l usage "Usage: $0 <OWNER/REPO | GITHUB_URL>
 
 Clone into ~/code/OWNER/REPO when needed, then enter the checkout.
 Existing checkouts without remotes get the requested URL as origin.
@@ -34,8 +35,8 @@ File anchors: #L10, #L10-L20, #L10C3, or #L10C3-L20C5.
 SSH and HTTP(S) repository URLs are accepted. Local changes prevent ref switches.
 OWNER/REPO uses GH_HOST when set, otherwise github.com. Explicit URLs keep their host.
 
-  -h, --help                       Show this help.'
-    0="$(status current-function)" usage="$usage" __ghe $argv
+  -h, --help                       Show this help."
+    usage="$usage" __ghe $argv
 end
 
 function __gh_remotes --argument-names remote destination

@@ -1,6 +1,6 @@
 function sshv --description 'Open a remote path with netrw' --argument-names server path
     if contains -- "$argv" -h --help
-        printf 'Usage: sshv SERVER [PATH]\nCheck the remote path with SSH, then open it in Neovim using netrw.\n'
+        printf 'Usage: %s SERVER [PATH]\nCheck the remote path with SSH, then open it in Neovim using netrw.\n' "$(status function)"
         return 0
     end
     if test -z "$server"; or set -q argv[3]

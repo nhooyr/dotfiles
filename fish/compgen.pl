@@ -1,14 +1,15 @@
 #!/usr/bin/env perl
 use strict;
 use warnings;
-use Cwd         qw(abs_path);
-use JSON::PP    ();
-use Time::HiRes qw(alarm stat);
+use Cwd            qw(abs_path);
+use File::Basename qw(basename);
+use JSON::PP       ();
+use Time::HiRes    qw(alarm stat);
 
 use constant SANDBOX => '/usr/bin/sandbox-exec';
 
 if ( @ARGV == 1 && ( $ARGV[0] eq '-h' || $ARGV[0] eq '--help' ) ) {
-    print "Usage: compgen.pl SCRIPT\nPrint cached flags from an executable script's --help.\n";
+    print 'Usage: ', basename($0), " SCRIPT\nPrint cached flags from an executable script's --help.\n";
     exit;
 }
 exit 2 unless @ARGV == 1;

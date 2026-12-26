@@ -1,7 +1,7 @@
 function rgrp --description 'Replace Perl regex matches in files found by ripgrep' --argument-names pattern replacement
-    set -l usage 'Usage: rgrp PATTERN REPLACEMENT [PATH ...]
+    set -l usage "Usage: $(status function) PATTERN REPLACEMENT [PATH ...]
 Select matching files with ripgrep PCRE2 and apply Perl regex replacements with sedp.
-Lowercase patterns ignore case. Files are edited in place.'
+Lowercase patterns ignore case. Files are edited in place."
     if contains -- "$pattern" -h --help
         printf '%s\n' "$usage"
         return 0

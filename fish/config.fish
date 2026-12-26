@@ -209,7 +209,7 @@ abbrali cl clear
 function cdpath_add
     argparse --exclusive p,a,b h/help p/prepend a/after= b/before= -- $argv; or return
     if set -ql _flag_help
-        printf '%s\n' 'Usage: cdpath_add [-p|--prepend | -a|--after ENTRY | -b|--before ENTRY] DIRECTORY...' \
+        printf '%s\n' "Usage: $(status function) [-p|--prepend | -a|--after ENTRY | -b|--before ENTRY] DIRECTORY..." \
             'Add directories to CDPATH, ignoring empty and duplicate entries.' \
             'By default append them; --after and --before require an existing CDPATH entry.'
         return 0

@@ -1,6 +1,6 @@
 function tex --argument-names texfile
     if contains -- "$argv" -h --help
-        printf 'Usage: tex MAIN.tex\nBuild and preview a TeX document, then rebuild it when TeX files change.\n'
+        printf 'Usage: %s MAIN.tex\nBuild and preview a TeX document, then rebuild it when TeX files change.\n' "$(status function)"
         return 0
     end
     if test -z "$texfile"; or not test -f "$texfile"

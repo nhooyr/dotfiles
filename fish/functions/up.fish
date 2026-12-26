@@ -1,6 +1,6 @@
 function up
     if contains -- "$argv" -h --help
-        printf 'Usage: up [COUNT|PATTERN]\nGo up COUNT directories, or to the nearest parent matching PATTERN.\nWith no argument, go up one directory.\n'
+        printf 'Usage: %s [COUNT|PATTERN]\nGo up COUNT directories, or to the nearest parent matching PATTERN.\nWith no argument, go up one directory.\n' "$(status function)"
         return 0
     end
     if not set -q argv[1]

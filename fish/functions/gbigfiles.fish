@@ -1,7 +1,7 @@
 function gbigfiles --description 'Show the largest Git-tracked files by disk usage'
     if contains -- "$argv[1]" -h --help
-        printf '%s\n' 'Usage: gbigfiles
-Show the 16 largest Git-tracked files by disk usage under the current directory.'
+        printf 'Usage: %s
+Show the 16 largest Git-tracked files by disk usage under the current directory.\n' "$(status function)"
         return
     end
     git rev-parse --show-toplevel >/dev/null; or return

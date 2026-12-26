@@ -1,7 +1,7 @@
 function ggr --description 'Replace text in tracked and untracked files' --argument-names pattern replacement
-    set -l usage 'Usage: ggr PATTERN REPLACEMENT [PATHSPEC ...]
+    set -l usage "Usage: $(status function) PATTERN REPLACEMENT [PATHSPEC ...]
 Replace extended regular expression matches using sed replacement syntax.
-Lowercase patterns ignore case. Files are edited in place.'
+Lowercase patterns ignore case. Files are edited in place."
     if contains -- "$pattern" -h --help
         printf '%s\n' "$usage"
         return 0

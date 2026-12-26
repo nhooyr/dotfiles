@@ -1,6 +1,6 @@
 function compgen
     if contains -- "$argv" -h --help
-        printf 'Usage: compgen\nRegister cached flag completions for the current local script.\n'
+        printf 'Usage: %s\nRegister cached flag completions for the current local script.\n' "$(status function)"
         return 0
     end
     set -l token "$(commandline -ct)"

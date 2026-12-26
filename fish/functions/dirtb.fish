@@ -1,9 +1,9 @@
 function dirtb --description 'List repos with indexed binary files'
     argparse --max-args 0 h/help -- $argv; or return
     if set -ql _flag_help
-        printf '%s\n' 'Usage: dirtb [-h|--help]
+        printf 'Usage: %s [-h|--help]
 List committed and staged binary files in repositories under $nhooyr.
-Skip repositories listed in $dirt_ignore.'
+Skip repositories listed in $dirt_ignore.\n' "$(status function)"
         return
     end
     _dirtb | tabt

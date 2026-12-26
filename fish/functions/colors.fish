@@ -1,6 +1,6 @@
 function colors
     if contains -- "$argv" -h --help
-        printf 'Usage: colors\nPreview the normal and bright terminal colors.\n'
+        printf 'Usage: %s\nPreview the normal and bright terminal colors.\n' "$(status function)"
         return 0
     end
     for name in black red green yellow blue magenta cyan white

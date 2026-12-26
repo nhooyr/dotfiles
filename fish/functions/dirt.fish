@@ -1,9 +1,9 @@
 function dirt --description 'List repos with dirt'
     argparse --max-args 0 h/help -- $argv; or return
     if set -ql _flag_help
-        printf '%s\n' 'Usage: dirt [-h|--help]
+        printf 'Usage: %s [-h|--help]
 List Git status flags for repositories under ~/code.
-Skip repositories listed in $dirt_ignore.'
+Skip repositories listed in $dirt_ignore.\n' "$(status function)"
         return
     end
     _dirt | tabt

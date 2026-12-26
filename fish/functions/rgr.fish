@@ -1,7 +1,7 @@
 function rgr --description 'Replace text in files found by ripgrep' --argument-names pattern replacement
-    set -l usage 'Usage: rgr PATTERN REPLACEMENT [PATH ...]
+    set -l usage "Usage: $(status function) PATTERN REPLACEMENT [PATH ...]
 Replace extended regular expression matches using sed replacement syntax.
-Lowercase patterns ignore case. Files are edited in place.'
+Lowercase patterns ignore case. Files are edited in place."
     if contains -- "$pattern" -h --help
         printf '%s\n' "$usage"
         return 0

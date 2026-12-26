@@ -1,7 +1,7 @@
 function scd
     if contains -- "$argv" -h --help
-        printf '%s\n' 'Usage: scd
-Change from a Git submodule to its superproject root.'
+        printf 'Usage: %s
+Change from a Git submodule to its superproject root.\n' "$(status function)"
         return
     end
     set -l super_root "$(git rev-parse --show-superproject-working-tree)"; or return 1

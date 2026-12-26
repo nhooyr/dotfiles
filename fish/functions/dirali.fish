@@ -1,6 +1,6 @@
 function dirali --argument-names target
     if contains -- "$argv" -h --help
-        printf 'Usage: dirali PATH\nPrint PATH using directory aliases.\n'
+        printf 'Usage: %s PATH\nPrint PATH using directory aliases.\n' "$(status function)"
         return 0
     end
     set -l aliased "$target"

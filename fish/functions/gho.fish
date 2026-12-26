@@ -1,23 +1,24 @@
 source "$(status dirname)/../github.fish"; or return
 
 function gho --description 'Open a GitHub repository, path, revision, or issue'
-    set -l usage 'Usage: gho [--copy] [PATH | REVISION | NUMBER | \'#NUMBER\' | OWNER/REPO | GITHUB_URL]
+    set -lx 0 "$(status function)"
+    set -l usage "Usage: $0 [--copy] [PATH | REVISION | NUMBER | '#NUMBER' | OWNER/REPO | GITHUB_URL]
 
 Print the GitHub URL and open it in the default browser.
 Build URLs from local information, or use ghop for a published fork branch.
 
-  gho                              Open the current directory or its pull request.
-  gho PATH                         Open a local file or directory on its branch.
-  gho SYMLINK                      Open the tracked link, or its source checkout.
-  gho COMMIT                       Open a locally resolved commit, e.g. HEAD~1.
-  gho BRANCH_OR_TAG                Open a local branch, remote-tracking branch, or tag.
-  gho 2321                         Open issue or PR 2321 via /issues/2321.
-  gho \'#2321\'                      Also accept a quoted # prefix.
-  gho OWNER/REPO                   Open the repository homepage.
-  gho GITHUB_URL                   Open any GitHub page, preserving query/fragment.
-  gho SSH_REPOSITORY_URL           Open the corresponding GitHub homepage.
-  gho --copy [TARGET]              Print and copy the URL without opening it.
-  gho -h, --help                   Show this help.
+  $0                              Open the current directory or its pull request.
+  $0 PATH                         Open a local file or directory on its branch.
+  $0 SYMLINK                      Open the tracked link, or its source checkout.
+  $0 COMMIT                       Open a locally resolved commit, e.g. HEAD~1.
+  $0 BRANCH_OR_TAG                Open a local branch, remote-tracking branch, or tag.
+  $0 2321                         Open issue or PR 2321 via /issues/2321.
+  $0 '#2321'                      Also accept a quoted # prefix.
+  $0 OWNER/REPO                   Open the repository homepage.
+  $0 GITHUB_URL                   Open any GitHub page, preserving query/fragment.
+  $0 SSH_REPOSITORY_URL           Open the corresponding GitHub homepage.
+  $0 --copy [TARGET]              Print and copy the URL without opening it.
+  $0 -h, --help                   Show this help.
 
 Existing paths, including deleted tracked files, take priority over revisions.
 Use refs/heads/NAME or refs/tags/NAME to select a revision with a conflicting name.
@@ -35,8 +36,8 @@ This mode uses the GitHub API; explicit targets and --copy stay offline.
 Local paths use the configured upstream branch, otherwise the local branch.
 The cached default branch opens its homepage; detached HEAD uses its commit.
 If the default branch is unknown, main/master also open the homepage.
-Unpublished branches and files are opened without checking whether they exist.'
-    0="$(status current-function)" usage="$usage" __gho $argv
+Unpublished branches and files are opened without checking whether they exist."
+    usage="$usage" __gho $argv
 end
 
 function __gho_url --argument-names target

@@ -1,9 +1,9 @@
 function gby
     argparse --max-args 0 h/help f/force -- $argv; or return
     if set -ql _flag_help
-        printf '%s\n' 'Usage: gby [-f|--force]
+        printf 'Usage: %s [-f|--force]
 Fetch and prune all remotes, then delete branches whose upstream is gone.
-Use --force to delete branches even when they are not merged.'
+Use --force to delete branches even when they are not merged.\n' "$(status function)"
         return
     end
     set -l delete_flag -d
