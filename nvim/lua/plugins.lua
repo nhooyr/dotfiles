@@ -72,13 +72,13 @@ vim.filetype.add({
 })
 
 local source = vim.fn.resolve(debug.getinfo(1, 'S').source:sub(2))
-local config_dir = vim.fn.fnamemodify(source, ':p:h:h')
-if vim.api.nvim_list_runtime_paths()[1] ~= config_dir then
-	vim.opt.runtimepath:prepend({ vim.fn.escape(config_dir, ',') })
+local nvim_dir = vim.fn.fnamemodify(source, ':p:h:h')
+if vim.api.nvim_list_runtime_paths()[1] ~= nvim_dir then
+	vim.opt.runtimepath:prepend({ vim.fn.escape(nvim_dir, ',') })
 end
-vim.o.packlockfile = config_dir .. '/pack-lock.json'
+vim.o.packlockfile = nvim_dir .. '/pack-lock.json'
 update_parsers = require('treesitter')
 
 if installing then vim.cmd.Plug() end
 
-return { config_dir = config_dir }
+return { nvim_dir = nvim_dir }
