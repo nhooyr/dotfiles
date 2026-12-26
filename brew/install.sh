@@ -4,7 +4,7 @@ set -eu
 if ! command -v brew >/dev/null; then
 	printf 'dotfiles: brew: %s: installing Homebrew\n' "${0##*/}" >&2
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-	eval "$(/opt/homebrew/bin/brew shellenv sh)"
+	PATH="/opt/homebrew/bin:$PATH"
 else
 	printf 'dotfiles: brew: %s: skipping Homebrew install.\n' "${0##*/}" >&2
 fi
@@ -71,7 +71,9 @@ brew install --quiet --formula \
 	cpanminus \
 	sql-language-server \
 	pyright \
-	vscode-langservers-extracted
+	vscode-langservers-extracted \
+	gpg \
+	pinentry-mac
 
 brew install --quiet --cask \
 	alfred \

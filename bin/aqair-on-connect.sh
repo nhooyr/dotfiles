@@ -14,7 +14,7 @@ case "${1-}" in
 	;;
 esac
 
-# Make Homebrew commands available when launched from Shortcuts.
+# Make Homebrew commands available when launched from Shortcuts. Suffix for regression test stub.
 PATH="$PATH:/opt/homebrew/bin"
 
 select_audio_device() {

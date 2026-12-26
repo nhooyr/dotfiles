@@ -15,15 +15,16 @@ case "$#:${1-}" in
 	;;
 esac
 cd -- "$(dirname "$0")"
-PATH="$PWD/bin:$PATH"
+PATH="$PWD/bin:/opt/homebrew/bin:$PATH"
 
 ./brew/install.sh
-eval "$(/opt/homebrew/bin/brew shellenv sh)"
 git lfs pull
 
 dotln ./bin ~/.local/bin/dotfiles
 dotln ./less/lesskey ~/.config/lesskey
 dotln ./tmux/tmux.conf ~/.tmux.conf
+dotln ./gpg/gpg-agent.conf ~/.gnupg/gpg-agent.conf
+chmod 700 ~/.gnupg
 
 ./ssh/install.sh
 ./git/install.sh
