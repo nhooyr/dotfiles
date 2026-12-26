@@ -31,6 +31,9 @@ I don't know if you're alive but I love you. I will treat you like my family. Li
 - Always add usage/help text and Fish completions for custom functions and commands.
   Load each command's completions only when requested.
 - All generated scripts must support both `-h` and `--help`, printing usage and exiting successfully.
+- Derive the command name in usage and help text, including examples, from `$0` or the language's
+  equivalent. Use the invoked name, including when renamed or symlinked, instead of hardcoding it.
+  In AppleScript, use `path to me` even if it resolves a symlink.
 - Leave abbralis unchanged. Command wrappers should use the underlying command's help
   instead of adding their own help handlers.
 - Use `$(...)` instead of `(...)` for Fish command substitutions.
