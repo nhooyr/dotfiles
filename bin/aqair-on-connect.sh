@@ -17,8 +17,6 @@ esac
 # Make Homebrew commands available when launched from Shortcuts.
 PATH="$PATH:/opt/homebrew/bin"
 
-aqair_id='74-3f-8e-e9-b8-5b'
-
 select_audio_device() {
 	device="Studio Display XDR $2"
 	if ! SwitchAudioSource -t "$1" -a | grep -Fxq "$device"; then

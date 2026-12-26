@@ -75,7 +75,6 @@ brew install --quiet --formula \
 	vscode-langservers-extracted
 
 brew install --quiet --cask \
-	airfoil \
 	alfred \
 	chatgpt \
 	codex \
