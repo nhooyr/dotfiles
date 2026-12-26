@@ -454,6 +454,9 @@ sub coalesced_config_reload {
     my ($self) = @_;
     run_script( $self, <<'LUA' );
 local sources = vim.g.test_config_sources
+-- A headless editor would otherwise skip UI attachment even on a broken reload.
+require('vim._core.ui2').enable = function() error('reload must not reattach the message UI') end
+vim.o.termguicolors = true
 for _, file in ipairs({ 'snippets.lua', 'gitcommit.lua' }) do
     vim.cmd('doautocmd <nomodeline> BufWritePost '
         .. vim.fn.fnameescape(vim.env.TEST_DOTFILES .. '/nvim/lua/' .. file))
@@ -462,6 +465,7 @@ eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow', event = 'SafeState' }), 1,
     'multiple config writes queue one reload')
 vim.api.nvim_exec_autocmds('SafeState', {})
 eq(vim.g.test_config_sources, sources + 1, 'queued config writes produce one source operation')
+eq(vim.o.termguicolors, true, 'reloading preserves the active terminal color mode')
 eq(#vim.api.nvim_get_autocmds({ group = 'aqsnow', event = 'SafeState' }), 0,
     'the pending reload is removed after running')
 LUA

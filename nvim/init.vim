@@ -26,12 +26,14 @@ if v:vim_did_enter
 			call luaeval('(function(name) package.loaded[name] = nil end)(_A)', s:module[:-6])
 		endif
 	endfor
+else
+	" Reattaching the UI clears the screen and setting the color mode forces a repaint.
+	lua require('vim._core.ui2').enable({ enable = true })
+	set notermguicolors
 endif
-lua require('vim._core.ui2').enable({ enable = true })
 lua require('plugins')
 lua require('lsp')
 
-set notermguicolors
 " Reload defaults without resetting existing filetype and window settings.
 if v:vim_did_enter
 	setglobal number
