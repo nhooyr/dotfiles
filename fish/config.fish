@@ -25,6 +25,7 @@ abbrali note 'nvim +Note'
 abbrali n note
 abbrali nn 'nvim +NoteNext'
 abbrali notep 'cdc "$notes" gacm'
+abbrali np notep
 source "$dotfiles/fish/prompt.fish"
 
 set -gx LESS -RXF -ix4 --use-color -DBK -DCK -DEks -DMcd -Dd- -DNK -DPks -DRKs -DSkY -D1kY
