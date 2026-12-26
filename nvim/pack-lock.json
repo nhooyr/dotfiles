@@ -1,7 +1,7 @@
 {
   "plugins": {
     "copilot.vim": {
-      "rev": "72608df6cb47c353d41f88411bf2408ddec5865b",
+      "rev": "647e9e1eb3a5be44b5d55bbd03eb1b6c3898b55f",
       "src": "https://github.com/nhooyr/copilot.vim.git",
       "version": "'aqsnow'"
     },
