@@ -3,10 +3,10 @@
     "copilot.vim": {
       "rev": "72608df6cb47c353d41f88411bf2408ddec5865b",
       "src": "https://github.com/nhooyr/copilot.vim.git",
-      "version": "'refresh-partial-accept-preview'"
+      "version": "'aqsnow'"
     },
     "nvim-treesitter": {
-      "rev": "feafc7bc77acdd9b9cb27b1c9a5f511940957130",
+      "rev": "8ba77e79d8d734ac2184bfee0aaff397d3eb7f49",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter.git",
       "version": "'main'"
     },
