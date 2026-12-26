@@ -34,7 +34,10 @@ VIM
 local config = vim.env.TEST_CONFIG
 assert(vim.loader.enabled, 'the Lua loader is enabled during startup')
 assert(require('loader_existing') == 'old')
-vim.fn.writefile({ 'vim.g.test_plugins_reloaded = true' }, config .. '/lua/plugins.lua', 'a')
+local plugins = config .. '/lua/plugins.lua'
+local lines = vim.fn.readfile(plugins)
+table.insert(lines, 1, 'vim.g.test_plugins_reloaded = true')
+vim.fn.writefile(lines, plugins)
 vim.fn.writefile({ "return 'new'" }, config .. '/lua/loader_new.lua')
 assert(not pcall(require, 'loader_new'), 'the loader index starts without the new module')
 vim.cmd.source(config .. '/init.vim')

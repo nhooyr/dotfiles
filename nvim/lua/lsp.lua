@@ -42,7 +42,7 @@ vim.lsp.config('vimls', {
 	init_options = { isNeovim = true, vimruntime = vim.env.VIMRUNTIME },
 })
 
-local nvim_dir = vim.fn.fnamemodify(vim.fn.resolve(debug.getinfo(1, 'S').source:sub(2)), ':p:h:h')
+local nvim_dir = require('plugins').config_dir
 vim.lsp.config('lua_ls', {
 	cmd = { 'lua-language-server' },
 	filetypes = { 'lua' },

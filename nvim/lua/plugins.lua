@@ -80,3 +80,5 @@ vim.o.packlockfile = config_dir .. '/pack-lock.json'
 update_parsers = require('treesitter')
 
 if installing then vim.cmd.Plug() end
+
+return { config_dir = config_dir }

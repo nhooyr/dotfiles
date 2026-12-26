@@ -135,7 +135,12 @@ sub startup_and_config_paths {
     run_script( $self, <<'LUA' );
 eq(vim.g.orig_file, vim.fn.resolve(vim.env.TEST_ORIGINAL), 'startup records the original file')
 eq(vim.fn.exists(':Plug'), 2, 'plugin installation is an explicit command')
-eq(vim.o.packlockfile, vim.env.TEST_DOTFILES .. '/nvim/pack-lock.json', 'package revisions use the tracked lockfile')
+local config = vim.env.TEST_DOTFILES .. '/nvim'
+eq(vim.o.packlockfile, config .. '/pack-lock.json', 'package revisions use the tracked lockfile')
+local buf = vim.fn.bufadd(vim.fn.stdpath('config') .. '/lua/plugins.lua')
+local root
+vim.lsp.config.lua_ls.root_dir(buf, function(dir) root = dir end)
+eq(root, config, 'the Lua language server uses the checkout for symlinked config files')
 eq(vim.g.loaded_nvim_dir_plugin, true, 'the native directory browser is loaded')
 assert(not vim.o.autochdir, 'directories change only when explicitly requested')
 local remote = false
@@ -153,7 +158,6 @@ local function reloads_after_write(path)
     vim.api.nvim_exec_autocmds('SafeState', {})
     return vim.g.test_config_sources - before
 end
-local config = vim.env.TEST_DOTFILES .. '/nvim'
 local registrations = #vim.api.nvim_get_autocmds({ group = 'aqsnow' })
 eq(reloads_after_write(config .. '/init.vim'), 1, 'the config init file is watched')
 eq(reloads_after_write(vim.env.MYVIMRC), 0, 'an external init wrapper is not a config file')
