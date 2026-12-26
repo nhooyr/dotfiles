@@ -385,11 +385,16 @@ sub deepest_shared_directory {
 
 sub mostly_shared_directory {
     my ($self) = @_;
-    seed($self);
-    put( $self, 'README.md',              "new\n" );
-    put( $self, "docs/screenshot-$_.png", "new\n" ) for 1 .. 14;
+    put( $self, $_, "old\n" ) for qw(fish/config.fish nvim/z.lua);
     git( $self, 'add', '.' );
-    prefixed( edit( $self, 'commit' ), 'docs' );
+    git( $self, 'commit', '-qm', 'Initial files' );
+    put( $self, $_, "new\n" ) for qw(fish/config.fish nvim/foo.lua nvim/bar.lua);
+    git( $self, 'add', '.' );
+    prefixed( edit( $self, 'commit' ), 'nvim', 'Fiat Lux' );
+
+    put( $self, 'nvim/z.lua', "changed\n" );
+    git( $self, 'add', 'nvim/z.lua' );
+    prefixed( edit( $self, 'commit' ), 'nvim', 'Update' );
 }
 
 sub directory_without_majority {
@@ -407,6 +412,26 @@ sub shared_word {
     put( $self, $_, "new\n" ) for qw(nvim/lua/gitcommit.lua scripts/check-nvim-commit.sh);
     git( $self, 'add', '.' );
     prefixed( edit( $self, 'commit' ), 'nvim' );
+}
+
+sub shared_word_description {
+    my ($self) = @_;
+    put( $self, $_, "old\n" ) for qw(a/cache-reader.lua b/cache-writer.sh c/cached.txt);
+    git( $self, 'add',    '.' );
+    git( $self, 'commit', '-qm',                'Initial files' );
+    git( $self, 'rm',     'a/cache-reader.lua', 'b/cache-writer.sh' );
+    put( $self, 'c/cached.txt', "changed\n" );
+    git( $self, 'add', 'c/cached.txt' );
+    prefixed( edit( $self, 'commit' ), 'cache', 'Fiat Nox' );
+}
+
+sub first_path_description {
+    my ($self) = @_;
+    seed($self);
+    put( $self, 'bin/airplay', "new\n" );
+    put( $self, 'one.txt',     "changed\n" );
+    git( $self, 'add', '.' );
+    prefixed( edit( $self, 'commit' ), 'bin/airplay', 'Fiat Lux' );
 }
 
 sub prefer_paths_without_test {
@@ -489,7 +514,7 @@ sub file_replaced_by_directory {
     unlink "$self->{repo}/parent/shared" or die $!;
     put( $self, 'parent/shared/child.txt', "replacement\n" );
     git( $self, 'add', '-A' );
-    prefixed( edit( $self, 'commit' ), 'parent' );
+    prefixed( edit( $self, 'commit' ), 'parent', 'Update' );
 }
 
 sub partial_commit {
@@ -668,6 +693,8 @@ run_cases(
         mostly_shared_directory                => \&mostly_shared_directory,
         directory_without_majority             => \&directory_without_majority,
         shared_word                            => \&shared_word,
+        shared_word_description                => \&shared_word_description,
+        first_path_description                 => \&first_path_description,
         prefer_paths_without_test              => \&prefer_paths_without_test,
         large_staged_list                      => \&large_staged_list,
         most_common_word                       => \&most_common_word,

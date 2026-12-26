@@ -91,16 +91,9 @@ local function add_stat(block)
 	vim.b.gitcommit_stat_rows = original
 end
 
-local function title_group()
-	return { paths = {}, all_new = true, all_deleted = true }
-end
-
-local function prefill_title(block)
-	block = block or staged_block()
-	if not block or not block.prefill then return end
-
-	local source, tests = title_group(), title_group()
-	for _, row in ipairs(block.rows) do
+local function title_files(rows)
+	local source, tests = {}, {}
+	for _, row in ipairs(rows) do
 		local path = row.path
 		if row.status == 'renamed' or row.status == 'copied' then
 			local target = path:match('^.- %-> (.+)$')
@@ -110,66 +103,90 @@ local function prefill_title(block)
 		path = unquote_path(path)
 		if not path then return end
 		local group = path:find('test', 1, true) and tests or source
-		group.paths[#group.paths + 1] = path
-		group.all_new = group.all_new and row.status == 'new file'
-		group.all_deleted = group.all_deleted and row.status == 'deleted'
+		group[#group + 1] = { path = path, status = row.status }
 	end
-	local group = #source.paths > 0 and source or tests
-	local files = group.paths
-	if #files == 0 then return end
+	return #source > 0 and source or tests
+end
 
-	local prefix = files[1]
-	if #files > 1 then prefix = vim.fs.dirname(prefix) end
+local function add_match(matches, prefix, status)
+	local match = matches[prefix]
+	if not match then
+		match = { prefix = prefix, count = 0, status = status }
+		matches[prefix] = match
+	end
+	match.count = match.count + 1
+	if match.status ~= status then match.status = 'mixed' end
+	return match
+end
+
+local function title_prefix(files)
+	local first = files[1]
+	if #files == 1 then return first.path, first.status end
+	local prefix, status = vim.fs.dirname(first.path), first.status
 	for i = 2, #files do
-		while prefix ~= '.' and not vim.startswith(files[i], prefix .. '/') do
+		while prefix ~= '.' and not vim.startswith(files[i].path, prefix .. '/') do
 			prefix = vim.fs.dirname(prefix)
 		end
+		if prefix == '.' then break end
+		if status ~= files[i].status then status = 'mixed' end
 	end
-	if prefix == '.' then
-		-- An outlying file should not hide the directory containing most changes.
-		local counts = {}
-		for _, file in ipairs(files) do
-			local directory = vim.fs.dirname(file)
-			while directory ~= '.' do
-				counts[directory] = (counts[directory] or 0) + 1
-				if counts[directory] > #files / 2 and (prefix == '.' or #directory > #prefix) then
-					prefix = directory
-				end
-				directory = vim.fs.dirname(directory)
-			end
-		end
-	end
-	if prefix == '.' then
-		local counts, words = {}, {}
-		for _, file in ipairs(files) do
-			local seen = {}
-			local function add(word)
-				if seen[word] then return end
-				if not counts[word] then words[#words + 1] = word end
-				counts[word] = (counts[word] or 0) + 1
-				seen[word] = true
-			end
-			for component in file:gmatch('[^/]+') do
-				add(component)
-				-- Keep underscores within words and punctuation inside shared chunks like foo-bar.
-				for first in component:gmatch('()[%w_]+') do
-					local tail = component:sub(first)
-					for last in tail:gmatch('[%w_]+()') do
-						add(tail:sub(1, last - 1))
-					end
-				end
-			end
-		end
-		for _, word in ipairs(words) do
-			if counts[word] > 1 and (prefix == '.' or #word > #prefix
-				or (#word == #prefix and counts[word] > counts[prefix])) then
-				prefix = word
-			end
-		end
-		if prefix == '.' then prefix = files[1] end
-	end
+	if prefix ~= '.' then return prefix, status end
 
-	local description = group.all_new and 'Fiat Lux' or group.all_deleted and 'Fiat Nox' or 'Update'
+	-- An outlying file should not hide the directory containing most changes.
+	local directories, best = {}, nil
+	for _, file in ipairs(files) do
+		local directory = vim.fs.dirname(file.path)
+		while directory ~= '.' do
+			local match = add_match(directories, directory, file.status)
+			if match.count > #files / 2 and (not best or #directory > #best.prefix) then
+				best = match
+			end
+			directory = vim.fs.dirname(directory)
+		end
+	end
+	if best then return best.prefix, best.status end
+
+	local matches, words = {}, {}
+	for _, file in ipairs(files) do
+		local seen = {}
+		local function add(word)
+			if seen[word] then return end
+			local match = add_match(matches, word, file.status)
+			if match.count == 1 then words[#words + 1] = match end
+			seen[word] = true
+		end
+		for component in file.path:gmatch('[^/]+') do
+			add(component)
+			-- Keep underscores within words and punctuation inside shared chunks like foo-bar.
+			for first_index in component:gmatch('()[%w_]+') do
+				local tail = component:sub(first_index)
+				for last in tail:gmatch('[%w_]+()') do
+					add(tail:sub(1, last - 1))
+				end
+			end
+		end
+	end
+	for _, match in ipairs(words) do
+		if match.count > 1 and (not best or #match.prefix > #best.prefix
+			or (#match.prefix == #best.prefix and match.count > best.count)) then
+			best = match
+		end
+	end
+	if best then return best.prefix, best.status end
+	return first.path, first.status
+end
+
+local descriptions = { ['new file'] = 'Fiat Lux', deleted = 'Fiat Nox' }
+
+local function prefill_title(block)
+	block = block or staged_block()
+	if not block or not block.prefill then return end
+
+	local files = title_files(block.rows)
+	if not files or #files == 0 then return end
+
+	local prefix, status = title_prefix(files)
+	local description = descriptions[status] or 'Update'
 	vim.api.nvim_win_set_cursor(0, { 1, 0 })
 	vim.snippet.expand(prefix:gsub('[\\$}]', '\\%0') .. ': ${1:' .. description .. '}')
 	vim.bo.modified = true
