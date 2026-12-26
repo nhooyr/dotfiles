@@ -524,6 +524,8 @@ abbr -a --command go i install
 abbrali wb watchbell
 abbrali netq networkquality
 
+abbrali ap airplay
+
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"
 end

@@ -135,7 +135,23 @@
 		<dict/>
 		<dict/>
 		<dict/>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.musicvol.airplay</string>
+				<key>workflowuid</key>
+				<string>user.workflow.27BA45CE-07A2-48B3-9EEA-35FC1D009D5F</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>B8C7B29E-7878-4FE3-9128-F64376855AD0</string>
+			<key>buttonlabel</key>
+			<string>Airplay</string>
+			<key>itemuid</key>
+			<string>907B8716-E249-4378-B48A-89204FA1583F</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>
@@ -322,7 +338,23 @@
 		<dict/>
 		<dict/>
 		<dict/>
-		<dict/>
+		<dict>
+			<key>actionconfig</key>
+			<dict>
+				<key>triggerid</key>
+				<string>ca.aqsnow.alfred.musicvol.airplay</string>
+				<key>workflowuid</key>
+				<string>user.workflow.27BA45CE-07A2-48B3-9EEA-35FC1D009D5F</string>
+			</dict>
+			<key>actionuid</key>
+			<string>remote.alfred.runworkflow</string>
+			<key>buttoniconid</key>
+			<string>B8C7B29E-7878-4FE3-9128-F64376855AD0</string>
+			<key>buttonlabel</key>
+			<string>Airplay</string>
+			<key>itemuid</key>
+			<string>907B8716-E249-4378-B48A-89204FA1583F</string>
+		</dict>
 		<dict>
 			<key>actionconfig</key>
 			<dict>

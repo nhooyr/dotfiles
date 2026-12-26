@@ -30,7 +30,6 @@ brew install --quiet --formula \
 	coreutils \
 	parallel \
 	fd \
-	blueutil \
 	switchaudio-osx \
 	gh \
 	go \
