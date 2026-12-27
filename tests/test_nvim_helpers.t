@@ -1331,10 +1331,10 @@ function _G.test_select_date()
     end
 end
 feed('ccToday #<C-n><Cmd>lua test_select_date()<CR><M-l>!<Esc>')
-eq(preview, 'December 27, 2026', 'completion previews the current date after #')
-eq(vim.api.nvim_get_current_line(), 'Today January 1, 2027!', 'acceptance evaluates the date again')
+eq(preview, '## December 27, 2026', 'completion previews the current date heading after #')
+eq(vim.api.nvim_get_current_line(), 'Today ## January 1, 2027!', 'acceptance evaluates the date again')
 feed('cc#t<M-l>!<Esc>')
-eq(vim.api.nvim_get_current_line(), 'January 1, 2027!', 'direct expansion replaces the full trigger')
+eq(vim.api.nvim_get_current_line(), '## January 1, 2027!', 'direct expansion replaces the full trigger')
 vim.bo.filetype = 'text'
 feed('cc#t<M-l><Esc>')
 eq(vim.api.nvim_get_current_line(), '#t', 'the date snippet is Markdown only')
