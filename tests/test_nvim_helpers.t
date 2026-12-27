@@ -1312,6 +1312,35 @@ local function editable_snippet()
 end
 LUA
 
+sub markdown_date_snippet {
+    my ($self) = @_;
+    run_script( $self, <<'LUA' );
+os.setlocale('C', 'time')
+local date, now = os.date, os.time({ year = 2026, month = 12, day = 27 })
+os.date = function(format, time) return date(format, time or now) end
+vim.bo.filetype = 'markdown'
+local preview
+function _G.test_select_date()
+    for i, item in ipairs(vim.fn.complete_info({ 'items' }).items) do
+        if item.word == '#t' then
+            preview = vim.trim(item.info)
+            vim.api.nvim_select_popupmenu_item(i - 1, true, false, {})
+            now = os.time({ year = 2027, month = 1, day = 1 })
+            return
+        end
+    end
+end
+feed('ccToday #<C-n><Cmd>lua test_select_date()<CR><M-l>!<Esc>')
+eq(preview, 'December 27, 2026', 'completion previews the current date after #')
+eq(vim.api.nvim_get_current_line(), 'Today January 1, 2027!', 'acceptance evaluates the date again')
+feed('cc#t<M-l>!<Esc>')
+eq(vim.api.nvim_get_current_line(), 'January 1, 2027!', 'direct expansion replaces the full trigger')
+vim.bo.filetype = 'text'
+feed('cc#t<M-l><Esc>')
+eq(vim.api.nvim_get_current_line(), '#t', 'the date snippet is Markdown only')
+LUA
+}
+
 sub snippet_completion_reload {
     my ($self) = @_;
     run_script( $self, $local_snippet . <<'LUA' );
@@ -2706,6 +2735,7 @@ run_cases(
         gitstatus_native_directory              => \&gitstatus_native_directory,
         gitstatus_remote_buffers                => \&gitstatus_remote_buffers,
         snippet_navigation_mappings             => \&snippet_navigation_mappings,
+        markdown_date_snippet                   => \&markdown_date_snippet,
         snippet_completion_reload               => \&snippet_completion_reload,
         snippet_completion_accept_keys          => \&snippet_completion_accept_keys,
         snippet_keys_keep_tag_completion        => \&snippet_keys_keep_tag_completion,

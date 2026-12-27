@@ -31,7 +31,30 @@ local snippets = {
 	go = {
 		ife = 'if err != nil {\n\t${1:return err}\n}\n$0',
 	},
+	markdown = {
+		['#t'] = function() return os.date('%B %-d, %Y') end,
+	},
 }
+
+local function available_snippets()
+	return vim.tbl_extend('force', snippets.global, snippets[vim.bo.filetype] or {})
+end
+
+local function match_trigger(before)
+	-- Include leading punctuation only when it belongs to a snippet trigger.
+	local prefix = before:match('[^%w_%s][%w_]*$')
+	if prefix then
+		for trigger in pairs(available_snippets()) do
+			if vim.startswith(trigger, prefix) then return prefix end
+		end
+	end
+	return before:match('[%w_]*$')
+end
+
+local function resolve(body)
+	if type(body) == 'function' then return body() end
+	return body
+end
 
 -- Jumping or stopping can leave the cursor at the same byte as a pending expansion.
 local pending
@@ -106,21 +129,24 @@ end
 local function expand_snippet()
 	local pos = vim.pos.cursor()
 	local before = vim.api.nvim_get_current_line():sub(1, pos.col)
-	local trigger = before:match('[%w_]+$')
+	local trigger = match_trigger(before)
 	local body = (snippets[vim.bo.filetype] or {})[trigger] or snippets.global[trigger]
 	if body then
-		expand_at(pos, #trigger, body)
+		expand_at(pos, #trigger, resolve(body))
 	elseif before:find('%S') then
 		expand_lsp_snippet(pos, before)
 	end
 end
 
 local function complete(findstart, base)
-	if findstart == 1 then return vim.fn.getline('.'):sub(1, vim.fn.col('.') - 1):find('[%w_]*$') - 1 end
+	if findstart == 1 then
+		local before = vim.fn.getline('.'):sub(1, vim.fn.col('.') - 1)
+		return #before - #match_trigger(before)
+	end
 	local matches = {}
-	for trigger, body in pairs(vim.tbl_extend('force', snippets.global, snippets[vim.bo.filetype] or {})) do
-		if trigger:sub(1, #base) == base then
-			local info = ' ' .. body:gsub('\n', '\n ')
+	for trigger, body in pairs(available_snippets()) do
+		if vim.startswith(trigger, base) then
+			local info = ' ' .. resolve(body):gsub('\n', '\n ')
 			matches[#matches + 1] = { word = trigger, menu = '[snippets.lua]', info = info, user_data = 'snip', dup = 1 }
 		end
 	end
