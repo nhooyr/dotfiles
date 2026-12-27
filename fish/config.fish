@@ -525,6 +525,7 @@ abbr -a --command go i install
 abbrali wb watchbell
 abbrali netq networkquality
 
+alias airplay="shortcuts run 'Airplay'"
 abbrali ap airplay
 
 if test "$PWD" = "$HOME"
