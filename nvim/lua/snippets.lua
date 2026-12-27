@@ -32,7 +32,7 @@ local snippets = {
 		ife = 'if err != nil {\n\t${1:return err}\n}\n$0',
 	},
 	markdown = {
-		['#t'] = function() return os.date('%B %-d, %Y') end,
+		['#t'] = function() return '## ' .. os.date('%B %-d, %Y') end,
 	},
 }
 
