@@ -527,6 +527,7 @@ abbrali netq networkquality
 
 alias airplay="shortcuts run 'Airplay'"
 abbrali ap airplay
+abbrali ej ejall
 
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"
