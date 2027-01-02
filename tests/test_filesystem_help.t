@@ -7,7 +7,7 @@ use Test::More;
 
 my $root = absolute_path("$FindBin::Bin/..");
 my @helpers =
-  qw(up realpathc reload colors watchbell tex biglines dirali sshv multicd cdpath_add rootimg compgen);
+  qw(up realpathc reload colors ejall watchbell tex biglines dirali sshv multicd cdpath_add rootimg compgen);
 
 sub setup {
     my ($self) = @_;
@@ -28,8 +28,8 @@ sub setup {
         EDITOR           => 'editor',
         TEST_DEFINITIONS => "$self->{temporary}/definitions.fish",
     };
-    for
-      my $command (qw(mkdir realpath pbc hpath fswatch latexmk ssh nvim editor date awk sort sed less magick))
+    for my $command (
+        qw(mkdir realpath pbc hpath diskutil fswatch latexmk ssh nvim editor date awk sort sed less magick))
     {
         write_file( "$self->{temporary}/bin/$command", <<'SH' );
 #!/bin/sh
@@ -85,6 +85,15 @@ FISH
     }
 }
 
+sub ejall_rejects_arguments {
+    my ($self) = @_;
+    for my $arg (qw(disk4 --unknown)) {
+        my $result = fish( $self, 'ejall "$argv[1]"', $arg );
+        isnt( $result->{returncode}, 0, "ejall rejects $arg" );
+        ok( !-e $self->{env}{TEST_CALLED}, "ejall $arg does not run diskutil" );
+    }
+}
+
 sub nested_help_remains_a_command_argument {
     my ($self) = @_;
     make_path("$self->{temporary}/target");
@@ -115,6 +124,7 @@ run_cases(
     {
         help_has_no_side_effects               => \&help_has_no_side_effects,
         help_completion_loads_on_demand        => \&help_completion_loads_on_demand,
+        ejall_rejects_arguments                => \&ejall_rejects_arguments,
         nested_help_remains_a_command_argument => \&nested_help_remains_a_command_argument,
         help_with_other_flags_preserves_cdpath => \&help_with_other_flags_preserves_cdpath,
     },
