@@ -527,7 +527,10 @@ abbrali netq networkquality
 
 alias airplay="shortcuts run 'Airplay'"
 abbrali ap airplay
+
 abbrali ej ejall
+alias sleep='pmset displaysleepnow'
+abbrali sl sleep
 
 if test "$PWD" = "$HOME"
     cd -- "$dotfiles"
