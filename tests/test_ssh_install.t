@@ -55,4 +55,24 @@ sub installs_links_and_permissions {
     }
 }
 
-run_cases( { installs_links_and_permissions => \&installs_links_and_permissions }, \&setup );
+sub help_and_invalid_arguments_do_not_install {
+    my ($self) = @_;
+    my $installer = "$self->{source}/ssh/setup-ssh";
+    symlink 'install.sh', $installer or die $!;
+    for my $flag (qw(-h --help)) {
+        my $result = run_command( [ $installer, $flag ], { env => $self->{env} } );
+        is( $result->{returncode}, 0, "$flag succeeds" );
+        like( $result->{stdout}, qr/^Usage: setup-ssh\b/, "$flag uses the invoked name" );
+    }
+    my $result = run_command( [ $installer, '--invalid' ], { env => $self->{env} } );
+    is( $result->{returncode}, 2, 'rejects unknown arguments' );
+    ok( !-e $self->{env}{HOME}, 'help and invalid arguments leave the home directory untouched' );
+}
+
+run_cases(
+    {
+        installs_links_and_permissions            => \&installs_links_and_permissions,
+        help_and_invalid_arguments_do_not_install => \&help_and_invalid_arguments_do_not_install,
+    },
+    \&setup
+);
