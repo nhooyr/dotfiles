@@ -157,14 +157,7 @@ function man
 end
 abbrali to touch
 
-if status is-login; and set -q SSH_TTY
-    set -l locked "$(osascript -l JavaScript -e '
-        ObjC.import("Security")
-        const s = Ref()
-        $.SecKeychainGetStatus(null, s) === 0 && !(s[0] & $.kSecUnlockStateStatus)
-    ')"
-    test "$locked" = true; and security unlock-keychain
-end
+abbrali okeych 'security unlock-keychain'
 abbrali sshak ssh-add --apple-load-keychain
 set -q TMPDIR; or set -gx TMPDIR /tmp
 if set -q SSH_AUTH_SOCK; and not test -f "$TMPDIR/__fish_ssh_keychain_loaded"
